@@ -547,9 +547,123 @@ Os fatos por trás do texto, conferidos em 27/11/2026:
 
 ---
 
+## Etapas 16 a 18: ajustes depois da reformulação
+
+As três etapas seguintes saem da lista "Depois da reformulação", no fim deste plano, e foram decididas por Arthur em 30/11/2026: uma etapa por item, nesta ordem de importância. A primeira corrige uma frase que hoje não diz toda a verdade; a segunda dá ao currículo um endereço curto, para cartões, e-mails e conversas; a terceira diz, antes do clique, o formato e o tamanho do que se vai baixar. "Competências ligadas às provas" continua na lista, adiada.
+
+Os fatos abaixo foram conferidos no `main` em 30/11/2026 (commit `d930424`).
+
+---
+
+## Etapa 16: texto da página de privacidade
+
+**Objetivo:** a página de privacidade dizer com exatidão como o idioma é escolhido, nos quatro idiomas, sem alongar o parágrafo além do necessário; e um teste impedir que o texto volte a omitir um critério.
+
+**O problema.** O primeiro parágrafo (`[privacy].intro` em `src/content/{pt,en,es,it}.toml`) diz: "O idioma é escolhido no seu aparelho, pelo fuso horário, sem consultar serviço algum". Mas `src/js/language.js` segue esta ordem: o idioma fixo da página (`data-lang`, nas páginas de cada idioma), o parâmetro `?lang=` da URL, o fuso horário, o idioma do navegador e, por fim, inglês. O README e o [ADR 3](adr/0003-language-by-time-zone-not-ip-address.md) já descrevem a ordem certa; só a página de privacidade a encurta. Anotado na Etapa 12.
+
+**O que muda**
+- **Texto**, no campo `intro` de `[privacy]`, nos quatro idiomas. A frase sobre o idioma vira uma frase própria, e o resto do parágrafo não muda. Proposta em português, a aprovar por Arthur no pull request; as outras três são traduções fiéis:
+  > O idioma é escolhido no seu aparelho, sem consultar serviço algum: pelo endereço, se ele o indicar; senão, pelo fuso horário ou, se este não bastar, pelo idioma do navegador; em último caso, inglês. O endereço desta página não é enviado aos sites para onde os links levam.
+
+  "Pelo endereço" cobre os dois casos em que a URL decide: as pastas `/pt/`, `/en/`, `/es/` e `/it/` e o parâmetro `?lang=`.
+- **Teste novo**, em `tests/test_content.py`, sem navegador:
+  - lê em `src/js/language.js` a cadeia que escolhe o idioma (`fromUrl() || fromZone() || fromBrowser() || "en"`) e tira dela a lista de critérios;
+  - para cada critério, uma tabela no próprio teste dá o termo que o nomeia em cada idioma (endereço, fuso horário, idioma do navegador, inglês; *address*, *time zone*, *browser language*, *English*; e assim no espanhol e no italiano);
+  - procura, no `intro` de cada idioma, a frase sobre o idioma (a que começa por "O idioma", "The language", "El idioma" ou "La lingua") e exige nela o termo de cada critério. Procurar só nessa frase evita que o "endereço" da frase seguinte faça o teste passar por engano;
+  - se a cadeia ganhar um critério que a tabela não conhece, o teste falha dizendo qual: quem mudar o script é obrigado a mudar também o texto e o teste.
+
+  Os termos ficam escritos no teste, e não lidos dos arquivos de texto, para que o teste não concorde com o texto por construção.
+
+**Fora do escopo:** mudar `language.js` ou a ordem dos critérios; mudar os outros parágrafos da página, a frase do rodapé ou o README.
+
+**Pronto quando:**
+- o texto está nos quatro idiomas, aprovado por Arthur;
+- o teste novo falha com o texto atual do `main` (conferido na sessão e dito no pull request) e passa com o texto novo;
+- `make build`, `make lint` e `make test` passam, com as linhas de resumo coladas no pull request;
+- como o parágrafo cresce, o pull request traz capturas antes e depois de `/pt/privacidade/` e `/en/privacy/`, em 390 px e 1440 px.
+
+**O que Arthur precisa entender:** por que um texto sobre privacidade precisa ser exato, e não só simpático (quem lê "só pelo fuso" pode concluir que o navegador não é consultado); por que o teste tira a lista de critérios do próprio código, e os termos de uma tabela escrita à parte; e por que a frase sobre o idioma virou uma frase separada, que o teste consegue isolar.
+
+---
+
+## Etapa 17: atalho `/cv`
+
+**Objetivo:** um endereço curto, `arthurceicorrea.dev/cv`, que abre o currículo em PDF no idioma do visitante, pelo mesmo critério do resto do site, e que funciona também sem JavaScript.
+
+**Como, e o que foi descartado**
+- O GitHub Pages não redireciona no servidor. O caminho é uma página estática em `/cv/index.html`, na pasta onde já estão os PDFs. O `/cv` sem barra o próprio GitHub Pages leva a `/cv/`, como faz com qualquer pasta.
+- Uma regra de redirecionamento na Cloudflare foi descartada: ela só poderia escolher pelo cabeçalho `Accept-Language`, isto é, pelo idioma do navegador, e não pelo fuso, o que contraria o critério do site ([ADR 3](adr/0003-language-by-time-zone-not-ip-address.md)). E poria lógica do site fora do repositório.
+
+**O que muda**
+- **Modelo novo**, `src/cv-shortcut.html`, montado por `ci/build.py` em `_site/cv/index.html`:
+  - o mesmo `<head>` de segurança das outras páginas: a mesma política de segurança, `<meta name="referrer" content="no-referrer">` e nenhum script ou estilo embutido;
+  - `<meta name="robots" content="noindex">`: o atalho não é uma página a indexar, e os buscadores já encontram os PDFs pelas páginas do site;
+  - `<html lang="en" data-cv>`, sem `data-lang`, para que valha a escolha automática do idioma;
+  - sem JavaScript, mostra os quatro links para os PDFs, cada um no seu idioma, com `lang` e `hreflang`, como a frase "Também em..." da página inicial;
+  - o estilo é o da página 404 (`/assets/404.css`), se bastar; uma folha de estilo nova só se for preciso, e explicada no pull request.
+- **`src/js/language.js`**, estendido sem mudar o que faz nas outras páginas:
+  - com `data-cv` na raiz, depois de escolhido o idioma pela ordem de sempre (`?lang=`, fuso, navegador, inglês), leva o visitante ao PDF com `location.replace`, antes de o corpo ser lido, e o botão Voltar não cai num ciclo;
+  - o destino sai de uma tabela com os quatro endereços escritos no código, indexada pelo idioma. Nenhum pedaço da URL (âncora, parâmetro ou caminho) é copiado para o destino. É a lição da Etapa 15: o CodeQL não enxerga a garantia da lista fechada, mas enxerga que o destino é um texto fixo;
+  - a política de segurança continua sem `'unsafe-inline'`: o script é o mesmo arquivo `/assets/language.js`.
+- **Fora do sitemap.** A página não entra na tabela de páginas que gera o sitemap, e o `robots.txt` não muda: um `Disallow` impediria o buscador de ler o `noindex`.
+- **Testes**
+  - Sem navegador: `/cv/index.html` existe, tem `noindex`, a política de segurança exata, nenhum script ou estilo embutido e os quatro links para PDFs que existem; não está no `sitemap.xml`. A página entra nas verificações gerais de páginas de `tests/test_static.py` que se aplicam a ela.
+  - No navegador, com vários fusos (Brasil, Portugal, Itália, Espanha, México, EUA, Polônia com navegador em espanhol e Polônia com navegador em polonês) e com `?lang=it` vindo do Brasil: o navegador pede o PDF do idioma esperado. O teste confere o endereço pedido, e não a exibição, porque o Chrome sem interface pode baixar o PDF em vez de mostrá-lo.
+  - No navegador, sem JavaScript: a página mostra os quatro links e não sai do lugar.
+  - Nenhum erro no console e nenhum bloqueio da política de segurança.
+  - Uma âncora ou um parâmetro hostil em `/cv/` não muda o destino: o visitante cai num dos quatro PDFs.
+- **`ci/monitor.py`:** `/cv/` responde 200, em HTML, com a política de segurança e o `noindex`; `/cv` redireciona para `/cv/`.
+- **README:** o atalho em "What the site does", junto ao item dos idiomas; o modelo novo na estrutura de pastas; e uma linha sobre os testes do atalho.
+
+**Fora do escopo:** regras de redirecionamento na Cloudflare; mudar os nomes ou o conteúdo dos PDFs; pôr o `/cv` nos links da própria página (eles continuam apontando para o PDF de cada idioma); o Lighthouse no atalho, porque a página sai para um PDF assim que o script roda.
+
+**Pronto quando:**
+- `/cv` e `/cv/` abrem o PDF certo nos fusos testados, e a página sem JavaScript mostra os quatro links;
+- a análise do CodeQL no pull request não aponta alerta novo. Se apontar, a etapa para e o caso vai a Arthur: nada de dispensar por conta própria;
+- `make build`, `make lint` e `make test` passam, com as linhas de resumo coladas no pull request, e o Lighthouse mantém as notas das outras páginas;
+- depois do merge, a conferência no ar passa, inclusive a do `/cv`;
+- o pull request traz capturas da página sem JavaScript, em 390 px e 1440 px, e diz que as outras páginas não mudam.
+
+**O que Arthur precisa entender:** por que um site estático não redireciona no servidor e como uma página com script faz esse papel; por que a regra da Cloudflare foi descartada, embora fosse mais simples; por que o destino vem de uma tabela no código, e não da URL; e a diferença entre `noindex` e `Disallow` no `robots.txt`.
+
+---
+
+## Etapa 18: formato e tamanho nos links de download
+
+**Objetivo:** dizer, em cada link de download, o formato e o tamanho do arquivo, por exemplo "PDF, 67 KB", nos quatro idiomas, com o separador decimal de cada um; o tamanho calculado no build, nunca escrito à mão.
+
+**O problema do build.** Em `ci/build.py`, `main()` monta as páginas antes de imprimir os PDFs (`pages()` antes de `cvs()`). Quando os links são escritos, os PDFs ainda não existem e não há tamanho a medir. O vCard não tem esse problema: é um arquivo estático, copiado no começo.
+
+**A escolha: reordenar o build, e não montar em duas passadas.** O `cvs()` só depende do conteúdo, dos artigos e da tabela de páginas, e não do HTML que `pages()` gera; nada impede que rode antes. Com a ordem nova, cópia dos estáticos, PDFs, páginas e sitemap, cada arquivo é medido depois de pronto e as páginas são montadas uma vez só. Montar em duas passadas (páginas com um tamanho provisório, depois os PDFs, depois as páginas de novo ou um remendo no HTML) faria o mesmo trabalho duas vezes e deixaria um momento em que o site montado diz um tamanho falso; um remendo no HTML seria frágil. O tamanho de um PDF pode variar um pouco entre máquinas, com a versão do Chrome; por isso vale o do build que publica, e nunca um número copiado para o texto.
+
+**O que muda**
+- **`ci/build.py`**
+  - `main()` chama `cvs()` antes de `pages()`;
+  - uma função dá o rótulo de um arquivo publicado: lê o tamanho em `_site/` e escreve o formato e o tamanho no idioma pedido;
+  - a regra: 1 KB = 1.024 bytes; a partir de 10 KB, número inteiro (o currículo, com cerca de 67 KB, fica "PDF, 67 KB"); abaixo de 10 KB, e em MB, uma casa decimal (o vCard, com 294 bytes, fica "vCard, 0,3 KB" em português e "vCard, 0.3 KB" em inglês). Arredondamento comum, para o número mais próximo;
+  - se o arquivo não existir, o build para com uma mensagem clara, em vez de publicar um tamanho vazio.
+- **Textos**, em `src/content/{pt,en,es,it}.toml`: o separador decimal de cada idioma numa chave própria (vírgula em português, espanhol e italiano; ponto em inglês). O "(PDF)" que hoje está escrito nos textos dos botões sai deles, porque o formato passa a vir do build junto com o tamanho.
+- **`src/page.html`**, os cinco links:
+  - o "Currículo" do sumário (linha 36): o rótulo é curto e fica no topo; o formato e o tamanho vão no trecho só para leitores de tela, que hoje diz "(PDF)", para não alargar o sumário em 390 px. Se Arthur preferir o tamanho visível também ali, decide pelas capturas;
+  - o botão do currículo na apresentação (linha 59) e o da seção Currículo (linha 190): "Baixar currículo (PDF, 67 KB)";
+  - a frase com os outros três idiomas (linha 194): cada link ganha o seu tamanho ("English (PDF, 66 KB)"), e o "(PDF)." do fim sai;
+  - o vCard, na seção Contato (linha 183): "Salvar nos contatos (vCard, 0,3 KB)", visível.
+- **Teste novo**, em `tests/test_static.py`: em cada página de idioma, para cada link de download, lê o número exibido, converte de volta para bytes pela unidade e pelo separador do idioma, e confere que o arquivo real em `_site/` tem esse tamanho, dentro da margem do arredondamento. A conversão é escrita no teste, e não importada do build, para que os dois não concordem por construção. Confere também o formato ("PDF" ou "vCard") e que nenhum link de download ficou sem tamanho.
+
+**Fora do escopo:** tamanho em links para fora do site ou nas páginas de artigos; mudar os PDFs; o atalho `/cv/` da Etapa 17 (se ela já estiver no ar, os quatro links dela ganham o tamanho pela mesma função, e o pull request diz isso).
+
+**Pronto quando:**
+- os cinco links mostram formato e tamanho nos quatro idiomas, com o separador certo;
+- o teste novo passa, e falha se o tamanho for escrito à mão ou se o build medir o arquivo antes de ele existir;
+- `make build`, `make lint` e `make test` passam, com as linhas de resumo coladas no pull request, e o Lighthouse mantém as notas;
+- o pull request traz capturas antes e depois das seções Apresentação, Contato e Currículo, e do sumário, em `/pt/` e `/en/`, em 390 px e 1440 px.
+
+**O que Arthur precisa entender:** por que informar o tamanho antes do download (quem está no celular, com dados limitados, decide antes de clicar, e quem usa leitor de tela sabe que o link baixa um arquivo, e não abre uma página); por que a ordem do build importa e por que reordenar é melhor que montar duas vezes; por que KB de 1.024 bytes e por que o separador decimal muda com o idioma; e por que o teste converte o número de volta, em vez de comparar com o resultado da mesma função.
+
+---
+
 ## Depois da reformulação (conteúdo)
 
-- Página de privacidade: o primeiro parágrafo diz que o idioma é escolhido "pelo fuso horário", mas `src/js/language.js` também usa o idioma do navegador. Corrigir o texto nos quatro idiomas, numa mudança à parte (anotado na Etapa 12).
 - Competências ligadas às provas: cada grupo diz onde foi usado, com link para o projeto (adiada por Arthur em 30/11/2026).
-- Formato e tamanho nos links de download (por exemplo, "PDF, 104 KB").
-- Atalho `/cv`, que abre o currículo no idioma do visitante (depois do domínio).
+
+As outras três ideias desta lista viraram as Etapas 16, 17 e 18.
