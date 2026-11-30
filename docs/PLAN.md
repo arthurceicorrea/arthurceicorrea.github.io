@@ -519,7 +519,7 @@ Os fatos por trás do texto, conferidos em 27/11/2026:
 
 **Feito por Arthur, no GitHub**
 - Dispensar o alerta #2 como *Used in tests*, com o comentário: "Test code: the regex looks for inline scripts in the site's own build output; it does not filter untrusted input."
-- Dispensar os alertas #3 e #4 como *False positive*, com o comentário: "The language comes from a closed list (pt, es, it) and the hash is appended after the path, so it cannot change the host or the path, and it is never written as HTML. Covered by tests/test_browser.py::test_home_redirect_keeps_the_anchor."
+- Dispensar os alertas #3 e #4 como *False positive*, com o comentário: "The language comes from a closed list (pt, es, it) and the hash is appended after the path, so it cannot change the host or the path, and it is never written as HTML. Covered by tests/test_browser.py::test_home_redirect_keeps_the_anchor and test_home_redirect_ignores_hostile_anchors."
 - Depois do merge, conferir em Security and quality que a análise do `main` fechou o alerta #1, que o #3 e o #4 constam como dispensados e que a política de segurança aparece como ativa.
 
 **O que muda**
@@ -532,7 +532,7 @@ Os fatos por trás do texto, conferidos em 27/11/2026:
   - o que fica de fora: falhas do próprio GitHub, do GitHub Pages ou da Cloudflare, que se relatam a eles;
   - nenhum prazo de resposta, porque Arthur não definiu um.
 - **README:** o `SECURITY.md` entra na estrutura de pastas e ganha uma linha junto dos itens de segurança, em "What the site does".
-- **Testes:** um teste novo no navegador, com o fuso do Brasil: a página inicial com `#projetos` leva a `/pt/#projetos`, e sem âncora leva a `/pt/`, sem `#` no fim. Ele guarda o comportamento do redirecionamento contra mudanças futuras.
+- **Testes:** um teste novo no navegador, com o fuso do Brasil: a página inicial com `#projetos` leva a `/pt/#projetos`, e sem âncora leva a `/pt/`, sem `#` no fim. Ele guarda o comportamento do redirecionamento contra mudanças futuras. Um segundo teste tenta âncoras hostis (`#//evil.example/`, `#javascript:alert(1)` e `#"><img src=x onerror=alert(1)>`) e exige que o visitante fique no próprio site, em `/pt/`, sem diálogo, sem erro no console e sem elemento injetado: é a prova da dispensa do #3 e do #4.
 
 **Fora do escopo:** mudar configurações do GitHub (análise de código, relato privado, regras do ramo); um workflow próprio do CodeQL no lugar da configuração padrão; comentários de supressão no código; qualquer outra mudança no monitor ou na escolha do idioma.
 

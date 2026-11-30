@@ -247,6 +247,28 @@ def test_home_redirect_keeps_the_anchor(browser, site_url, anchor, expected):
     assert href == site_url + expected, 'fuso do Brasil, /%s: a página inicial levou a %s; esperado /%s' % (anchor, href, expected)
 
 
+@pytest.mark.parametrize('anchor', ['#//evil.example/', '#javascript:alert(1)', '#"><img src=x onerror=alert(1)>'],
+                         ids=['outro-dominio', 'javascript', 'html'])
+def test_home_redirect_ignores_hostile_anchors(browser, site_url, anchor):
+    # A âncora vem depois do caminho: não muda o domínio nem o caminho, e nunca vira HTML nem código.
+    # É a garantia que o CodeQL não enxerga e a razão para dispensar como falso positivo os alertas #3 e #4.
+    ctx = browser.new_context(timezone_id='America/Sao_Paulo', locale='en-US')
+    page = ctx.new_page()
+    dialogs, errors = [], []
+    page.on('dialog', lambda d: (dialogs.append(d.message), d.dismiss()))
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    # Um bloqueio da política de segurança (por exemplo, a um onerror injetado) aparece como erro no console.
+    page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+    page.goto(site_url + anchor)
+    page.wait_for_load_state('networkidle')
+    origin, path, injected = page.evaluate('[location.origin, location.pathname, !!document.querySelector("[onerror]")]')
+    ctx.close()
+    assert origin + '/' == site_url and path == '/pt/', \
+        'âncora %r: a página inicial levou a %s%s; esperado %spt/' % (anchor, origin, path, site_url)
+    assert not injected, 'âncora %r: a página ganhou um elemento com onerror: a âncora virou HTML' % anchor
+    assert not dialogs and not errors, 'âncora %r: diálogo %s, erros %s' % (anchor, dialogs, errors[:2])
+
+
 # ---------- seletor: leva de uma página a outra ----------
 
 def switcher_tour(browser, site_url):
