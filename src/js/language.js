@@ -70,12 +70,7 @@
   // antes de o corpo ser lido. replace() não deixa a página inicial no histórico: o botão Voltar não
   // cai num ciclo. Sem JavaScript, a página inicial fica em inglês.
   if (root.hasAttribute("data-home") && current !== "en") {
-    // O endereço só tem partes fixas: current é sempre pt, es ou it (de TAGS), e o "#" é escrito aqui,
-    // não lido da URL. Da URL vem só o texto da âncora, depois da barra: ele não muda o domínio, nem o
-    // caminho, nem vira HTML. Assim a própria análise do CodeQL enxerga isso (alertas #3 e #4).
-    location.replace(
-      "/" + current + "/" + (location.hash ? "#" + location.hash.slice(1) : ""),
-    );
+    location.replace("/" + current + "/" + location.hash);
     return;
   }
   root.lang = TAGS[current]; // definido antes de o corpo ser lido: o idioma errado nunca chega a aparecer
