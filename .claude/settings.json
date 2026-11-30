@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "git config user.name 'Arthur Cei Corrêa' && git config user.email '126187274+arthurceicorrea@users.noreply.github.com'"
+          }
+        ]
+      }
+    ]
+  }
+}
