@@ -662,6 +662,123 @@ Os fatos abaixo foram conferidos no `main` em 30/11/2026 (commit `d930424`).
 
 ---
 
+## Etapas 19 e 20: posicionamento profissional
+
+Decididas por Arthur em 30/11/2026, numa sessão de Decisão, a partir de um relatório sobre o mercado de engenharia de software e IA de 2027 a 2036. O site passa a apresentar Arthur com um eixo: **DevSecOps à frente, segurança de aplicações como especialidade e IA aplicada como terceiro termo**, em vez de três áreas com o mesmo peso. As razões, em resumo:
+- no nível de entrada, as empresas pedem prova;
+- a prova profissional de Arthur é DevOps, com dezesseis meses na Vivo;
+- as provas de segurança são o projeto Frio Solidário e este site, que já aplica práticas de DevSecOps que a página não nomeia;
+- a IA aplicada aparece nas competências, mas ainda sem projeto que a mostre.
+
+O lema da apresentação ("DevOps · IA aplicada · Segurança") também está desenhado nas quatro imagens de prévia (`static/og.png` e `static/og-{pt,es,it}.png`), feitas fora do repositório, sem registro de como. Se só o texto mudasse, as prévias no LinkedIn e no WhatsApp continuariam dizendo o lema antigo. Por isso são duas etapas, nesta ordem:
+- a Etapa 19 passa a gerar as imagens no build, **com o texto de hoje**, e o resultado deve parecer igual ao atual;
+- a Etapa 20 muda o texto, e as imagens mudam com ele.
+
+Primeiro se troca o mecanismo sem mudar o resultado; depois se muda o resultado. Assim, cada pull request se revisa por uma pergunta só.
+
+As duas vêm depois da Etapa 18, porque mexem nos mesmos arquivos de texto e mudam o currículo, cujo tamanho a Etapa 18 passa a mostrar.
+
+Os fatos abaixo foram conferidos no `main` em 30/11/2026 (commit `75c9c3b`).
+
+---
+
+## Etapa 19: imagens de prévia geradas no build
+
+**Objetivo:** as quatro imagens de prévia da página inicial (1200 × 630 px) passam a ser geradas pelo build, a partir dos mesmos textos da página, nos mesmos endereços de hoje, e parecem iguais às atuais.
+
+**Como.** O build já abre o Chrome pelo Playwright para imprimir os currículos (`cvs()` em `ci/build.py`): monta um HTML numa pasta temporária, com as fontes, serve essa pasta num servidor local e a imprime. A imagem de prévia segue o mesmo caminho, com uma captura de tela no lugar da impressão.
+
+**O que muda**
+- **Modelo novo**, `src/preview.html`, com a composição das imagens atuais:
+  - o lema *Sapientis est ordinare* em Cinzel dourado, escrito uma vez no modelo, como na página;
+  - a tradução (`hero.translation`) em EB Garamond itálico, e a atribuição (`hero.author`);
+  - o filete, o nome e as áreas (`intro.craft`, unidas por " · ") em Cinzel dourado;
+  - as cores de `src/css/tokens.css` e as fontes de `static/fonts/`. Nada de fora do site.
+
+  O modelo não é publicado: serve só para gerar a imagem.
+- **`ci/build.py`:**
+  - uma função gera `og.png` (inglês) e `og-pt.png`, `og-es.png` e `og-it.png`, os mesmos nomes de hoje, para não quebrar prévias já guardadas pelo LinkedIn e por outros sites. A tabela `IMAGES` não muda;
+  - a abertura do Chrome, hoje dentro de `cvs()`, passa a uma função comum às duas tarefas, sem repetir código. O Chrome abre uma vez só, se der sem complicar;
+  - a captura espera as fontes (`document.fonts.ready`), como o currículo, e tem 1200 × 630 px exatos.
+- **`static/`:** saem `og.png` e `og-{pt,es,it}.png`. Fica `og-gratiarum.png`, que é toda em latim e não muda com o posicionamento.
+- **Testes,** em `tests/test_static.py`:
+  - as quatro imagens existem, são PNG de 1200 × 630 px e são as que a página de cada idioma aponta em `og:image`. Os testes atuais de `og:image` continuam valendo;
+  - o HTML que o build monta para cada idioma contém a tradução, a atribuição e cada item de `intro.craft` daquele idioma. Assim a imagem não pode voltar a ter um texto escrito à mão;
+  - o `image_alt` de `[meta]` cita cada item de `intro.craft`, para que o texto alternativo não fique para trás quando as áreas mudarem.
+- **README:** na estrutura de pastas, o modelo novo; em "What the site does", uma linha dizendo que as prévias são geradas no build.
+
+**Fora do escopo:**
+- a imagem da *Gratiarum actio*;
+- uma imagem própria para cada artigo, que continuam usando a da página inicial;
+- mudar o desenho ou o texto das imagens (o texto é a Etapa 20);
+- o `ci/monitor.py`, que já confere `og.png` e `og-pt.png`.
+
+**Pronto quando:**
+- as imagens geradas, postas lado a lado com as atuais, parecem iguais, em comparação aprovada por Arthur. Igualdade de pixels não é exigida, porque a renderização de fontes muda entre máquinas;
+- na sessão, conferido sem commit, o lema mais longo da Etapa 20 ("DevSecOps · Segurança de aplicações · IA aplicada") cabe na imagem nos quatro idiomas;
+- `make build`, `make lint` e `make test` passam, com as linhas de resumo coladas no pull request, e o Lighthouse mantém as notas;
+- depois do merge, a conferência no ar passa.
+
+**O que Arthur precisa entender:**
+- por que um arquivo gerado é melhor que um feito à mão quando repete um texto que existe em outro lugar: uma fonte de verdade só;
+- por que o build reaproveita o Chrome do currículo em vez de usar uma biblioteca de desenho;
+- por que primeiro trocar o mecanismo mantendo o resultado e só depois mudar o resultado;
+- por que os nomes dos arquivos não mudam.
+
+---
+
+## Etapa 20: o posicionamento no texto do site
+
+**Objetivo:** a página inicial, o currículo e as imagens de prévia apresentam Arthur com o eixo decidido: DevSecOps, segurança de aplicações e IA aplicada, nessa ordem. Tudo nos quatro idiomas, sem afirmar nada que o repositório e a experiência dele não comprovem.
+
+**O que muda.** Os textos abaixo estão em português, aprovados por Arthur em 30/11/2026. As outras três línguas são traduções fiéis, a aprovar no pull request. As chaves são as de `src/content/{pt,en,es,it}.toml`.
+- **`intro.craft`:** `["DevSecOps", "Segurança de aplicações", "IA aplicada"]`. Muda junto a linha da apresentação, a do currículo e, pela Etapa 19, a das imagens de prévia.
+- **`[meta]`:**
+  - `title`: "Arthur Cei Corrêa — DevSecOps, segurança de aplicações e IA aplicada";
+  - `description`: "Portfólio de Arthur Cei Corrêa, estudante de Engenharia de Software na FIAP, com foco em DevSecOps, segurança de aplicações e IA aplicada. Projetos, competências e currículo.";
+  - `image_alt`: "Sapientis est ordinare — Arthur Cei Corrêa: DevSecOps, segurança de aplicações, IA aplicada".
+- **`intro.summary`:** "Estudante de Engenharia de Software na FIAP, com foco em DevSecOps: entrega automatizada, com a segurança verificada desde o pipeline. Estudo IA aplicada com o mesmo cuidado. Estagiei em DevOps na Vivo de agosto de 2024 a dezembro de 2025: observei, estudei e contribuí sob supervisão."
+- **"Busco"** (`intro.glance`): "Estágio ou vaga júnior em DevSecOps, segurança de aplicações ou engenharia de plataforma; também IA aplicada".
+- **Competências**, na nova ordem:
+  1. **"DevSecOps e nuvem"** (antes "DevOps e nuvem"): "Azure DevOps, CI/CD (Jenkins, GitHub Actions), Docker, Docker Compose, Git; neste site: análise estática (CodeQL), atualização de dependências (Dependabot), ações presas por hash de commit, política de segurança de conteúdo e cabeçalhos de segurança na Cloudflare, geridos por Terraform; noções de Terraform e Kubernetes (estágio); AWS e Azure (laboratórios)."
+  2. **"Segurança e redes"**, com o texto de hoje, inclusive a ressalva "Área de estudo, com aplicação prática em projeto acadêmico".
+  3. **"Testes e verificação"** (antes "Testes"): "JUnit, xUnit e Cucumber (BDD); testes manuais, com plano e evidências, e testes automatizados; neste site: pytest, Playwright, axe-core e Lighthouse no pipeline."
+  4. "IA aplicada e dados", "Sistemas operacionais", "Linguagens" e "Bancos de dados", com os textos de hoje.
+- **Projetos,** na nova ordem: Frio Solidário (segurança da API), Este site (DevSecOps), Vinheria Agnello e SellOut EasyTrack. No projeto "Este site":
+  - `summary`: "Portfólio em quatro idiomas, publicado só depois de passar por testes automáticos e verificações de segurança. Concebi e conduzi o projeto.";
+  - `stack`: "HTML e CSS, GitHub Pages, GitHub Actions, Python, Playwright, axe-core, Lighthouse, CodeQL, Dependabot, Terraform, Cloudflare.";
+  - `problem`: "Um portfólio em quatro idiomas, acessível, sem recursos de terceiros e com a segurança verificada no pipeline, que só é publicado depois de passar por testes automáticos.";
+  - `role`: o texto de hoje, com um acréscimo antes da última frase: "Defini também as defesas: política de segurança de conteúdo restritiva, ações presas por hash de commit, alertas do CodeQL tratados um a um e cabeçalhos de segurança definidos em Terraform." A frase "Usei IA como ferramenta para escrever o código." fica.
+- **`src/layout.html`,** dados estruturados (`knowsAbout`): `["DevSecOps", "Application Security", "Applied AI", "CI/CD", "Docker", "Kubernetes", "Terraform", "Azure DevOps", "CodeQL", "Java", "Python", "C#"]`.
+- **README,** linha 5: "Personal portfolio of Arthur Cei Corrêa — DevSecOps, application security and applied AI."
+- **Testes:** só se algum teste atual verificar o texto ou a ordem que muda; o pull request explica cada ajuste. Os testes da Etapa 19 já garantem que a imagem e o texto alternativo acompanham `intro.craft`.
+
+**O que não entra:**
+- "engenheiro de IA" ou "segurança de IA" como título, enquanto nenhum projeto os sustentar;
+- certificações, métricas ou ferramentas que não estejam no repositório ou na experiência de Arthur, como manda o `CLAUDE.md`.
+
+**Fora do escopo:**
+- os artigos;
+- as páginas de privacidade e de agradecimento;
+- o desenho das imagens de prévia (Etapa 19);
+- trocar o título e o resumo do perfil no LinkedIn e no GitHub, que cabe a Arthur, fora do repositório.
+
+**Pronto quando:**
+- os textos estão nos quatro idiomas, com as traduções aprovadas por Arthur;
+- `make build`, `make lint` e `make test` passam, com as linhas de resumo coladas no pull request, e o Lighthouse mantém as notas;
+- o pull request traz:
+  - capturas antes e depois da apresentação, das competências e dos projetos, em `/pt/` e `/en/`, em 390 px e 1440 px;
+  - as quatro imagens de prévia novas;
+  - a primeira página do currículo em português, antes e depois.
+
+**O que Arthur precisa entender:**
+- por que um eixo convence mais que três áreas com o mesmo peso;
+- por que cada competência nova aponta para onde foi aplicada ("neste site", "estágio", "laboratórios");
+- por que a IA aplicada ficou, mas em terceiro lugar;
+- por que o currículo e as imagens mudaram sem que ninguém os editasse.
+
+---
+
 ## Depois da reformulação (conteúdo)
 
 - Competências ligadas às provas: cada grupo diz onde foi usado, com link para o projeto (adiada por Arthur em 30/11/2026).
