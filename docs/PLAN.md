@@ -513,17 +513,18 @@ Os fatos por trás do texto, conferidos em 27/11/2026:
 | # | Alerta do CodeQL | Onde | Decisão |
 |---|---|---|---|
 | 1 | Use of insecure SSL/TLS version (alto) | `ci/monitor.py`, conferência do certificado | Corrigir: a versão mínima de TLS passa a ser explícita. |
-| 3 | Client-side URL redirect (médio) | `src/js/language.js`, redirecionamento da página inicial | Não há falha explorável: o idioma só pode ser `pt`, `en`, `es` ou `it`, e a âncora vem depois da barra, então não muda o domínio nem o caminho. Reescrever a linha para que a própria análise o reconheça, sem dispensar o alerta. |
+| 3 | Client-side URL redirect (médio) | `src/js/language.js`, redirecionamento da página inicial | Não há falha explorável: o idioma só pode ser `pt`, `en`, `es` ou `it`, e a âncora vem depois da barra, então não muda o domínio nem o caminho. O código fica como está; Arthur dispensa o alerta como *False positive* (decidido em 30/11/2026; ver "Revisão de 30/11/2026"). |
 | 4 | DOM text reinterpreted as HTML (alto) | a mesma linha | O mesmo do #3. |
 | 2 | Bad HTML filtering regexp (alto, marcado como teste) | `tests/test_static.py`, teste de scripts embutidos | Não há falha: a expressão procura `<script>` no HTML que o próprio build gera e não filtra conteúdo de ninguém. O código fica como está; Arthur dispensa o alerta. |
 
 **Feito por Arthur, no GitHub**
 - Dispensar o alerta #2 como *Used in tests*, com o comentário: "Test code: the regex looks for inline scripts in the site's own build output; it does not filter untrusted input."
-- Depois do merge, conferir em Security and quality que a análise do `main` fechou os alertas #1, #3 e #4 e que a política de segurança aparece como ativa.
+- Dispensar os alertas #3 e #4 como *False positive*, com o comentário: "The language comes from a closed list (pt, es, it) and the hash is appended after the path, so it cannot change the host or the path, and it is never written as HTML. Covered by tests/test_browser.py::test_home_redirect_keeps_the_anchor."
+- Depois do merge, conferir em Security and quality que a análise do `main` fechou o alerta #1, que o #3 e o #4 constam como dispensados e que a política de segurança aparece como ativa.
 
 **O que muda**
 - **`ci/monitor.py`:** uma função só cria o contexto TLS do monitor, com `minimum_version = ssl.TLSVersion.TLSv1_2`, e as três conexões HTTPS passam a usá-la (as páginas lidas com `urlopen`, os redirecionamentos e o certificado). Nas versões atuais do Python o mínimo já é TLS 1.2, mas implícito; fica escrito, igual ao que a Cloudflare impõe (`min_tls_version = "1.2"` em `infra/settings.tf`).
-- **`src/js/language.js`:** o redirecionamento da página inicial deixa de concatenar `location.hash` inteiro: `"/" + current + "/" + (location.hash ? "#" + location.hash.slice(1) : "")`. O comportamento é o mesmo (`/pt/` sem âncora, `/pt/#projetos` com ela); o `#` passa a ser texto fixo do código, e não algo lido da URL. Um comentário explica o porquê.
+- **`src/js/language.js`:** nenhuma mudança. A reescrita prevista foi tentada e desfeita (ver "Revisão de 30/11/2026").
 - **`SECURITY.md`**, na raiz, em inglês como o README:
   - o que cobre: o site em `arthurceicorrea.dev`, o código, os workflows e a infraestrutura deste repositório;
   - como relatar: só pelo relato privado de vulnerabilidades do GitHub (link para `/security/advisories/new`), nunca numa issue pública; nenhum e-mail, porque o domínio não tem e-mail;
@@ -531,14 +532,16 @@ Os fatos por trás do texto, conferidos em 27/11/2026:
   - o que fica de fora: falhas do próprio GitHub, do GitHub Pages ou da Cloudflare, que se relatam a eles;
   - nenhum prazo de resposta, porque Arthur não definiu um.
 - **README:** o `SECURITY.md` entra na estrutura de pastas e ganha uma linha junto dos itens de segurança, em "What the site does".
-- **Testes:** um teste novo no navegador, com o fuso do Brasil: a página inicial com `#projetos` leva a `/pt/#projetos`, e sem âncora leva a `/pt/`, sem `#` no fim. Ele garante que a reescrita não mudou o comportamento.
+- **Testes:** um teste novo no navegador, com o fuso do Brasil: a página inicial com `#projetos` leva a `/pt/#projetos`, e sem âncora leva a `/pt/`, sem `#` no fim. Ele guarda o comportamento do redirecionamento contra mudanças futuras.
 
 **Fora do escopo:** mudar configurações do GitHub (análise de código, relato privado, regras do ramo); um workflow próprio do CodeQL no lugar da configuração padrão; comentários de supressão no código; qualquer outra mudança no monitor ou na escolha do idioma.
 
 **Pronto quando:**
-- a análise do CodeQL no pull request não aponta os alertas #1, #3 e #4. Se a reescrita não bastar para o #3 e o #4, o pull request diz isso, e Arthur decide entre outra reescrita e dispensar os alertas como *False positive*;
+- a análise do CodeQL no pull request não aponta o alerta #1 nem alerta novo no código alterado; o #3 e o #4 ficam para a dispensa de Arthur;
 - `make build`, `make lint` e `make test` passam, com as linhas de resumo coladas no pull request, e o monitor passa contra o site no ar (na sessão, se ela alcançar o site; senão, no pipeline depois do merge);
 - o pull request diz que não há mudança visual e, por isso, não traz capturas.
+
+**Revisão de 30/11/2026, no pull request da etapa (#30).** A reescrita prevista para o #3 e o #4, com o `#` escrito no código, não bastou: a análise do pull request apontou as mesmas duas regras na nova linha, porque o texto da âncora, lido da URL, continua chegando a `location.replace`. A outra reescrita possível, comparar a âncora com uma lista fixa das seções, mudaria o comportamento (uma âncora fora da lista se perderia) e criaria uma lista a manter, só para satisfazer a ferramenta, sem certeza de que a satisfaria. Arthur decidiu: a linha original volta, o teste do redirecionamento fica, e o #3 e o #4 são dispensados como *False positive*, com a justificativa acima. Desfazer a reescrita evita que o `main` registre como corrigidos alertas que não foram corrigidos e abra outros na linha nova.
 
 **O que Arthur precisa entender:** como o CodeQL segue um dado de uma "fonte" (a URL) até um "destino" (`location.replace`) e por que ele não enxerga as garantias do caminho, como a lista fechada de idiomas; quando se corrige o código e quando se dispensa um alerta, e por que dispensar exige justificativa; para que servem o `SECURITY.md` e o relato privado (divulgação coordenada: a falha chega primeiro ao dono, e não ao público); e por que escrever o TLS mínimo, mesmo quando ele já é o padrão.
 
