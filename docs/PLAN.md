@@ -565,11 +565,11 @@ Os fatos abaixo foram conferidos no `main` em 30/11/2026 (commit `d930424`).
 - **Texto**, no campo `intro` de `[privacy]`, nos quatro idiomas. A frase sobre o idioma vira uma frase própria, e o resto do parágrafo não muda. Proposta em português, a aprovar por Arthur no pull request; as outras três são traduções fiéis:
   > O idioma é escolhido no seu aparelho, sem consultar serviço algum: pelo endereço, se ele o indicar; senão, pelo fuso horário ou, se este não bastar, pelo idioma do navegador; em último caso, inglês. O endereço desta página não é enviado aos sites para onde os links levam.
 
-  "Pelo endereço" cobre os dois casos em que a URL decide: as pastas `/pt/`, `/en/`, `/es/` e `/it/` e o parâmetro `?lang=`.
+  "Pelo endereço" cobre os dois casos em que a URL decide: as pastas `/pt/`, `/en/`, `/es/` e `/it/`, que o build marca com `data-lang`, e o parâmetro `?lang=`.
 - **Teste novo**, em `tests/test_content.py`, sem navegador:
-  - lê em `src/js/language.js` a cadeia que escolhe o idioma (`fromUrl() || fromZone() || fromBrowser() || "en"`) e tira dela a lista de critérios;
-  - para cada critério, uma tabela no próprio teste dá o termo que o nomeia em cada idioma (endereço, fuso horário, idioma do navegador, inglês; *address*, *time zone*, *browser language*, *English*; e assim no espanhol e no italiano);
-  - procura, no `intro` de cada idioma, a frase sobre o idioma (a que começa por "O idioma", "The language", "El idioma" ou "La lingua") e exige nela o termo de cada critério. Procurar só nessa frase evita que o "endereço" da frase seguinte faça o teste passar por engano;
+  - lê em `src/js/language.js` a cadeia que escolhe o idioma, atribuída a `current` e escrita em várias linhas (`pick(root.getAttribute("data-lang")) || fromUrl() || fromZone() || fromBrowser() || "en"`), e tira dela a lista de critérios, sem depender das quebras de linha;
+  - uma tabela no próprio teste liga cada critério da cadeia ao termo que o nomeia. São cinco critérios e quatro termos, porque `data-lang` e `fromUrl()` são os dois casos do endereço: `data-lang` e `fromUrl()`, endereço; `fromZone()`, fuso horário; `fromBrowser()`, idioma do navegador; `"en"`, inglês. Nos outros idiomas: *address*, *time zone*, *browser language*, *English*; *dirección*, *zona horaria*, *idioma del navegador*, *inglés*; *indirizzo*, *fuso orario*, *lingua del browser*, *inglese*. A comparação não distingue maiúsculas;
+  - procura, no `intro` de cada idioma, a frase sobre o idioma (a que começa por "O idioma", "The language", "El idioma" ou "La lingua") e exige nela o termo de cada critério. No texto novo, procurar só nessa frase evita que o "endereço" da frase seguinte faça o teste passar por engano. No texto atual, o endereço desta página está na mesma frase que o idioma; por isso, contra o `main`, o critério do endereço passa por acaso, e o teste falha pelos outros dois que faltam (o idioma do navegador e o inglês);
   - se a cadeia ganhar um critério que a tabela não conhece, o teste falha dizendo qual: quem mudar o script é obrigado a mudar também o texto e o teste.
 
   Os termos ficam escritos no teste, e não lidos dos arquivos de texto, para que o teste não concorde com o texto por construção.
@@ -578,11 +578,13 @@ Os fatos abaixo foram conferidos no `main` em 30/11/2026 (commit `d930424`).
 
 **Pronto quando:**
 - o texto está nos quatro idiomas, aprovado por Arthur;
-- o teste novo falha com o texto atual do `main` (conferido na sessão e dito no pull request) e passa com o texto novo;
+- o teste novo falha com o texto atual do `main`, nos quatro idiomas, por faltarem o idioma do navegador e o inglês (conferido na sessão e dito no pull request), e passa com o texto novo;
 - `make build`, `make lint` e `make test` passam, com as linhas de resumo coladas no pull request;
 - como o parágrafo cresce, o pull request traz capturas antes e depois de `/pt/privacidade/` e `/en/privacy/`, em 390 px e 1440 px.
 
-**O que Arthur precisa entender:** por que um texto sobre privacidade precisa ser exato, e não só simpático (quem lê "só pelo fuso" pode concluir que o navegador não é consultado); por que o teste tira a lista de critérios do próprio código, e os termos de uma tabela escrita à parte; e por que a frase sobre o idioma virou uma frase separada, que o teste consegue isolar.
+**O que Arthur precisa entender:** por que um texto sobre privacidade precisa ser exato, e não só simpático (quem lê "só pelo fuso" pode concluir que o navegador não é consultado); por que o teste tira a lista de critérios do próprio código, e os termos de uma tabela escrita à parte; por que dois critérios do código (`data-lang` e `?lang=`) se dizem com uma só palavra, "endereço"; e por que a frase sobre o idioma virou uma frase separada, que o teste consegue isolar.
+
+**Revisão de 30/11/2026, antes de abrir a etapa.** Reconferido no `main` (commit `7b98a02`): `language.js` e os quatro `intro` não mudaram desde o `d930424`. Duas imprecisões deste texto foram corrigidas acima. A cadeia citada omitia o primeiro critério, o `data-lang`, que o parágrafo "O problema" já nomeava, e aparecia numa linha só, quando o código a escreve em seis. E a tabela não dizia como cinco critérios cabem em quatro termos. Ficou também dito por que o teste falha hoje: falha pelo idioma do navegador e pelo inglês, não pelo endereço.
 
 ---
 
