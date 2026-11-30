@@ -44,6 +44,15 @@ cookies = []  # (endereço, cabeçalho Set-Cookie) de toda resposta do site que 
 responses = []  # endereço de cada resposta recebida, para dizer quantas foram conferidas
 
 
+def tls_context():
+    """O contexto TLS de toda conexão HTTPS do monitor: verifica o certificado e o nome, e só aceita TLS 1.2 ou mais.
+    O Python atual já tem TLS 1.2 como mínimo, mas implícito; aqui fica escrito, igual ao que a Cloudflare
+    impõe ao site (min_tls_version = "1.2", em infra/settings.tf)."""
+    context = ssl.create_default_context()
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    return context
+
+
 def note(url, headers):
     """Guarda o endereço da resposta e os Set-Cookie que ela trouxer."""
     responses.append(url)
@@ -63,7 +72,7 @@ def fetch(path, fresh=False):
     request = urllib.request.Request(url, headers={'User-Agent': AGENT, 'Cache-Control': 'no-cache'})
     for attempt in range(3):
         try:
-            with urllib.request.urlopen(request, timeout=30) as response:
+            with urllib.request.urlopen(request, timeout=30, context=tls_context()) as response:
                 note(url, response.headers)
                 return response.status, response.headers.get('Content-Type', ''), response.read()
         except urllib.error.HTTPError as error:
@@ -150,7 +159,7 @@ except OSError as error:
 
 def raw(host, path):
     """Uma requisição HTTPS que não segue redirecionamentos: devolve (status, cabeçalhos)."""
-    connection = http.client.HTTPSConnection(host, 443, timeout=20, context=ssl.create_default_context())
+    connection = http.client.HTTPSConnection(host, 443, timeout=20, context=tls_context())
     try:
         connection.request('GET', path, headers={'User-Agent': AGENT})
         response = connection.getresponse()
@@ -201,7 +210,7 @@ check(bool(responses) and not cookies, 'nenhuma resposta do site traz Set-Cookie
 
 # ---------- certificado ----------
 try:
-    context = ssl.create_default_context()
+    context = tls_context()
     with socket.create_connection((HOST, 443), timeout=20) as raw:
         with context.wrap_socket(raw, server_hostname=HOST) as tls:
             expires = datetime.datetime.fromtimestamp(ssl.cert_time_to_seconds(tls.getpeercert()['notAfter']), datetime.timezone.utc)
