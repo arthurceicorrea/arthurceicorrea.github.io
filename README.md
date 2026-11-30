@@ -11,6 +11,7 @@ One static page in Portuguese, English, Spanish and Italian, published at <https
 - **Nothing from third parties.** No frameworks, no third-party scripts, fonts or images, no analytics, no cookies. The fonts, Cinzel and EB Garamond, are self-hosted as WOFF2 under the SIL Open Font License. ([ADR 4](docs/adr/0004-no-third-party-resources-and-no-analytics.md))
 - **A restrictive Content Security Policy**, in a meta tag: `style-src 'self'; script-src 'self'`, so no inline styles or scripts run, only files served by the site. ([ADR 2](docs/adr/0002-content-security-policy-in-a-meta-tag-with-self.md))
 - **Security headers from Cloudflare**, which sits in front of GitHub Pages: `frame-ancestors 'none'` (which a meta tag cannot carry), HSTS, `X-Content-Type-Options`, `Referrer-Policy` and `Permissions-Policy`. The domain, its records and these rules are Terraform in [`infra/`](infra/). ([ADR 10](docs/adr/0010-cloudflare-in-front-of-github-pages-managed-by-terraform.md))
+- **A security policy**, [`SECURITY.md`](SECURITY.md): vulnerabilities are reported privately, through GitHub's private vulnerability reporting, and never in a public issue.
 - **Accessible**: WCAG 2.2 AA, checked on every page by axe and Lighthouse.
 - **Articles** in Markdown, one file each in `src/articles/`, built by the same script into a page at `/en/articles/<slug>/`, four lists (`/pt/artigos/`, `/en/articles/`, `/es/articulos/`, `/it/articoli/`) and an Atom feed, `/feed.xml` ([ADR 11](docs/adr/0011-articles-in-markdown-in-english-built-by-the-same-script.md)).
 - **CVs from the same content.** The four PDF CVs are printed by the build from the same texts as the page, so the site and the CVs always say the same.
@@ -74,6 +75,7 @@ docs/
   workflows/infra.yml   the Terraform check and plan, on pull requests that touch infra/
   dependabot.yml        weekly updates of actions and tools
 Makefile                setup, lint, build, test, serve
+SECURITY.md             security policy: what it covers and how to report a vulnerability privately
 CLAUDE.md               instructions for the AI assistant used on this repository
 ```
 
