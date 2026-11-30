@@ -504,10 +504,49 @@ Os fatos por trás do texto, conferidos em 27/11/2026:
 
 ---
 
+## Etapa 15: alertas do CodeQL e política de segurança
+
+**Objetivo:** resolver os quatro alertas que o CodeQL abriu no `main` e publicar a política de segurança do repositório, que o GitHub mostra como desligada. O visitante não nota diferença. Decidida em 27/11/2026, adiada por Arthur no mesmo dia e devolvida ao plano em 30/11/2026, quando a aba de segurança do GitHub mostrava quatro alertas do CodeQL e a política de segurança desligada.
+
+**Os alertas, examinados um a um em 27/11/2026 e reconferidos em 30/11/2026**
+
+| # | Alerta do CodeQL | Onde | Decisão |
+|---|---|---|---|
+| 1 | Use of insecure SSL/TLS version (alto) | `ci/monitor.py`, conferência do certificado | Corrigir: a versão mínima de TLS passa a ser explícita. |
+| 3 | Client-side URL redirect (médio) | `src/js/language.js`, redirecionamento da página inicial | Não há falha explorável: o idioma só pode ser `pt`, `en`, `es` ou `it`, e a âncora vem depois da barra, então não muda o domínio nem o caminho. Reescrever a linha para que a própria análise o reconheça, sem dispensar o alerta. |
+| 4 | DOM text reinterpreted as HTML (alto) | a mesma linha | O mesmo do #3. |
+| 2 | Bad HTML filtering regexp (alto, marcado como teste) | `tests/test_static.py`, teste de scripts embutidos | Não há falha: a expressão procura `<script>` no HTML que o próprio build gera e não filtra conteúdo de ninguém. O código fica como está; Arthur dispensa o alerta. |
+
+**Feito por Arthur, no GitHub**
+- Dispensar o alerta #2 como *Used in tests*, com o comentário: "Test code: the regex looks for inline scripts in the site's own build output; it does not filter untrusted input."
+- Depois do merge, conferir em Security and quality que a análise do `main` fechou os alertas #1, #3 e #4 e que a política de segurança aparece como ativa.
+
+**O que muda**
+- **`ci/monitor.py`:** uma função só cria o contexto TLS do monitor, com `minimum_version = ssl.TLSVersion.TLSv1_2`, e as três conexões HTTPS passam a usá-la (as páginas lidas com `urlopen`, os redirecionamentos e o certificado). Nas versões atuais do Python o mínimo já é TLS 1.2, mas implícito; fica escrito, igual ao que a Cloudflare impõe (`min_tls_version = "1.2"` em `infra/settings.tf`).
+- **`src/js/language.js`:** o redirecionamento da página inicial deixa de concatenar `location.hash` inteiro: `"/" + current + "/" + (location.hash ? "#" + location.hash.slice(1) : "")`. O comportamento é o mesmo (`/pt/` sem âncora, `/pt/#projetos` com ela); o `#` passa a ser texto fixo do código, e não algo lido da URL. Um comentário explica o porquê.
+- **`SECURITY.md`**, na raiz, em inglês como o README:
+  - o que cobre: o site em `arthurceicorrea.dev`, o código, os workflows e a infraestrutura deste repositório;
+  - como relatar: só pelo relato privado de vulnerabilidades do GitHub (link para `/security/advisories/new`), nunca numa issue pública; nenhum e-mail, porque o domínio não tem e-mail;
+  - versão coberta: só a que está no ar, publicada do `main`;
+  - o que fica de fora: falhas do próprio GitHub, do GitHub Pages ou da Cloudflare, que se relatam a eles;
+  - nenhum prazo de resposta, porque Arthur não definiu um.
+- **README:** o `SECURITY.md` entra na estrutura de pastas e ganha uma linha junto dos itens de segurança, em "What the site does".
+- **Testes:** um teste novo no navegador, com o fuso do Brasil: a página inicial com `#projetos` leva a `/pt/#projetos`, e sem âncora leva a `/pt/`, sem `#` no fim. Ele garante que a reescrita não mudou o comportamento.
+
+**Fora do escopo:** mudar configurações do GitHub (análise de código, relato privado, regras do ramo); um workflow próprio do CodeQL no lugar da configuração padrão; comentários de supressão no código; qualquer outra mudança no monitor ou na escolha do idioma.
+
+**Pronto quando:**
+- a análise do CodeQL no pull request não aponta os alertas #1, #3 e #4. Se a reescrita não bastar para o #3 e o #4, o pull request diz isso, e Arthur decide entre outra reescrita e dispensar os alertas como *False positive*;
+- `make build`, `make lint` e `make test` passam, com as linhas de resumo coladas no pull request, e o monitor passa contra o site no ar (na sessão, se ela alcançar o site; senão, no pipeline depois do merge);
+- o pull request diz que não há mudança visual e, por isso, não traz capturas.
+
+**O que Arthur precisa entender:** como o CodeQL segue um dado de uma "fonte" (a URL) até um "destino" (`location.replace`) e por que ele não enxerga as garantias do caminho, como a lista fechada de idiomas; quando se corrige o código e quando se dispensa um alerta, e por que dispensar exige justificativa; para que servem o `SECURITY.md` e o relato privado (divulgação coordenada: a falha chega primeiro ao dono, e não ao público); e por que escrever o TLS mínimo, mesmo quando ele já é o padrão.
+
+---
+
 ## Depois da reformulação (conteúdo)
 
 - Página de privacidade: o primeiro parágrafo diz que o idioma é escolhido "pelo fuso horário", mas `src/js/language.js` também usa o idioma do navegador. Corrigir o texto nos quatro idiomas, numa mudança à parte (anotado na Etapa 12).
-- Revisão dos textos em italiano e espanhol por um falante nativo.
-- Competências ligadas às provas: cada grupo diz onde foi usado, com link para o projeto.
+- Competências ligadas às provas: cada grupo diz onde foi usado, com link para o projeto (adiada por Arthur em 30/11/2026).
 - Formato e tamanho nos links de download (por exemplo, "PDF, 104 KB").
 - Atalho `/cv`, que abre o currículo no idioma do visitante (depois do domínio).
