@@ -238,6 +238,15 @@ def test_back_does_not_return_to_home_after_redirect(browser, site_url):
     assert not url.startswith(site_url), 'o botão Voltar voltou ao site (%s): a página inicial ficou no histórico' % url
 
 
+@pytest.mark.parametrize('anchor, expected', [('#projetos', 'pt/#projetos'), ('', 'pt/')], ids=['com-ancora', 'sem-ancora'])
+def test_home_redirect_keeps_the_anchor(browser, site_url, anchor, expected):
+    # A página inicial leva à do idioma com a âncora da URL, se houver, e sem "#" no fim, se não houver.
+    ctx, page = open_page(browser, site_url, anchor, timezone_id='America/Sao_Paulo')
+    href = page.evaluate('location.href')
+    ctx.close()
+    assert href == site_url + expected, 'fuso do Brasil, /%s: a página inicial levou a %s; esperado /%s' % (anchor, href, expected)
+
+
 # ---------- seletor: leva de uma página a outra ----------
 
 def switcher_tour(browser, site_url):
