@@ -1,5 +1,7 @@
 # Plano de reformulação do site
 
+> **Encerrado em 02/12/2026.** Este plano ficou como histórico: as Etapas 0 a 15 foram feitas. As 16 a 20 passaram à etapa E do [roteiro](ROADMAP.md); o texto delas aqui continua a ser a especificação, salvo a 19, que será reescrita antes de ser feita, e a 20, bloqueada até Arthur decidir o posicionamento. O trabalho novo entra pelo roteiro ([ADR 13](adr/0013-an-open-roadmap-instead-of-a-finite-plan.md)).
+
 Reorganizar o site, hoje concentrado num `index.html` de cerca de 1.400 linhas com quatro edições do mesmo conteúdo, em arquivos separados por função, com boas práticas. O visitante não deve notar diferença: mesmo visual, mesmo conteúdo, mesmas notas no Lighthouse.
 
 Cada etapa é um ramo e um pull request. Uma etapa só começa depois que a anterior foi incorporada ao `main`.
@@ -549,6 +551,8 @@ Os fatos por trás do texto, conferidos em 27/11/2026:
 
 ## Etapas 16 a 18: ajustes depois da reformulação
 
+> Desde 02/12/2026, estas três etapas estão na etapa E do [roteiro](ROADMAP.md#e-o-plano-anterior-e-a-estética) e são feitas por ele, com o texto abaixo. A 16 decide junto duas configurações da Cloudflare (o cache no navegador e o Network Error Logging).
+
 As três etapas seguintes saem da lista "Depois da reformulação", no fim deste plano, e foram decididas por Arthur em 30/11/2026: uma etapa por item, nesta ordem de importância. A primeira corrige uma frase que hoje não diz toda a verdade; a segunda dá ao currículo um endereço curto, para cartões, e-mails e conversas; a terceira diz, antes do clique, o formato e o tamanho do que se vai baixar. "Competências ligadas às provas" continua na lista, adiada.
 
 Os fatos abaixo foram conferidos no `main` em 30/11/2026 (commit `d930424`).
@@ -665,6 +669,8 @@ Os fatos abaixo foram conferidos no `main` em 30/11/2026 (commit `d930424`).
 ---
 
 ## Etapas 19 e 20: posicionamento profissional
+
+> Desde 02/12/2026, estas duas etapas estão na etapa E do [roteiro](ROADMAP.md#e-o-plano-anterior-e-a-estética). A 19 será reescrita antes de ser feita (prévias no estilo do [ADR 9](adr/0009-cinzel-only-where-the-page-is-an-inscription.md), e uma por artigo). A 20 está [bloqueada](ROADMAP.md#bloqueada-etapa-20-o-posicionamento) até Arthur decidir o posicionamento.
 
 Decididas por Arthur em 30/11/2026, numa sessão de Decisão, a partir de um relatório sobre o mercado de engenharia de software e IA de 2027 a 2036. O site passa a apresentar Arthur com um eixo: **DevSecOps à frente, segurança de aplicações como especialidade e IA aplicada como terceiro termo**, em vez de três áreas com o mesmo peso. As razões, em resumo:
 - no nível de entrada, as empresas pedem prova;
@@ -785,4 +791,4 @@ Os fatos abaixo foram conferidos no `main` em 30/11/2026 (commit `75c9c3b`).
 
 - Competências ligadas às provas: cada grupo diz onde foi usado, com link para o projeto (adiada por Arthur em 30/11/2026).
 
-As outras três ideias desta lista viraram as Etapas 16, 17 e 18.
+As outras três ideias desta lista viraram as Etapas 16, 17 e 18. A que restou passou, em 02/12/2026, à Captura do [roteiro](ROADMAP.md#captura), onde aguarda a triagem.
