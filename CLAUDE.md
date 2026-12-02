@@ -1,6 +1,14 @@
 # Site-portfólio de Arthur Cei Corrêa
 
-Site estático em quatro idiomas (pt-BR, en, es, it), publicado no GitHub Pages apenas pelo GitHub Actions (`.github/workflows/site.yml`). O plano de trabalho está em `docs/PLAN.md`: faça só a etapa pedida, nada além dela.
+Site estático em quatro idiomas (pt-BR, en, es, it), publicado no GitHub Pages apenas pelo GitHub Actions (`.github/workflows/site.yml`). É um projeto contínuo, sem etapa final: o trabalho entra pelo roteiro, `docs/ROADMAP.md`, e o histórico das Etapas 0 a 15 está em `docs/PLAN.md`.
+
+## Como o trabalho entra
+
+- Toda tarefa é uma etapa da fila do roteiro, ou parte dela, com o seu critério de saída. Faça o que a etapa pede, e só isso.
+- Uma ideia que surja no meio da tarefa, sua ou de Arthur, não se implementa na hora: anote-a numa linha na Captura do roteiro (data, a ideia, de onde veio), num commit à parte no ramo da tarefa, diga isso na descrição do pull request e siga. A triagem é de Arthur; você pode propor um destino, não decidir.
+- Uma mudança na arquitetura ou numa regra (as abaixo ou as de um ADR) precisa de um ADR aceito antes do código (`docs/adr/0013-an-open-roadmap-instead-of-a-finite-plan.md`). Nada de gerador de sites, framework, função de servidor, CMS, IA em tempo de execução ou serviço novo sem o gatilho que `docs/adr/0012-proportionality-nothing-heavier-without-a-concrete-trigger.md` exige.
+- Cumprido o critério de saída, a etapa passa a Feitas no roteiro, no mesmo pull request que a conclui.
+- "Etapa N", em comentários, testes e ADRs antigos, é a de `docs/PLAN.md`. Em código e testes novos, cite o ADR ou o pull request.
 
 ## Comandos
 

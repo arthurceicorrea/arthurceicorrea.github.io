@@ -67,7 +67,8 @@ ci/                     build and pipeline tools
 tests/                  pytest tests (see Tests); published.txt lists the address of every published article
 infra/                  Terraform for the domain at Cloudflare: DNS, redirect, security headers (see its README)
 docs/
-  PLAN.md               the plan this structure came from, stage by stage
+  ROADMAP.md            how new work comes in: ideas captured, triaged and queued as stages (in Portuguese)
+  PLAN.md               the plan this structure came from, stages 0 to 15, kept as history
   adr/                  architecture decision records (see Decisions)
 .github/
   workflows/site.yml    the pipeline: check, publish, check the live site
@@ -164,6 +165,11 @@ The main decisions behind the site are recorded in [`docs/adr/`](docs/adr/), eac
 8. [CVs printed by the build, in a legible typeface](docs/adr/0008-cvs-printed-by-the-build-in-a-legible-typeface.md)
 9. [Cinzel only where the page is an inscription](docs/adr/0009-cinzel-only-where-the-page-is-an-inscription.md)
 10. [Cloudflare in front of GitHub Pages, managed by Terraform](docs/adr/0010-cloudflare-in-front-of-github-pages-managed-by-terraform.md)
+11. [Articles in Markdown, in English, built by the same script](docs/adr/0011-articles-in-markdown-in-english-built-by-the-same-script.md)
+12. [Proportionality: nothing heavier without a concrete trigger](docs/adr/0012-proportionality-nothing-heavier-without-a-concrete-trigger.md)
+13. [An open roadmap instead of a finite plan](docs/adr/0013-an-open-roadmap-instead-of-a-finite-plan.md)
+
+New work comes in through the [roadmap](docs/ROADMAP.md): an idea is captured, triaged, recorded in a decision when it changes the architecture or a rule, and queued as a stage with an exit criterion, done in pull requests.
 
 ## License
 
