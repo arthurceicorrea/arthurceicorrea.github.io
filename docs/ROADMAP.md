@@ -23,6 +23,7 @@ One stage is in progress at a time. The order of the queue is Arthur's, and chan
 Ideas not yet triaged, one per line: date, idea, origin.
 
 - 2026-11-30 — Skills linked to their evidence: each group of skills says where it was used, with a link to the project. Origin: the "Depois da reformulação" list in [`PLAN.md`](PLAN.md), postponed by Arthur on 2026-11-30.
+- 2026-12-02 — Translate the remaining Portuguese in code comments, docstrings, test messages, workflows, Terraform and the Makefile into idiomatic English, under the same translation criteria as the documentation; `src/content/pt.toml` and the pt-BR pages stay Portuguese. Verification: `_site/` is unchanged before and after, and the tests pass. Origin: Arthur, in the pull request that moved the documentation to English.
 
 ## Queue
 
