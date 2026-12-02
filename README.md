@@ -67,7 +67,7 @@ ci/                     build and pipeline tools
 tests/                  pytest tests (see Tests); published.txt lists the address of every published article
 infra/                  Terraform for the domain at Cloudflare: DNS, redirect, security headers (see its README)
 docs/
-  ROADMAP.md            how new work comes in: ideas captured, triaged and queued as stages (in Portuguese)
+  ROADMAP.md            how new work comes in: ideas captured, triaged and queued as stages
   PLAN.md               the plan this structure came from, stages 0 to 15, kept as history
   adr/                  architecture decision records (see Decisions)
 .github/
