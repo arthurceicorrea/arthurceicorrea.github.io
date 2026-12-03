@@ -18,12 +18,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - name: Baixar o repositório
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Preparar o Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
@@ -35,6 +36,8 @@ jobs:
 
       - name: Abrir ou atualizar o aviso
         if: failure() && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }} # only the steps that open or close the issue get the token
         run: |
           gh label create monitoramento --color B60205 --description "Problema encontrado pelo monitoramento do site" 2>/dev/null || true
           body="A verificação de $(date -u +%F) falhou. Detalhes: $RUN_URL"
@@ -47,6 +50,8 @@ jobs:
 
       - name: Fechar o aviso, se o site voltou ao normal
         if: success() && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }} # only the steps that open or close the issue get the token
         run: |
           for number in $(gh issue list --label monitoramento --state open --json number --jq '.[].number'); do
             gh issue close "$number" --comment "A verificação de $(date -u +%F) passou: $RUN_URL"

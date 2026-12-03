@@ -10,9 +10,12 @@ on:
 permissions:
   contents: read
 
+# Pull requests and publishing never wait on each other: each pull request has its own group, where a
+# new push cancels the run it replaces; publishing from main queues in the pages group and is never
+# cancelled halfway.
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   validate:
@@ -22,6 +25,8 @@ jobs:
     steps:
       - name: Baixar o repositório
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false # the token never stays on the disk, where later steps could read it
 
       - name: Preparar o Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
@@ -100,6 +105,43 @@ jobs:
         with:
           path: _site
 
+  # Known vulnerabilities in the pipeline's tools. A job of its own, outside the required Validar
+  # check: a new advisory shows up on every run until Dependabot or a pull request fixes it, but does
+  # not stop the site from being published.
+  audit:
+    name: Audit dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.14'
+          cache: pip
+          cache-dependency-path: ci/audit-requirements.txt
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '26'
+
+      - name: Audit the npm packages (npm audit, from the lockfiles)
+        run: |
+          npm audit --prefix ci
+          npm audit --prefix ci/lighthouse
+
+      - name: Audit the Python packages (pip-audit)
+        # pip-audit runs from a virtual environment of its own, so it is not audited along with the tools.
+        run: |
+          python -m venv "$RUNNER_TEMP/audit"
+          "$RUNNER_TEMP/audit/bin/pip" install --quiet -r ci/audit-requirements.txt
+          "$RUNNER_TEMP/audit/bin/pip-audit" -r ci/requirements.txt
+
   deploy:
     name: Publicar
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -125,6 +167,8 @@ jobs:
     steps:
       - name: Baixar o repositório
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false # the token never stays on the disk, where later steps could read it
 
       - name: Preparar o Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
