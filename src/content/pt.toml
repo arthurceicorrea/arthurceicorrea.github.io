@@ -117,7 +117,7 @@ title = "Vinheria Agnello: integração de infraestrutura"
 meta = "FIAP, 2026 (fase 7), com a equipe CodeSquad"
 summary = "Integrei dois microsserviços .NET em Docker Compose, com rede, autenticação e TLS, e configurei o pipeline Jenkins que os entrega."
 stack = "Docker Compose, .NET, dnsmasq, JWT, TLS, Jenkins, Tableau, Node-RED (MQTT)."
-repo_note = "Privado, sem link público; código disponível para demonstração em entrevista."
+repo = "https://github.com/CodeSquad-FIAP/VinheriaAgnello"
 problem = "Fazer dois microsserviços .NET funcionarem juntos, com serviços de rede (DNS e DHCP), autenticação e tráfego cifrado, e automatizar a entrega."
 role = "Integrei e validei os dois microsserviços em Docker Compose, com DNS e DHCP (dnsmasq), autenticação JWT e TLS. Configurei o pipeline Jenkins que compila, publica e implanta os serviços, com scripts de validação automatizada e evidências de execução. Contribuí também com painéis em Tableau e Node-RED (MQTT)."
 

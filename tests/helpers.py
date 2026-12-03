@@ -52,6 +52,7 @@ ALLOWED_EXTERNAL = (
     'https://github.com/arthurceicorrea',
     'https://www.linkedin.com/in/arthurceicorrea/',
     'https://github.com/CodeSquad-FIAP/Frio-Solidario-Global-Solution',
+    'https://github.com/CodeSquad-FIAP/VinheriaAgnello',
     # artigos que também saíram no LinkedIn (campo linkedin do cabeçalho de um artigo)
     'https://www.linkedin.com/pulse/',
     # as duas políticas citadas na página de privacidade

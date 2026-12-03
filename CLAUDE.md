@@ -1,28 +1,37 @@
-# Site-portfólio de Arthur Cei Corrêa
+# Arthur Cei Corrêa's portfolio site
 
-Site estático em quatro idiomas (pt-BR, en, es, it), publicado no GitHub Pages apenas pelo GitHub Actions (`.github/workflows/site.yml`). O plano de trabalho está em `docs/PLAN.md`: faça só a etapa pedida, nada além dela.
+A static site in four languages (pt-BR, en, es, it), published to GitHub Pages only by GitHub Actions (`.github/workflows/site.yml`). It is a continuous project, with no final stage: work comes in through the roadmap, `docs/ROADMAP.md`, and the history of stages 0 to 15 is in `docs/PLAN.md`.
 
-## Comandos
+## How work comes in
 
-- Instalar: `make setup` (as dependências de `ci/requirements.txt` e, com `npm ci`, de `ci/package-lock.json`)
-- Verificar o estilo do código: `make lint` (Stylelint, ESLint e Prettier em `src/css/` e `src/js/`). Para corrigir a formatação: `ci/node_modules/.bin/prettier --write "src/css/**/*.css" "src/js/**/*.js"`.
-- Montar: `make build` (roda `python ci/build.py` e gera `_site/`)
-- Testar: `make test`, depois de `make build`. Roda, na ordem do workflow, o pytest com `tests/test_content.py` e `tests/test_static.py`, o validador do W3C (precisa de Java), e o pytest com `tests/test_browser.py` e `tests/test_a11y.py`. O Lighthouse só roda no pipeline.
-- Um teste só: `python -m pytest -k nome` (por exemplo, `-k csp`).
-- Ver o site: `make serve` (em http://localhost:8000/)
-- Onde só existir `python3`, acrescente `PYTHON=python3` ao comando.
-- Os testes com navegador usam o Chrome do sistema, ou o caminho em `CHROME_PATH`.
+- Every task is a stage in the roadmap's queue, or part of one, with its exit criterion. Do what the stage asks for, and only that.
+- Small fixes that change no rule and no architecture (a typo, a broken link, a dependency update from Dependabot) do not need a stage: they go straight to a pull request.
+- An idea that comes up in the middle of a task, yours or Arthur's, is not implemented on the spot: write it down as one line in the roadmap's Capture section (the date, the idea, where it came from), in a separate commit on the task's branch, say so in the pull request description, and carry on. Triage is Arthur's call: you may propose an outcome, not decide it.
+- A change to the architecture or to a rule (the ones below or those in an ADR) needs an ADR accepted before the code (`docs/adr/0013-an-open-roadmap-instead-of-a-finite-plan.md`). No site generator, framework, server function, CMS, AI at run time or new service without the trigger that `docs/adr/0012-proportionality-nothing-heavier-without-a-concrete-trigger.md` requires.
+- Once the exit criterion is met, the stage moves to Done in the roadmap, in the same pull request that completes it.
+- "Etapa N" or "stage N", in comments, tests and earlier ADRs, is a stage of `docs/PLAN.md`. In new code and tests, cite the ADR or the pull request.
 
-## Regras
+## Commands
 
-- Nenhum recurso de terceiros (fontes, scripts, imagens, analytics): tudo é servido pelo próprio site.
-- Política de segurança de conteúdo restritiva: nunca `'unsafe-inline'` nem `'unsafe-eval'`.
-- WCAG 2.2 AA: contraste mínimo 4,5:1, foco visível, `lang` em cada bloco de idioma.
-- Link externo da interface e dos modelos, com `target="_blank"`, leva `rel="noopener noreferrer"` e precisa constar em `ALLOWED_EXTERNAL`, em `tests/helpers.py`. Os links no corpo dos artigos são só `https`, abrem na mesma aba e não carregam nada.
-- Nunca publicar telefone, endereço ou dados de saúde. Os testes procuram telefones.
-- Conteúdo verdadeiro: não inventar fatos, métricas, certificações ou competências.
-- Interface e apresentação, nos quatro idiomas: mudou um texto num idioma, mude nos quatro. Os textos ficam em `src/content/{pt,en,es,it}.toml`, e um teste exige as mesmas chaves nos quatro; os modelos ficam em `src/`, com a moldura comum em `src/layout.html`.
-- Artigos, só em inglês (a partir da Etapa 12 de `docs/PLAN.md`): o texto e o título de cada artigo ficam em inglês, em `src/articles/<slug>.md`, junto com o resumo, que é apresentação e vai nos quatro idiomas. As listas e a página inicial apresentam os artigos nos quatro idiomas, com o título marcado `lang="en"`. Um artigo publicado nunca muda de slug, e o seu endereço fica em `tests/published.txt`. Trecho em outra língua, no corpo ou no título: `[Sapientis est ordinare]{lang=la}`; é a única marcação além do CommonMark (`ci/articles.py`). A página inicial mostra os três artigos mais recentes; o currículo, os marcados com `cv = true` (no máximo dois).
-- Ações do GitHub ficam presas por hash de commit, com a versão num comentário. Ferramentas de teste ficam com versões exatas.
-- Mensagens de commit em inglês, no imperativo.
-- Commits saem com autor e committer Arthur Cei Corrêa <126187274+arthurceicorrea@users.noreply.github.com>, mantendo o trailer `Co-Authored-By` do Claude. O hook `SessionStart` de `.claude/settings.json` configura o git assim no início de cada sessão; confira com `git config user.name` antes do primeiro commit.
+- Install: `make setup` (the dependencies in `ci/requirements.txt` and, with `npm ci`, those in `ci/package-lock.json`)
+- Check the code style: `make lint` (Stylelint, ESLint and Prettier on `src/css/` and `src/js/`). To fix the formatting: `ci/node_modules/.bin/prettier --write "src/css/**/*.css" "src/js/**/*.js"`.
+- Build: `make build` (runs `python ci/build.py` and generates `_site/`)
+- Test: `make test`, after `make build`. In the workflow's order, it runs pytest on `tests/test_content.py` and `tests/test_static.py`, the W3C validator (needs Java), and pytest on `tests/test_browser.py` and `tests/test_a11y.py`. Lighthouse only runs in the pipeline.
+- A single test: `python -m pytest -k name` (for example, `-k csp`).
+- View the site: `make serve` (at http://localhost:8000/)
+- Where only `python3` exists, add `PYTHON=python3` to the command.
+- The browser tests use the system's Chrome, or the path in `CHROME_PATH`.
+
+## Rules
+
+- No third-party resources (fonts, scripts, images, analytics): everything is served by the site itself.
+- A restrictive Content Security Policy: never `'unsafe-inline'` or `'unsafe-eval'`.
+- WCAG 2.2 AA: minimum contrast of 4.5:1, visible focus, `lang` on every language block.
+- An external link in the interface or the templates, with `target="_blank"`, carries `rel="noopener noreferrer"` and must be listed in `ALLOWED_EXTERNAL`, in `tests/helpers.py`. Links in the body of articles are `https` only, open in the same tab and load nothing.
+- Never publish a phone number, a postal address or health data. The tests look for phone numbers.
+- True content: do not invent facts, metrics, certifications or skills.
+- Interface and presentation in all four languages: change a text in one language, change it in all four. The texts live in `src/content/{pt,en,es,it}.toml`, and a test requires the same keys in all four; the templates live in `src/`, with the shared frame in `src/layout.html`.
+- Articles in English only (since stage 12 of `docs/PLAN.md`): the text and the title of each article are in English, in `src/articles/<slug>.md`, together with the summary, which is presentation and goes in all four languages. The lists and the home page present the articles in all four languages, with the title marked `lang="en"`. A published article never changes its slug, and its address goes in `tests/published.txt`. A passage in another language, in the body or the title: `[Sapientis est ordinare]{lang=la}`; it is the only markup beyond CommonMark (`ci/articles.py`). The home page shows the three most recent articles; the CV, those marked `cv = true` (two at most).
+- GitHub Actions are pinned by commit hash, with the version in a comment. Test tools are pinned to exact versions.
+- Commit messages in English, in the imperative mood.
+- Commits are made with Arthur Cei Corrêa <126187274+arthurceicorrea@users.noreply.github.com> as author and committer, without Claude's `Co-Authored-By` trailer (decided on 2026-12-02; earlier commits keep it, and history is not rewritten). `.claude/settings.json` turns that attribution off (`"attribution": {"commit": ""}`). The `SessionStart` hook in `.claude/settings.json` sets git up this way at the start of every session; check with `git config user.name` before the first commit.
