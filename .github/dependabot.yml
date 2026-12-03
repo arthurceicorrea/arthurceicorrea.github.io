@@ -19,7 +19,9 @@ updates:
         patterns: ["*"]
 
   - package-ecosystem: npm
-    directory: /ci
+    directories:
+      - /ci
+      - /ci/lighthouse
     schedule:
       interval: weekly
     groups:

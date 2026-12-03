@@ -60,6 +60,7 @@ ci/                     build and pipeline tools
   monitor.py            checks the live site (after each deploy and weekly)
   compare_screens.py    compares two builds pixel by pixel
   lighthouserc.json     Lighthouse settings; lighthouse_summary.py writes the scores to the run summary
+  lighthouse/           Lighthouse CI, exact version and lockfile, installed only in the pipeline
   requirements.txt      Python tools, exact versions
   package.json          Node tools, exact versions; package-lock.json pins every npm package
   stylelint.config.js   Stylelint rules, with the two adjustments explained
@@ -115,7 +116,7 @@ Then, on `main` only:
 
 **Dependencies.**
 - Workflow actions are pinned to exact commits ([ADR 7](docs/adr/0007-github-actions-pinned-by-commit-hash.md)).
-- The build, test and lint tools are pinned to exact versions in `ci/requirements.txt` and `ci/package.json`, and `ci/package-lock.json` pins every npm package, installed with `npm ci`.
+- The build, test and lint tools are pinned to exact versions in `ci/requirements.txt` and `ci/package.json`, and `ci/package-lock.json` pins every npm package, installed with `npm ci`. Lighthouse CI has its own `ci/lighthouse/package.json` and lockfile, installed only in the pipeline.
 - The pipeline caches pip and npm downloads, keyed on those files.
 - Dependabot ([`.github/dependabot.yml`](.github/dependabot.yml)) opens a weekly pull request when any of them has a new version, and the pipeline checks it before merging.
 

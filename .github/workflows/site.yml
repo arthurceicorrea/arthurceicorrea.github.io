@@ -35,9 +35,11 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
           node-version: '22'
-          # guarda os pacotes baixados pelo npm entre execuções; muda quando ci/package-lock.json muda
+          # guarda os pacotes baixados pelo npm entre execuções; muda quando um dos package-lock.json muda
           cache: npm
-          cache-dependency-path: ci/package-lock.json
+          cache-dependency-path: |
+            ci/package-lock.json
+            ci/lighthouse/package-lock.json
 
       - name: Preparar o Java (validador do W3C)
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
@@ -74,7 +76,11 @@ jobs:
         run: python -m pytest tests/test_a11y.py
 
       - name: Lighthouse (desempenho, acessibilidade, boas práticas e SEO)
-        run: ci/node_modules/.bin/lhci autorun --config=ci/lighthouserc.json
+        # Lighthouse CI is installed only here, from its own lockfile, so that npm ci stays light on a
+        # developer's machine (ci/lighthouse/package.json).
+        run: |
+          npm ci --prefix ci/lighthouse --no-audit --no-fund
+          ci/lighthouse/node_modules/.bin/lhci autorun --config=ci/lighthouserc.json
 
       - name: Resumo das notas do Lighthouse
         if: always() && hashFiles('lighthouse-report/manifest.json') != ''
