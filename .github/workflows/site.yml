@@ -26,7 +26,7 @@ jobs:
       - name: Preparar o Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
-          python-version: '3.12'
+          python-version: '3.14'
           # guarda os pacotes baixados pelo pip entre execuções; muda quando ci/requirements.txt muda
           cache: pip
           cache-dependency-path: ci/requirements.txt
@@ -34,7 +34,7 @@ jobs:
       - name: Preparar o Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
-          node-version: '22'
+          node-version: '26'
           # guarda os pacotes baixados pelo npm entre execuções; muda quando um dos package-lock.json muda
           cache: npm
           cache-dependency-path: |
@@ -129,7 +129,7 @@ jobs:
       - name: Preparar o Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
-          python-version: '3.12'
+          python-version: '3.14'
 
       - name: Conferir que o site no ar serve esta versão, com todas as páginas e arquivos
         run: python ci/monitor.py https://arthurceicorrea.dev/ --expect-version "${{ github.sha }}"

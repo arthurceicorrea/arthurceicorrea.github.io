@@ -19,7 +19,7 @@ One static page in Portuguese, English, Spanish and Italian, published at <https
 
 ## Running locally
 
-Requirements: Python 3.12, Node 22, Java 21 (for the W3C validator), Google Chrome and `make`.
+Requirements: Python 3.14, Node 26, Java 17 or later (for the W3C validator; the pipeline uses 21), Google Chrome, and `make` or, on Windows, PowerShell.
 The build, which prints the CVs, and the browser tests use the system Chrome, or the path in `CHROME_PATH`.
 
 ```sh
