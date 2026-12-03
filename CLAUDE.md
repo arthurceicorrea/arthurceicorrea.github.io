@@ -5,6 +5,7 @@ A static site in four languages (pt-BR, en, es, it), published to GitHub Pages o
 ## How work comes in
 
 - Every task is a stage in the roadmap's queue, or part of one, with its exit criterion. Do what the stage asks for, and only that.
+- Small fixes that change no rule and no architecture (a typo, a broken link, a dependency update from Dependabot) do not need a stage: they go straight to a pull request.
 - An idea that comes up in the middle of a task, yours or Arthur's, is not implemented on the spot: write it down as one line in the roadmap's Capture section (the date, the idea, where it came from), in a separate commit on the task's branch, say so in the pull request description, and carry on. Triage is Arthur's call: you may propose an outcome, not decide it.
 - A change to the architecture or to a rule (the ones below or those in an ADR) needs an ADR accepted before the code (`docs/adr/0013-an-open-roadmap-instead-of-a-finite-plan.md`). No site generator, framework, server function, CMS, AI at run time or new service without the trigger that `docs/adr/0012-proportionality-nothing-heavier-without-a-concrete-trigger.md` requires.
 - Once the exit criterion is met, the stage moves to Done in the roadmap, in the same pull request that completes it.

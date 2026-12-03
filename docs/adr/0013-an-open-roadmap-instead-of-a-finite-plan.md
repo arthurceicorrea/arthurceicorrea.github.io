@@ -26,6 +26,8 @@ On 2026-12-01 a review of the whole project, kept outside this repository, found
 
 **An idea that comes up in the middle of a task is captured, not built.** It is written in the roadmap's Capture section, in a commit of its own on the task's branch, and the pull request says so. The task keeps its scope.
 
+**Small fixes skip the cycle.** A fix that changes no rule and no architecture, such as a typo, a broken link or a dependency update from Dependabot, needs no stage: it goes straight to a pull request, through the same required check.
+
 **The plan stays where it is, as history.** `docs/PLAN.md` keeps its path and its stage numbers. Stages 0 to 15 are done. Stages 16 to 20 move to the roadmap's queue, as stage E; their text in the plan remains their specification, except stage 19, to be rewritten before it is done, and stage 20, blocked until the owner decides how the site presents the owner's profile. "Stage N" in records, comments and tests keeps meaning a stage of the plan.
 
 ## Alternatives considered
