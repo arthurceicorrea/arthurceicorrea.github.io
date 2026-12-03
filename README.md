@@ -123,7 +123,7 @@ Then, on `main` only:
 8. **Publicar**: `_site/` is published to GitHub Pages.
 9. **Conferir no ar** (`ci/monitor.py`): the live site must serve the commit just deployed (`version.txt`), with every page and file, the custom 404, the HTTP→HTTPS redirect, the security headers, the redirects from `www` and from the old `arthurceicorrea.github.io`, and a valid certificate.
 
-**Infrastructure.** A pull request that touches `infra/` also runs [`.github/workflows/infra.yml`](.github/workflows/infra.yml): `terraform fmt`, `terraform validate` and `terraform plan` with read-only credentials, the plan shown in the run summary. Changes are applied by hand after the merge, as described in [`infra/README.md`](infra/README.md) ([ADR 10](docs/adr/0010-cloudflare-in-front-of-github-pages-managed-by-terraform.md)).
+**Infrastructure.** A pull request that touches `infra/` also runs [`.github/workflows/infra.yml`](.github/workflows/infra.yml): `terraform fmt` and `terraform validate`, with no credentials. After the merge, the same workflow runs `terraform plan` on `main` with read-only credentials, the plan shown in the run summary; no pull request code runs with them ([ADR 14](docs/adr/0014-terraform-plan-with-credentials-only-on-main.md)). Changes are applied by hand after the merge, as described in [`infra/README.md`](infra/README.md) ([ADR 10](docs/adr/0010-cloudflare-in-front-of-github-pages-managed-by-terraform.md)).
 
 **Monitoring.** [`.github/workflows/monitor.yml`](.github/workflows/monitor.yml) runs the same live check every Monday. If it fails, it opens an issue labelled `monitoramento`; when the site passes again, it closes the issue. GitHub disables scheduled workflows in repositories with no commits for 60 days.
 
