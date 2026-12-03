@@ -57,8 +57,9 @@ jobs:
           pip install -r ci/requirements.txt
           npm ci --prefix ci --no-audit --no-fund
 
-      - name: Verificar o estilo do código (Stylelint, ESLint, Prettier)
+      - name: Verificar o estilo do código (Ruff, Stylelint, ESLint, Prettier)
         run: |
+          ruff check --config ci/ruff.toml ci tests
           ci/node_modules/.bin/stylelint --config ci/stylelint.config.js "src/css/**/*.css"
           ci/node_modules/.bin/eslint --config ci/eslint.config.js src/js
           ci/node_modules/.bin/prettier --check "src/css/**/*.css" "src/js/**/*.js"

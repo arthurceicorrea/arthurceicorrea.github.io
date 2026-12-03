@@ -23,9 +23,10 @@ setup:
 build:
 	$(PYTHON) ci/build.py
 
-# Verifica o estilo do código: CSS com o Stylelint, JavaScript com o ESLint, e a formatação dos dois
+# Verifica o estilo do código: Python com o Ruff (ci/ruff.toml), CSS com o Stylelint, JavaScript com o ESLint, e a formatação dos dois
 # com o Prettier. Para corrigir a formatação: $(BIN)/prettier --write "src/css/**/*.css" "src/js/**/*.js"
 lint:
+	$(PYTHON) -m ruff check --config ci/ruff.toml ci tests
 	$(BIN)/stylelint --config ci/stylelint.config.js "src/css/**/*.css"
 	$(BIN)/eslint --config ci/eslint.config.js src/js
 	$(BIN)/prettier --check "src/css/**/*.css" "src/js/**/*.js"

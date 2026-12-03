@@ -24,7 +24,7 @@ The build, which prints the CVs, and the browser tests use the system Chrome, or
 
 ```sh
 make setup   # install the tools, at the exact versions in ci/requirements.txt and ci/package-lock.json
-make lint    # check code style: Stylelint, ESLint and Prettier on src/css/ and src/js/
+make lint    # check the code: Ruff on ci/ and tests/; Stylelint, ESLint and Prettier on src/css/ and src/js/
 make build   # build the site into _site/ (python ci/build.py)
 make test    # same checks as the pipeline, in the same order: static tests, W3C HTML validation, browser tests, accessibility tests
 make serve   # serve _site/ at http://localhost:8000/
@@ -77,6 +77,7 @@ ci/                     build and pipeline tools
   requirements.txt      Python tools, exact versions
   audit-requirements.txt  the dependency audit (pip-audit), exact versions, installed only in the pipeline
   package.json          Node tools, exact versions; package-lock.json pins every npm package
+  ruff.toml             Ruff rules for the Python: likely bugs and security
   stylelint.config.js   Stylelint rules, with the two adjustments explained
   eslint.config.js      ESLint rules
 tests/                  pytest tests (see Tests); published.txt lists the address of every published article
@@ -86,11 +87,12 @@ docs/
   PLAN.md               the plan this structure came from, stages 0 to 15, kept as history
   adr/                  architecture decision records (see Decisions)
 .github/
-  workflows/site.yml    the pipeline: check, publish, check the live site
+  workflows/site.yml    the pipeline: check, audit the dependencies, publish, check the live site
   workflows/monitor.yml the weekly live check
-  workflows/infra.yml   the Terraform check and plan, on pull requests that touch infra/
+  workflows/infra.yml   the Terraform check on pull requests that touch infra/, and the plan on main
   dependabot.yml        weekly updates of actions and tools
 Makefile                setup, lint, build, test, serve
+make.ps1                the same targets in PowerShell, for Windows without make
 SECURITY.md             security policy: what it covers and how to report a vulnerability privately
 CLAUDE.md               instructions for the AI assistant used on this repository
 ```
@@ -103,7 +105,7 @@ Every pull request and every push to `main` runs [`.github/workflows/site.yml`](
 
 The **Validar** job:
 
-1. **Code style** (`make lint`): Stylelint (standard config) on `src/css/`, ESLint (recommended rules) on `src/js/` and Prettier on both. The two adjusted Stylelint rules are explained in `ci/stylelint.config.js`.
+1. **Code style** (`make lint`): Ruff on the Python in `ci/` and `tests/`, with the bug and security rules chosen in `ci/ruff.toml`; Stylelint (standard config) on `src/css/`, ESLint (recommended rules) on `src/js/` and Prettier on both. The two adjusted Stylelint rules are explained in `ci/stylelint.config.js`.
 2. **Build** (`ci/build.py`):
    - stops if a text of `pt.toml` is missing from another language, or if an article has a problem (its file name, a header field, a date, a heading, an image, a link or markup it may not have), naming the file and the field;
    - renders the templates into `_site/` from a single page table: the home page in English, one page per language, the thanksgiving page in each language (`/pt/gratiarum-actio/` and so on) the privacy page and the article lists, whose addresses are translated (`/pt/privacidade/`, `/en/privacy/`, `/es/privacidad/`, `/it/privacy/`; `/pt/artigos/` and so on), and each article, in English only and with no language alternates; each with only its own edition and with title, description, canonical URL, language alternates and sharing preview in that language;

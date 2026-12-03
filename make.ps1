@@ -4,7 +4,7 @@ The Makefile's targets for Windows, where make is usually missing: same commands
 
 .DESCRIPTION
 setup   installs the tools at the exact versions in ci/requirements.txt and ci/package-lock.json
-lint    checks the code style: Stylelint, ESLint and Prettier on src/css/ and src/js/
+lint    checks the code: Ruff on ci/ and tests/, Stylelint, ESLint and Prettier on src/css/ and src/js/
 build   builds the site into _site/ (python ci/build.py)
 test    runs the pipeline's checks on _site/, in its order: static tests, W3C validator, browser, accessibility
 serve   serves _site/ at http://localhost:8000/
@@ -78,6 +78,7 @@ try {
             Invoke-Tool npm ci --prefix ci --no-audit --no-fund
         }
         'lint' {
+            Invoke-Tool $Python -m ruff check --config ci/ruff.toml ci tests
             Invoke-Tool (Join-Path $Bin 'stylelint') --config ci/stylelint.config.js 'src/css/**/*.css'
             Invoke-Tool (Join-Path $Bin 'eslint') --config ci/eslint.config.js src/js
             Invoke-Tool (Join-Path $Bin 'prettier') --check 'src/css/**/*.css' 'src/js/**/*.js'
