@@ -1,6 +1,6 @@
 # Dependências do pipeline, em versões exatas (o Dependabot propõe as atualizações)
 # Testes; o Playwright também imprime os currículos em PDF no build
-pypdf==7.1.1
+pypdf==7.2.0
 playwright==1.65.2
 pytest==9.2.0
 # Dependências do pytest, fixadas para o pipeline instalar sempre o mesmo conjunto

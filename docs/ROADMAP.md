@@ -1,0 +1,118 @@
+# Roadmap
+
+This site is a continuous project, with no final stage. All work comes in through this roadmap: an idea is written down, goes through triage and, if accepted, becomes a stage with an exit criterion, carried out in pull requests. Small fixes that change no rule and no architecture (a typo, a broken link, a Dependabot update) go straight to a pull request. The reasoning is in [ADR 13](adr/0013-an-open-roadmap-instead-of-a-finite-plan.md); the history of stages 0 to 15, done under the previous plan, is in [`PLAN.md`](PLAN.md).
+
+## How an idea becomes work
+
+1. **Capture.** The idea goes in as one line in the [Capture](#capture) section: the date, the idea in one sentence, and where it came from (a conversation, a pull request, something noticed in the middle of a task). Nothing is discussed or built there; writing it down only makes sure the idea is not lost and the task at hand does not change scope. If the idea comes up in the middle of a task, the line goes in a commit of its own on that task's branch, and the pull request description says so.
+2. **Triage.** Arthur decides what happens to each captured idea, preferably when choosing the next stage. There are four outcomes:
+   - **dropped**: it moves to [Dropped](#dropped), with the reason;
+   - **on hold**: it moves to [On hold](#on-hold), with the trigger that would bring it back;
+   - **added to a stage** already in the queue;
+   - **a new stage** in the queue.
+
+   Triage applies the proportionality test of [ADR 12](adr/0012-proportionality-nothing-heavier-without-a-concrete-trigger.md): there is a concrete trigger today, the idea fits the current base, its cost and upkeep are within what one person can carry, the site's rules still hold, the site keeps working if the new piece fails, and a smaller alternative was compared.
+3. **Decision record (ADR).** If the idea touches the architecture or a rule (those in [`CLAUDE.md`](../CLAUDE.md) or in an ADR), the ADR is written and accepted before the code, in a pull request of its own or in the stage's first one. The ADR is what explains why the rule changed.
+4. **Stage.** In the [Queue](#queue), each stage has a goal, what changes, and an **exit criterion** that can be checked. The details (what is out of scope, the tests, what Arthur needs to understand) are written here when the stage is opened, not before, because what is learned in one stage changes the next.
+5. **Pull requests.** A stage ships in one or more pull requests, one per change, with the **Validar** check green ([ADR 6](adr/0006-one-pull-request-per-change-with-required-pipeline.md)). The pull request that meets the exit criterion moves the stage to [Done](#done), with the pull request numbers.
+
+One stage is in progress at a time. The order of the queue is Arthur's, and changes at triage.
+
+## Capture
+
+Ideas not yet triaged, one per line: date, idea, origin.
+
+- 2026-11-30 — Skills linked to their evidence: each group of skills says where it was used, with a link to the project. Origin: the "Depois da reformulação" list in [`PLAN.md`](PLAN.md), postponed by Arthur on 2026-11-30.
+- 2026-12-02 — Translate the remaining Portuguese in code comments, docstrings, test messages, workflows, Terraform and the Makefile into idiomatic English, under the same translation criteria as the documentation; `src/content/pt.toml` and the pt-BR pages stay Portuguese. Verification: `_site/` is unchanged before and after, and the tests pass. Origin: Arthur, in the pull request that moved the documentation to English.
+
+## Queue
+
+In progress: none. Next: A.
+
+Stages A to D come from the project review of 2026-12-01, which recommended reforming the current base rather than starting over, and follow Arthur's priorities: first what unblocks the ideas, then publishing from Obsidian, then projects from GitHub. Stage E gathers stages 16 to 20 of the previous plan and the aesthetic adjustments; it can be done after A, in any order, interleaved with the others.
+
+### A. Working base
+
+**Goal:** development works without failures on Arthur's machine, which runs Windows, and the pipeline is ready to take automations.
+
+**What changes**
+1. The open Dependabot pull requests, merged.
+2. Development on Windows: line endings normalized by a `.gitattributes`; Lighthouse out of the dependencies that `npm ci` installs locally (it only runs in the pipeline); the test that always fails on Windows, fixed; a PowerShell equivalent of `make`.
+3. The Python and Node versions in the pipeline aligned with those on Arthur's machine, before Node 22 reaches end of life on 2027-04-30.
+4. A pipeline ready for automations: separate concurrency groups for pull requests and for publishing; the `checkout` credential kept off the disk; each secret only in the step that uses it; the Terraform plan restricted, so that no pull request code runs with credentials; dependency auditing in the pipeline.
+5. A linter for the Python code (`ruff check`), before the modules that will handle data from outside.
+6. Licence: the MIT licence limited to the code, so that GitHub and anyone reading the repository see what the README says, and the licence of the texts decided by Arthur.
+
+**Exit criterion:** `make setup`, `make lint`, `make build` and `make test`, or their PowerShell equivalents, pass on Arthur's Windows machine, with no known failure.
+
+### B. A safety net for content not written by hand
+
+**Goal:** before the site takes in texts and data by import, the tests catch what today only human review catches.
+
+**What changes**
+1. Build and content rules: a broader personal-data detector (phone numbers in more formats), applied to the whole HTML and to the feed; `tests/published.txt` may only grow relative to the one on `main`; a test for each build refusal that has none today; address and identifier collisions refused by the build itself; the parity check between languages refuses empty text and a wrong type.
+2. Tests: negative cases for the parity check (an item that disappears in one language must be caught); the portfolio content (projects, education, skills, dates written out) checked on the page, not only in the CV; visible focus and the "Skip to content" link tested; a test site with forged content, to exercise the rules that depend on the amount of content, such as the limit of three articles on the home page.
+3. The ADRs before the code: content that comes from outside (the security model stops assuming that Arthur writes everything); the revision of [ADR 11](adr/0011-articles-in-markdown-in-english-built-by-the-same-script.md) for the Obsidian workflow; the build split into modules, in place of ADR 11's 800-line trigger.
+
+**Exit criterion:** a list of deliberately planted defects, written in the stage itself, is caught in full by the tests. At a minimum it includes: a parity check that never reports anything missing; the home page with two articles instead of three; a project without its summary; a project without Arthur's role; Italian dates in the English format; the page without the "Skip to content" link; focus without an outline; the portfolio showing only two projects.
+
+### C. Articles and research from Obsidian
+
+**Goal:** Arthur writes in Obsidian and publishes with one command and one pull request, without creating files in the repository by hand. Research goes into the same collection as the articles, under the same rules.
+
+**What changes**
+1. Articles as a collection: a YAML header, the way Obsidian writes it; `slug` as a field, no longer the file name; the fields `kind` (article or research), `category`, `tags` and `publicar`; the build split by responsibility as it grows.
+2. The body: footnotes, code highlighting and images with mandatory alternative text; *wikilinks* converted into links, and the rest of Obsidian's own syntax refused with file and line; the body tests adjusted for this; the two current articles migrated without changing address.
+3. The body components (tables, figures, notes, code) and the category label, within the tokens and the typographic rule of [ADR 9](adr/0009-cinzel-only-where-the-page-is-an-inscription.md); the recipe for the fonts, which today are subsets with no record of how they were made.
+4. The importer, `ci/obsidian.py`, which reads only one publishing folder, ignores every note without `publicar: true`, runs the text through the personal-data detector and opens the pull request; in `CLAUDE.md`, a section on the summaries and translations done while writing.
+
+**Exit criterion:** a text written in Obsidian goes live only through the command and the pull request, with no file created by hand; and a test proves that a note without `publicar: true`, in the same folder, stays out.
+
+### D. Projects from GitHub
+
+**Goal:** the home page shows the repositories pinned on the GitHub profile, and a new page lists Arthur's own projects and contributions, with no manual entry.
+
+**What changes**
+1. Before the new page: the tests organized by page type, in a table, instead of copied families; axe, Lighthouse and the monitoring reading the list of pages from `sitemap.xml`.
+2. The project model: the data that does not change with the language, identified by the repository, and the translated texts, by the same identifier; the curation (Arthur's role, section, duplicates, what to hide); the person's data out of the shared frame.
+3. A GitHub App and auto-merge, with the ADR on automations. The `main` ruleset stays as it is ([ADR 12](adr/0012-proportionality-nothing-heavier-without-a-concrete-trigger.md)).
+4. A daily workflow writes a snapshot of the GitHub data to the repository and opens a pull request; the build still runs without network and without a token. The allowed links and the CV's projects come from the snapshot and the curation.
+5. The projects page, with sections for own projects and for contributions, the compact variant of a project and the labels; the mobile table of contents revised.
+
+**Exit criterion:** pinning or unpinning a repository on the profile reaches the site the next day, with no intervention; and the projects page has the same test coverage as the others, through the page-type table.
+
+### E. The previous plan and the aesthetics
+
+**Goal:** finish what the previous plan left written but not done, and the aesthetic adjustments. Can be done after A, in any order.
+
+**What changes**
+1. Stage 16 of [`PLAN.md`](PLAN.md) (the privacy page text), as written, deciding along with it two Cloudflare settings outside Terraform that affect what the page promises: the 4-hour browser cache and Network Error Logging.
+2. Stages 17 (the `/cv` shortcut) and 18 (format and size on download links), as written.
+3. Stage 19 (preview images generated by the build), **rewritten before it is done**: previews in the style of ADR 9, and one per article.
+4. Stage 20 (positioning in the site's text): **blocked**, see below.
+5. The page hierarchy on mobile; the measure of the text pages (characters per line); the 404 page within the typographic rule, reusing the base; ADR 9 revised on these points.
+
+**Exit criterion:** for 16 to 18, each stage's own in `PLAN.md`; for 19 and 20, whatever is written when they are rewritten; for item 5, whatever is written when the stage is opened.
+
+### Blocked: stage 20, the positioning
+
+Stage 20 of [`PLAN.md`](PLAN.md), approved on 2026-11-30, presents Arthur along the axis "DevSecOps, application security and applied AI", in that order. On 2026-12-01, Arthur said they are looking for internships in data and AI. The two do not say the same thing, and the choice is Arthur's alone.
+
+It is unblocked when Arthur decides the axis. If the axis changes, stage 20 is rewritten before it is done, and stage 19 generates the previews with the new text.
+
+## On hold
+
+Ideas accepted at triage, but with no trigger today. Each goes back to the queue when its trigger is met.
+
+- **A private repository for drafts**, synced from Obsidian, with the same importer running in a workflow. Trigger: Arthur wanting to publish without the computer.
+- **Formulas** (in MathML, generated by the build) **and diagrams.** Trigger: the first text that uses them. Diagrams with Mermaid only with an ADR, because of the weight they bring.
+- **AI at run time** (an assistant or search on the site). Triggers and conditions in [ADR 12](adr/0012-proportionality-nothing-heavier-without-a-concrete-trigger.md).
+- **Minor pipeline, edge and test adjustments**, made when the file is touched for another reason: drift detection for the Cloudflare configuration; a lighter Lighthouse in the pipeline and a preview of the built site; versions pinned where they still are not (runner, Chrome, Python and Node series), hashes on the Python dependencies and a cooldown period in Dependabot; Dependabot also watching the runtime versions; the W3C validator without the installer that downloads Java; a CAA record, origin isolation and a narrower `connect-src`; small repetitions and naming drift in the tools; tests that compare markup as text; tests for the pipeline tools themselves.
+
+## Dropped
+
+Ideas turned down at triage, one per line: date, idea, reason. None so far.
+
+## Done
+
+- Stages 0 to 15: the site's redesign, from 2026-11-16 to 2026-11-30, recorded in [`PLAN.md`](PLAN.md).
