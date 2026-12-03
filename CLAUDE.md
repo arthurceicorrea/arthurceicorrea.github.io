@@ -20,6 +20,7 @@ A static site in four languages (pt-BR, en, es, it), published to GitHub Pages o
 - A single test: `python -m pytest -k name` (for example, `-k csp`).
 - View the site: `make serve` (at http://localhost:8000/)
 - Where only `python3` exists, add `PYTHON=python3` to the command.
+- On Windows, without `make`: `.\make.ps1 setup`, `lint`, `build`, `test` or `serve`, the same commands in PowerShell. `-Python` and `-Java` (or `$env:PYTHON` and `$env:JAVA`) pick the interpreters; the W3C validator needs Java 17 or later (with `make`: `JAVA=/path/to/java`).
 - The browser tests use the system's Chrome, or the path in `CHROME_PATH`.
 
 ## Rules

@@ -35,6 +35,19 @@ make serve   # serve _site/ at http://localhost:8000/
 - Lighthouse runs only in the pipeline.
 - To compare two builds pixel by pixel, for example `main` and a branch, run `python ci/compare_screens.py OLD_SITE NEW_SITE CAPTURES`: it captures every page at 390 and 1440 px and fails if any capture differs.
 - If your system has `python3` but no `python`, add `PYTHON=python3` to any command, for example `make build PYTHON=python3`.
+- The W3C validator needs Java 17 or later. If `java` on the `PATH` is older, give the path to a newer one: `make test JAVA=/path/to/java`.
+
+On Windows, where `make` is usually missing, [`make.ps1`](make.ps1) runs the same targets with the same commands, in PowerShell:
+
+```powershell
+.\make.ps1 setup
+.\make.ps1 lint
+.\make.ps1 build
+.\make.ps1 test -Java 'C:\Program Files\Java\jdk-26\bin\java.exe'   # -Java only if java on the PATH is older than 17
+.\make.ps1 serve
+```
+
+`-Python` (or `$env:PYTHON`) picks the Python, for example `-Python .venv\Scripts\python` for a virtual environment, and `-Java` (or `$env:JAVA`) the Java. Git stores and checks out text files with LF line endings on every system (`.gitattributes`), so Prettier and the tests see the same files as the pipeline.
 
 ## Folder structure
 
