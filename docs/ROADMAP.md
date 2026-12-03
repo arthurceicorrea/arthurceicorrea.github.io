@@ -22,14 +22,13 @@ One stage is in progress at a time. The order of the queue is Arthur's, and chan
 
 Ideas not yet triaged, one per line: date, idea, origin.
 
-- 2026-11-30 — Skills linked to their evidence: each group of skills says where it was used, with a link to the project. Origin: the "Depois da reformulação" list in [`PLAN.md`](PLAN.md), postponed by Arthur on 2026-11-30.
-- 2026-12-02 — Translate the remaining Portuguese in code comments, docstrings, test messages, workflows, Terraform and the Makefile into idiomatic English, under the same translation criteria as the documentation; `src/content/pt.toml` and the pt-BR pages stay Portuguese. Verification: `_site/` is unchanged before and after, and the tests pass. Origin: Arthur, in the pull request that moved the documentation to English.
+None right now.
 
 ## Queue
 
-In progress: none. Next: A.
+In progress: none. Next: A, then F.
 
-Stages A to D come from the project review of 2026-12-01, which recommended reforming the current base rather than starting over, and follow Arthur's priorities: first what unblocks the ideas, then publishing from Obsidian, then projects from GitHub. Stage E gathers stages 16 to 20 of the previous plan and the aesthetic adjustments; it can be done after A, in any order, interleaved with the others.
+Stages A to D come from the project review of 2026-12-01, which recommended reforming the current base rather than starting over, and follow Arthur's priorities: first what unblocks the ideas, then publishing from Obsidian, then projects from GitHub. Stage E gathers stages 16 to 20 of the previous plan and the aesthetic adjustments; it can be done after A, in any order, interleaved with the others. Stage F came from the first triage, on 2026-12-03, and comes right after A, so that the tests rewritten in B are written in English from the start.
 
 ### A. Working base
 
@@ -44,6 +43,17 @@ Stages A to D come from the project review of 2026-12-01, which recommended refo
 6. Licence: the MIT licence limited to the code, so that GitHub and anyone reading the repository see what the README says, and the licence of the texts decided by Arthur.
 
 **Exit criterion:** `make setup`, `make lint`, `make build` and `make test`, or their PowerShell equivalents, pass on Arthur's Windows machine, with no known failure.
+
+### F. English throughout the code
+
+**Goal:** the code is written in English, like the documentation, the ADRs and the commit messages. Only the site's Portuguese content stays in Portuguese.
+
+**What changes**
+1. Into English: the comments, docstrings and error messages in `ci/`; the comments, docstrings and assertion messages in `tests/`; the comments in `src/js/`, `src/css/` and the templates; the comments and step names in the workflows; the comments in `infra/` and in the `Makefile`.
+2. Untouched: `src/content/pt.toml` and the pt-BR pages; every string the build or the tests compare against the site's content; the job names, because the `main` ruleset requires **Validar** by name; anything that would change the Terraform plan; `docs/PLAN.md`, kept in Portuguese as history.
+3. How it is translated: idiomatic technical English, as if written in English by someone who knows the project, not word for word; the meaning and the force of each comment kept; the terms already used in the documentation kept, so "Etapa N" becomes "stage N" and still means a stage of `PLAN.md`; file names, paths, commands, identifiers, the Latin phrases and proper names untouched; nothing added or removed.
+
+**Exit criterion:** a search for Portuguese, recorded in the stage's pull request, finds it only in what item 2 keeps; `_site/` is identical before and after, except for comments that reach the pages, listed in the pull request; and the tests pass.
 
 ### B. A safety net for content not written by hand
 
@@ -78,8 +88,9 @@ Stages A to D come from the project review of 2026-12-01, which recommended refo
 3. A GitHub App and auto-merge, with the ADR on automations. The `main` ruleset stays as it is ([ADR 12](adr/0012-proportionality-nothing-heavier-without-a-concrete-trigger.md)).
 4. A daily workflow writes a snapshot of the GitHub data to the repository and opens a pull request; the build still runs without network and without a token. The allowed links and the CV's projects come from the snapshot and the curation.
 5. The projects page, with sections for own projects and for contributions, the compact variant of a project and the labels; the mobile table of contents revised.
+6. Skills linked to their evidence: each group of skills says where it was used, with a link to the project, taken from the same project data. Added at the triage of 2026-12-03.
 
-**Exit criterion:** pinning or unpinning a repository on the profile reaches the site the next day, with no intervention; and the projects page has the same test coverage as the others, through the page-type table.
+**Exit criterion:** pinning or unpinning a repository on the profile reaches the site the next day, with no intervention; the projects page has the same test coverage as the others, through the page-type table; and every group of skills that was used in a project links to it, with no link made up for a group that has none.
 
 ### E. The previous plan and the aesthetics
 
