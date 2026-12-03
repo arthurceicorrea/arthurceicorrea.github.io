@@ -454,7 +454,7 @@ def test_every_page_in_the_sitemap_is_tested():
     """Toda página publicada no sitemap está em PAGES (tests/helpers.py), a lista em que valem as
     verificações de todas as páginas. Página nova sem teste reprova aqui."""
     untested = [loc for loc in (u.find('s:loc', SITEMAP).text for u in sitemap_urls())
-                if not loc.startswith(helpers.base()) or os.path.relpath(helpers.local_file(loc[len(helpers.base()) - 1:]), helpers.ROOT) not in PAGES]
+                if not loc.startswith(helpers.base()) or os.path.relpath(helpers.local_file(loc[len(helpers.base()) - 1:]), helpers.ROOT).replace(os.sep, '/') not in PAGES]
     assert not untested, 'páginas do sitemap.xml fora de PAGES, em tests/helpers.py (acrescente-as lá): %s' % untested
 
 
