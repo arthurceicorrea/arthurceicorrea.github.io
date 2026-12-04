@@ -22,27 +22,14 @@ One stage is in progress at a time. The order of the queue is Arthur's, and chan
 
 Ideas not yet triaged, one per line: date, idea, origin.
 
-None right now.
+- 2026-12-03: say on each article page and in the feed (Atom `<rights>`) that the article is under CC BY 4.0, since the licence now covers the articles. From stage A, item 6.
+- 2026-12-03: drop the W3C validator's filter for `interpolate-size` and `allow-discrete` from the pipeline, the `Makefile` and `make.ps1`; vnu 26.11.28 no longer reports them. From stage A, noticed while running the validator on Windows.
 
 ## Queue
 
-In progress: none. Next: A, then F.
+In progress: none. Next: F.
 
 Stages A to D come from the project review of 2026-12-01, which recommended reforming the current base rather than starting over, and follow Arthur's priorities: first what unblocks the ideas, then publishing from Obsidian, then projects from GitHub. Stage E gathers stages 16 to 20 of the previous plan and the aesthetic adjustments; it can be done after A, in any order, interleaved with the others. Stage F came from the first triage, on 2026-12-03, and comes right after A, so that the tests rewritten in B are written in English from the start.
-
-### A. Working base
-
-**Goal:** development works without failures on Arthur's machine, which runs Windows, and the pipeline is ready to take automations.
-
-**What changes**
-1. The open Dependabot pull requests, merged.
-2. Development on Windows: line endings normalized by a `.gitattributes`; Lighthouse out of the dependencies that `npm ci` installs locally (it only runs in the pipeline); the test that always fails on Windows, fixed; a PowerShell equivalent of `make`.
-3. The Python and Node versions in the pipeline aligned with those on Arthur's machine, before Node 22 reaches end of life on 2027-04-30.
-4. A pipeline ready for automations: separate concurrency groups for pull requests and for publishing; the `checkout` credential kept off the disk; each secret only in the step that uses it; the Terraform plan restricted, so that no pull request code runs with credentials; dependency auditing in the pipeline.
-5. A linter for the Python code (`ruff check`), before the modules that will handle data from outside.
-6. Licence: the MIT licence limited to the code, so that GitHub and anyone reading the repository see what the README says, and the licence of the texts decided by Arthur.
-
-**Exit criterion:** `make setup`, `make lint`, `make build` and `make test`, or their PowerShell equivalents, pass on Arthur's Windows machine, with no known failure.
 
 ### F. English throughout the code
 
@@ -127,3 +114,4 @@ Ideas turned down at triage, one per line: date, idea, reason. None so far.
 ## Done
 
 - Stages 0 to 15: the site's redesign, from 2026-11-16 to 2026-11-30, recorded in [`PLAN.md`](PLAN.md).
+- Stage A, a working base, on 2026-12-03: the Dependabot updates (#35, #36); development on Windows (`.gitattributes`, `make.ps1`, Lighthouse only in the pipeline, the sitemap test fixed); the pipeline on Python 3.14 and Node 26; tokens off the disk, separate concurrency groups, each secret in its own step, the Terraform plan with credentials only on `main` ([ADR 14](adr/0014-terraform-plan-with-credentials-only-on-main.md)) and a dependency audit; Ruff; and the licences, MIT for the code and CC BY 4.0 for the articles (#43). Exit criterion met: `make.ps1` setup, lint, build and test pass on Arthur's Windows machine, with Java 17 or later given by `-Java`.

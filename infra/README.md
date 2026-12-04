@@ -30,7 +30,7 @@ Never write a token or key to a file in this folder. Set them as environment var
 
 ## Applying a change
 
-Changes reach Cloudflare in two moves: the pull request shows the plan (workflow **Infraestrutura**, job **Terraform**, in the run summary), and after the merge Arthur applies it from his machine, on an up-to-date `main`.
+Changes reach Cloudflare in two moves: the pull request checks the format and validity (workflow **Infraestrutura**, job **Terraform**), and after the merge Arthur applies the change from his machine, on an up-to-date `main`. The pull request runs no plan: the plan with the pipeline's read-only credentials runs only on `main`, after the merge, and appears in that run's summary ([ADR 14](../docs/adr/0014-terraform-plan-with-credentials-only-on-main.md)). To see the plan before merging, run `terraform plan` on the branch, with the commands below up to the plan.
 
 Requires Terraform 1.17.2 exactly (`versions.tf` refuses any other version).
 
@@ -45,7 +45,7 @@ $env:AWS_SECRET_ACCESS_KEY = [Net.NetworkCredential]::new('', (Read-Host -AsSecu
 $t = $env:CLOUDFLARE_API_TOKEN; $t.Substring($t.Length - 4); $env:AWS_ACCESS_KEY_ID.Length; $env:AWS_SECRET_ACCESS_KEY.Length
 (Invoke-RestMethod https://api.cloudflare.com/client/v4/user/tokens/verify -Headers @{ Authorization = "Bearer $env:CLOUDFLARE_API_TOKEN" }).result.status
 terraform init
-terraform plan "-out=apply.tfplan"    # must show the same changes as the pull request; the quotes stop PowerShell splitting the argument at the dot
+terraform plan "-out=apply.tfplan"    # must show the same changes as the plan on main; the quotes stop PowerShell splitting the argument at the dot
 terraform apply "apply.tfplan"
 Remove-Item Env:CLOUDFLARE_API_TOKEN, Env:AWS_ACCESS_KEY_ID, Env:AWS_SECRET_ACCESS_KEY, apply.tfplan
 ```
@@ -65,7 +65,7 @@ terraform apply apply.tfplan
 unset CLOUDFLARE_API_TOKEN AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; rm apply.tfplan
 ```
 
-If the plan on your machine differs from the one in the pull request, stop: someone changed something in the dashboard, or `main` moved. Find out why before applying.
+If the plan on your machine differs from the one in the run on `main`, stop: someone changed something in the dashboard, or `main` moved. Find out why before applying.
 
 ## First time: putting the domain in the air
 

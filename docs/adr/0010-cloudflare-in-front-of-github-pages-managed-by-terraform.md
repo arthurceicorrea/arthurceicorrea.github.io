@@ -1,6 +1,6 @@
 # 10. Cloudflare in front of GitHub Pages, managed by Terraform
 
-- Status: accepted
+- Status: accepted; the plan on pull requests superseded by [ADR 14](0014-terraform-plan-with-credentials-only-on-main.md)
 - Date: 2026-11-25
 
 ## Context

@@ -1,0 +1,19 @@
+# Ruff, the linter for the Python in ci/ and tests/ (make lint). Its version is pinned in ci/requirements.txt.
+# The rules are chosen here, not left to Ruff's defaults, so a new version of Ruff does not change them:
+# errors and likely bugs, and the security rules (flake8-bandit), which matter most once the build reads
+# data it did not write. Style rules, such as %-formatting, are left out.
+target-version = "py314"
+
+[lint]
+select = [
+  "E4", "E7", "E9", # pycodestyle errors: imports, statements, syntax
+  "F",              # Pyflakes: undefined and unused names
+  "B",              # flake8-bugbear: likely bugs
+  "S",              # flake8-bandit: security
+  "PLE",            # Pylint errors
+  "RUF100",         # a noqa comment that no longer silences anything
+]
+
+[lint.per-file-ignores]
+# pytest checks with assert.
+"tests/**" = ["S101"]

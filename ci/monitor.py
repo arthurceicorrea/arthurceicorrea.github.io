@@ -69,10 +69,10 @@ def fetch(path, fresh=False):
     url = urljoin(BASE, path)
     if fresh:
         url += ('&' if '?' in url else '?') + 'nocache=' + uuid.uuid4().hex
-    request = urllib.request.Request(url, headers={'User-Agent': AGENT, 'Cache-Control': 'no-cache'})
+    request = urllib.request.Request(url, headers={'User-Agent': AGENT, 'Cache-Control': 'no-cache'})  # noqa: S310 -- the site's https address
     for attempt in range(3):
         try:
-            with urllib.request.urlopen(request, timeout=30, context=tls_context()) as response:
+            with urllib.request.urlopen(request, timeout=30, context=tls_context()) as response:  # noqa: S310 -- the site's https address
                 note(url, response.headers)
                 return response.status, response.headers.get('Content-Type', ''), response.read()
         except urllib.error.HTTPError as error:
