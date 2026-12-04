@@ -186,6 +186,7 @@ The main decisions behind the site are recorded in [`docs/adr/`](docs/adr/), eac
 11. [Articles in Markdown, in English, built by the same script](docs/adr/0011-articles-in-markdown-in-english-built-by-the-same-script.md)
 12. [Proportionality: nothing heavier without a concrete trigger](docs/adr/0012-proportionality-nothing-heavier-without-a-concrete-trigger.md)
 13. [An open roadmap instead of a finite plan](docs/adr/0013-an-open-roadmap-instead-of-a-finite-plan.md)
+14. [Terraform plan with credentials only on `main`](docs/adr/0014-terraform-plan-with-credentials-only-on-main.md)
 
 New work comes in through the [roadmap](docs/ROADMAP.md): an idea is captured, triaged, recorded in a decision when it changes the architecture or a rule, and queued as a stage with an exit criterion, done in pull requests.
 
