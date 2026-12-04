@@ -192,6 +192,10 @@ New work comes in through the [roadmap](docs/ROADMAP.md): an idea is captured, t
 
 ## License
 
-The code (HTML structure, CSS, JavaScript and the scripts in `ci/`) is released under the [MIT License](LICENSE).
-The texts, the CVs and the images are by Arthur Cei Corrêa, all rights reserved; they are not covered by the MIT License.
+Three parts of the repository have three different terms:
+
+- **The code** is released under the [MIT License](LICENSE-CODE): the templates' HTML structure, the CSS, the JavaScript, the scripts in `ci/`, the tests, the workflows and the Terraform in `infra/`.
+- **The articles** are released under the [Creative Commons Attribution 4.0 International licence](LICENSE-ARTICLES) (CC BY 4.0): the files in `src/articles/`, with their titles and summaries, and the pages built from them. You may share and adapt them, commercial use included, as long as you credit Arthur Cei Corrêa, link to the licence and say whether you changed them. A passage by someone else quoted in an article keeps its own terms.
+- **Everything else is by Arthur Cei Corrêa, all rights reserved**, and covered by neither licence: the other texts of the site (`src/content/`), the CVs and the images.
+
 The fonts in `static/fonts/` and `src/fonts/` are not by Arthur Cei Corrêa and keep their own SIL Open Font License.
