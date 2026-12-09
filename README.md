@@ -19,12 +19,12 @@ One static page in Portuguese, English, Spanish and Italian, published at <https
 
 ## Running locally
 
-Requirements: Python 3.12, Node 22, Java 21 (for the W3C validator), Google Chrome and `make`.
+Requirements: Python 3.14, Node 26, Java 17 or later (for the W3C validator; the pipeline uses 21), Google Chrome, and `make` or, on Windows, PowerShell.
 The build, which prints the CVs, and the browser tests use the system Chrome, or the path in `CHROME_PATH`.
 
 ```sh
 make setup   # install the tools, at the exact versions in ci/requirements.txt and ci/package-lock.json
-make lint    # check code style: Stylelint, ESLint and Prettier on src/css/ and src/js/
+make lint    # check the code: Ruff on ci/ and tests/; Stylelint, ESLint and Prettier on src/css/ and src/js/
 make build   # build the site into _site/ (python ci/build.py)
 make test    # same checks as the pipeline, in the same order: static tests, W3C HTML validation, browser tests, accessibility tests
 make serve   # serve _site/ at http://localhost:8000/
@@ -35,6 +35,19 @@ make serve   # serve _site/ at http://localhost:8000/
 - Lighthouse runs only in the pipeline.
 - To compare two builds pixel by pixel, for example `main` and a branch, run `python ci/compare_screens.py OLD_SITE NEW_SITE CAPTURES`: it captures every page at 390 and 1440 px and fails if any capture differs.
 - If your system has `python3` but no `python`, add `PYTHON=python3` to any command, for example `make build PYTHON=python3`.
+- The W3C validator needs Java 17 or later. If `java` on the `PATH` is older, give the path to a newer one: `make test JAVA=/path/to/java`.
+
+On Windows, where `make` is usually missing, [`make.ps1`](make.ps1) runs the same targets with the same commands, in PowerShell:
+
+```powershell
+.\make.ps1 setup
+.\make.ps1 lint
+.\make.ps1 build
+.\make.ps1 test -Java 'C:\Program Files\Java\jdk-26\bin\java.exe'   # -Java only if java on the PATH is older than 17
+.\make.ps1 serve
+```
+
+`-Python` (or `$env:PYTHON`) picks the Python, for example `-Python .venv\Scripts\python` for a virtual environment, and `-Java` (or `$env:JAVA`) the Java. Git stores and checks out text files with LF line endings on every system (`.gitattributes`), so Prettier and the tests see the same files as the pipeline.
 
 ## Folder structure
 
@@ -60,8 +73,11 @@ ci/                     build and pipeline tools
   monitor.py            checks the live site (after each deploy and weekly)
   compare_screens.py    compares two builds pixel by pixel
   lighthouserc.json     Lighthouse settings; lighthouse_summary.py writes the scores to the run summary
+  lighthouse/           Lighthouse CI, exact version and lockfile, installed only in the pipeline
   requirements.txt      Python tools, exact versions
+  audit-requirements.txt  the dependency audit (pip-audit), exact versions, installed only in the pipeline
   package.json          Node tools, exact versions; package-lock.json pins every npm package
+  ruff.toml             Ruff rules for the Python: likely bugs and security
   stylelint.config.js   Stylelint rules, with the two adjustments explained
   eslint.config.js      ESLint rules
 tests/                  pytest tests (see Tests); published.txt lists the address of every published article
@@ -71,11 +87,12 @@ docs/
   PLAN.md               the plan this structure came from, stages 0 to 15, kept as history
   adr/                  architecture decision records (see Decisions)
 .github/
-  workflows/site.yml    the pipeline: check, publish, check the live site
+  workflows/site.yml    the pipeline: check, audit the dependencies, publish, check the live site
   workflows/monitor.yml the weekly live check
-  workflows/infra.yml   the Terraform check and plan, on pull requests that touch infra/
+  workflows/infra.yml   the Terraform check on pull requests that touch infra/, and the plan on main
   dependabot.yml        weekly updates of actions and tools
 Makefile                setup, lint, build, test, serve
+make.ps1                the same targets in PowerShell, for Windows without make
 SECURITY.md             security policy: what it covers and how to report a vulnerability privately
 CLAUDE.md               instructions for the AI assistant used on this repository
 ```
@@ -88,7 +105,7 @@ Every pull request and every push to `main` runs [`.github/workflows/site.yml`](
 
 The **Validar** job:
 
-1. **Code style** (`make lint`): Stylelint (standard config) on `src/css/`, ESLint (recommended rules) on `src/js/` and Prettier on both. The two adjusted Stylelint rules are explained in `ci/stylelint.config.js`.
+1. **Code style** (`make lint`): Ruff on the Python in `ci/` and `tests/`, with the bug and security rules chosen in `ci/ruff.toml`; Stylelint (standard config) on `src/css/`, ESLint (recommended rules) on `src/js/` and Prettier on both. The two adjusted Stylelint rules are explained in `ci/stylelint.config.js`.
 2. **Build** (`ci/build.py`):
    - stops if a text of `pt.toml` is missing from another language, or if an article has a problem (its file name, a header field, a date, a heading, an image, a link or markup it may not have), naming the file and the field;
    - renders the templates into `_site/` from a single page table: the home page in English, one page per language, the thanksgiving page in each language (`/pt/gratiarum-actio/` and so on) the privacy page and the article lists, whose addresses are translated (`/pt/privacidade/`, `/en/privacy/`, `/es/privacidad/`, `/it/privacy/`; `/pt/artigos/` and so on), and each article, in English only and with no language alternates; each with only its own edition and with title, description, canonical URL, language alternates and sharing preview in that language;
@@ -109,14 +126,15 @@ Then, on `main` only:
 8. **Publicar**: `_site/` is published to GitHub Pages.
 9. **Conferir no ar** (`ci/monitor.py`): the live site must serve the commit just deployed (`version.txt`), with every page and file, the custom 404, the HTTP→HTTPS redirect, the security headers, the redirects from `www` and from the old `arthurceicorrea.github.io`, and a valid certificate.
 
-**Infrastructure.** A pull request that touches `infra/` also runs [`.github/workflows/infra.yml`](.github/workflows/infra.yml): `terraform fmt`, `terraform validate` and `terraform plan` with read-only credentials, the plan shown in the run summary. Changes are applied by hand after the merge, as described in [`infra/README.md`](infra/README.md) ([ADR 10](docs/adr/0010-cloudflare-in-front-of-github-pages-managed-by-terraform.md)).
+**Infrastructure.** A pull request that touches `infra/` also runs [`.github/workflows/infra.yml`](.github/workflows/infra.yml): `terraform fmt` and `terraform validate`, with no credentials. After the merge, the same workflow runs `terraform plan` on `main` with read-only credentials, the plan shown in the run summary; no pull request code runs with them ([ADR 14](docs/adr/0014-terraform-plan-with-credentials-only-on-main.md)). Changes are applied by hand after the merge, as described in [`infra/README.md`](infra/README.md) ([ADR 10](docs/adr/0010-cloudflare-in-front-of-github-pages-managed-by-terraform.md)).
 
 **Monitoring.** [`.github/workflows/monitor.yml`](.github/workflows/monitor.yml) runs the same live check every Monday. If it fails, it opens an issue labelled `monitoramento`; when the site passes again, it closes the issue. GitHub disables scheduled workflows in repositories with no commits for 60 days.
 
 **Dependencies.**
 - Workflow actions are pinned to exact commits ([ADR 7](docs/adr/0007-github-actions-pinned-by-commit-hash.md)).
-- The build, test and lint tools are pinned to exact versions in `ci/requirements.txt` and `ci/package.json`, and `ci/package-lock.json` pins every npm package, installed with `npm ci`.
+- The build, test and lint tools are pinned to exact versions in `ci/requirements.txt` and `ci/package.json`, and `ci/package-lock.json` pins every npm package, installed with `npm ci`. Lighthouse CI has its own `ci/lighthouse/package.json` and lockfile, installed only in the pipeline. Its `overrides` give Lighthouse CI the same `chrome-launcher` as Lighthouse itself, 1.2.3: the 0.13 that `@lhci/cli` 0.16.1 asks for still uses `rimraf` 3 and `glob` 7, flagged by GHSA-c6wh-w8c3-cv3g. Drop the override when `@lhci/cli` moves to `chrome-launcher` 1.
 - The pipeline caches pip and npm downloads, keyed on those files.
+- The **Audit dependencies** job, in the same workflow, looks for known vulnerabilities in those tools on every run: `npm audit` on both lockfiles and [pip-audit](https://pypi.org/project/pip-audit/) on `ci/requirements.txt`. pip-audit and its dependencies are pinned in `ci/audit-requirements.txt` and installed only there. The job is not part of **Validar**, so an advisory shows up on every run but does not hold back publishing.
 - Dependabot ([`.github/dependabot.yml`](.github/dependabot.yml)) opens a weekly pull request when any of them has a new version, and the pipeline checks it before merging.
 
 ## Tests
@@ -168,11 +186,16 @@ The main decisions behind the site are recorded in [`docs/adr/`](docs/adr/), eac
 11. [Articles in Markdown, in English, built by the same script](docs/adr/0011-articles-in-markdown-in-english-built-by-the-same-script.md)
 12. [Proportionality: nothing heavier without a concrete trigger](docs/adr/0012-proportionality-nothing-heavier-without-a-concrete-trigger.md)
 13. [An open roadmap instead of a finite plan](docs/adr/0013-an-open-roadmap-instead-of-a-finite-plan.md)
+14. [Terraform plan with credentials only on `main`](docs/adr/0014-terraform-plan-with-credentials-only-on-main.md)
 
 New work comes in through the [roadmap](docs/ROADMAP.md): an idea is captured, triaged, recorded in a decision when it changes the architecture or a rule, and queued as a stage with an exit criterion, done in pull requests.
 
 ## License
 
-The code (HTML structure, CSS, JavaScript and the scripts in `ci/`) is released under the [MIT License](LICENSE).
-The texts, the CVs and the images are by Arthur Cei Corrêa, all rights reserved; they are not covered by the MIT License.
+Three parts of the repository have three different terms:
+
+- **The code** is released under the [MIT License](LICENSE-CODE): the templates' HTML structure, the CSS, the JavaScript, the scripts in `ci/`, the tests, the workflows and the Terraform in `infra/`.
+- **The articles** are released under the [Creative Commons Attribution 4.0 International licence](LICENSE-ARTICLES) (CC BY 4.0): the files in `src/articles/`, with their titles and summaries, and the pages built from them. You may share and adapt them, commercial use included, as long as you credit Arthur Cei Corrêa, link to the licence and say whether you changed them. A passage by someone else quoted in an article keeps its own terms.
+- **Everything else is by Arthur Cei Corrêa, all rights reserved**, and covered by neither licence: the other texts of the site (`src/content/`), the CVs and the images.
+
 The fonts in `static/fonts/` and `src/fonts/` are not by Arthur Cei Corrêa and keep their own SIL Open Font License.

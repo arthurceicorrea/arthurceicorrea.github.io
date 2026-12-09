@@ -4,7 +4,6 @@
   "description": "Ferramentas do pipeline: auditoria e verificadores de estilo do código (versões exatas; o Dependabot propõe as atualizações)",
   "devDependencies": {
     "@eslint/js": "10.0.1",
-    "@lhci/cli": "0.16.1",
     "axe-core": "4.14.1",
     "eslint": "10.16.0",
     "globals": "17.15.0",

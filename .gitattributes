@@ -1,0 +1,13 @@
+# Line endings, the same on every system: text files are stored and checked out with LF, even on
+# Windows with core.autocrlf, so Prettier, the build and the tests see the same bytes as the pipeline.
+* text=auto eol=lf
+
+# The vCard specification (RFC 6350) requires CRLF line endings: stored and checked out as they are.
+*.vcf -text
+
+# Binary files, never converted.
+*.png binary
+*.jpg binary
+*.ico binary
+*.pdf binary
+*.woff2 binary

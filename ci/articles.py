@@ -183,7 +183,7 @@ def title_of(md, title, where):
                                'como [Sapientis est ordinare]{lang=la}' % (where, title))
     check_body(tokens, where)
     text = ''.join(t.content for t in tokens if t.type == 'text')
-    return text, Markup(md.renderer.render(tokens, md.options, {}))
+    return text, Markup(md.renderer.render(tokens, md.options, {}))  # noqa: S704 -- markdown-it escapes the text and refuses raw HTML ('html': False)
 
 
 def words(html):
@@ -210,7 +210,7 @@ def epigraph(md, tokens):
     a epígrafe em HTML (<figure class="epigraph">, com a fonte em <figcaption>, se o último parágrafo
     começar por travessão), ou None se o corpo não começar por uma citação; e o resto, em HTML."""
     if tokens[0].type != 'blockquote_open':
-        return None, Markup(md.renderer.render(tokens, md.options, {}))
+        return None, Markup(md.renderer.render(tokens, md.options, {}))  # noqa: S704 -- markdown-it escapes the text and refuses raw HTML ('html': False)
     end = closing(tokens, 0)
     inner, rest = tokens[1:end], tokens[end + 1:]
     caption = ''
@@ -219,7 +219,7 @@ def epigraph(md, tokens):
         inner = inner[:-3]
     quote = md.renderer.render(inner, md.options, {})
     html = '<figure class="epigraph">\n<blockquote>\n%s</blockquote>\n%s</figure>\n' % (quote, caption)
-    return Markup(html), Markup(md.renderer.render(rest, md.options, {}))
+    return Markup(html), Markup(md.renderer.render(rest, md.options, {}))  # noqa: S704 -- markdown-it escapes the text and refuses raw HTML ('html': False)
 
 
 def load(folder, today):
@@ -257,7 +257,7 @@ def load(folder, today):
         title, title_html = title_of(md, title, where)
         found.append(types.SimpleNamespace(  # o corpo, a epígrafe e o resto já vêm escapados
             slug=slug, title=title, title_html=title_html, date=date, updated=updated, modified=updated or date, linkedin=linkedin, cv=cv,
-            summary=summary, path=FOLDER + slug + '/', lang='en', html=Markup(html), epigraph=quote, text=text,
+            summary=summary, path=FOLDER + slug + '/', lang='en', html=Markup(html), epigraph=quote, text=text,  # noqa: S704 -- rendered by markdown-it, escaped
             words=count, minutes=reading_minutes(count)))
     marked = [a.slug for a in found if a.cv]
     if len(marked) > CV_MAX:

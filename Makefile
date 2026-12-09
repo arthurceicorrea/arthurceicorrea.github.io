@@ -3,6 +3,8 @@
 # Onde só existe "python3", rode, por exemplo: make build PYTHON=python3
 
 PYTHON ?= python
+# The W3C validator needs Java 17 or later; where java on the PATH is older: make test JAVA=/path/to/java
+JAVA ?= java
 SITE := _site
 VNU := ci/node_modules/vnu-jar/build/dist/vnu.jar
 BIN := ci/node_modules/.bin
@@ -21,9 +23,10 @@ setup:
 build:
 	$(PYTHON) ci/build.py
 
-# Verifica o estilo do código: CSS com o Stylelint, JavaScript com o ESLint, e a formatação dos dois
+# Verifica o estilo do código: Python com o Ruff (ci/ruff.toml), CSS com o Stylelint, JavaScript com o ESLint, e a formatação dos dois
 # com o Prettier. Para corrigir a formatação: $(BIN)/prettier --write "src/css/**/*.css" "src/js/**/*.js"
 lint:
+	$(PYTHON) -m ruff check --config ci/ruff.toml ci tests
 	$(BIN)/stylelint --config ci/stylelint.config.js "src/css/**/*.css"
 	$(BIN)/eslint --config ci/eslint.config.js src/js
 	$(BIN)/prettier --check "src/css/**/*.css" "src/js/**/*.js"
@@ -34,7 +37,7 @@ lint:
 # LC_ALL=C.UTF-8 garante que o Java leia as aspas curvas do filtro mesmo onde a máquina não tem locale UTF-8.
 test:
 	$(PYTHON) -m pytest tests/test_content.py tests/test_static.py
-	LC_ALL=C.UTF-8 java -jar $(VNU) --errors-only --format gnu --skip-non-html --filterpattern '.*(“interpolate-size”|“allow-discrete”).*' $(SITE)
+	LC_ALL=C.UTF-8 $(JAVA) -jar $(VNU) --errors-only --format gnu --skip-non-html --filterpattern '.*(“interpolate-size”|“allow-discrete”).*' $(SITE)
 	$(PYTHON) -m pytest tests/test_browser.py
 	$(PYTHON) -m pytest tests/test_a11y.py
 

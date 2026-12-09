@@ -425,7 +425,7 @@ SITEMAP = {'s': 'http://www.sitemaps.org/schemas/sitemap/0.9', 'x': 'http://www.
 
 
 def sitemap_urls():
-    return ET.parse(helpers.path('sitemap.xml')).findall('s:url', SITEMAP)
+    return ET.parse(helpers.path('sitemap.xml')).findall('s:url', SITEMAP)  # noqa: S314 -- the site's own build output
 
 
 def test_robots_points_to_the_sitemap():
@@ -454,7 +454,7 @@ def test_every_page_in_the_sitemap_is_tested():
     """Toda página publicada no sitemap está em PAGES (tests/helpers.py), a lista em que valem as
     verificações de todas as páginas. Página nova sem teste reprova aqui."""
     untested = [loc for loc in (u.find('s:loc', SITEMAP).text for u in sitemap_urls())
-                if not loc.startswith(helpers.base()) or os.path.relpath(helpers.local_file(loc[len(helpers.base()) - 1:]), helpers.ROOT) not in PAGES]
+                if not loc.startswith(helpers.base()) or os.path.relpath(helpers.local_file(loc[len(helpers.base()) - 1:]), helpers.ROOT).replace(os.sep, '/') not in PAGES]
     assert not untested, 'páginas do sitemap.xml fora de PAGES, em tests/helpers.py (acrescente-as lá): %s' % untested
 
 
@@ -990,7 +990,7 @@ def site_texts():
             found.append((code, 'projects[%d].repo' % i, p['repo'].split('://', 1)[1] if 'repo' in p else p['repo_note']))
         for i, g in enumerate(c['skills']['groups'], 1):
             found += [(code, 'skills.groups[%d].%s' % (i, k), g[k]) for k in ('name', 'items')]
-        found += [(code, 'languages.items[%d]' % i, '%s (%s)' % (l['name'], l['level'])) for i, l in enumerate(c['languages']['items'], 1)]
+        found += [(code, 'languages.items[%d]' % i, '%s (%s)' % (lang['name'], lang['level'])) for i, lang in enumerate(c['languages']['items'], 1)]
         found += [(code, 'artigo %s: summary.%s' % (slug, code), header['summary'][code]) for slug, header in cv_articles().items()]
     return [pytest.param(code, where, text, id='%s:%s' % (code, where)) for code, where, text in found]
 
@@ -1370,7 +1370,7 @@ TAG = 'tag:arthurceicorrea.dev,2026-11-25:'
 
 @functools.lru_cache(maxsize=None)
 def feed():
-    return ET.parse(helpers.path('feed.xml')).getroot()
+    return ET.parse(helpers.path('feed.xml')).getroot()  # noqa: S314 -- the site's own build output
 
 
 def feed_day(text):
@@ -1394,7 +1394,7 @@ def test_feed_identifiers_are_unique_tag_uris():
 
 
 def test_feed_links_exist():
-    links = [l.get('href') for l in feed().iter('{%s}link' % ATOM['a'])]
+    links = [link.get('href') for link in feed().iter('{%s}link' % ATOM['a'])]
     missing = [href for href in links if not href.startswith(helpers.base()) or not os.path.isfile(helpers.local_file(href[len(helpers.base()) - 1:]))]
     assert links and not missing, 'feed.xml: links que não existem no site montado: %s' % missing
 
@@ -1476,7 +1476,7 @@ def test_home_earlier_articles_have_title_and_date_only(name):
     lines = re.findall(r'<li>(.*?)</li>', section, flags=re.S)
     headers = helpers.article_headers()
     earlier = newest_first()[1:HOME_MAX]
-    problems = [slug for slug, line in zip(earlier, lines)
+    problems = [slug for slug, line in zip(earlier, lines, strict=False)  # the assert below compares the lengths
                 if ('<a href="/en/articles/%s/"' % slug) not in line or ('<time datetime="%s">' % headers[slug]['date'].isoformat()) not in line
                 or any(summary in line for summary in headers[slug]['summary'].values())]
     assert len(lines) == len(earlier) and not problems, \
