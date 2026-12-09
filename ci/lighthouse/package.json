@@ -4,5 +4,10 @@
   "description": "Lighthouse CI, installed only in the pipeline (npm ci --prefix ci/lighthouse); exact version, and Dependabot proposes the updates",
   "devDependencies": {
     "@lhci/cli": "0.16.1"
+  },
+  "overrides": {
+    "@lhci/cli": {
+      "chrome-launcher": "1.2.3"
+    }
   }
 }
