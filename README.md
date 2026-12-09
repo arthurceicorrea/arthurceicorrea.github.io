@@ -132,7 +132,7 @@ Then, on `main` only:
 
 **Dependencies.**
 - Workflow actions are pinned to exact commits ([ADR 7](docs/adr/0007-github-actions-pinned-by-commit-hash.md)).
-- The build, test and lint tools are pinned to exact versions in `ci/requirements.txt` and `ci/package.json`, and `ci/package-lock.json` pins every npm package, installed with `npm ci`. Lighthouse CI has its own `ci/lighthouse/package.json` and lockfile, installed only in the pipeline.
+- The build, test and lint tools are pinned to exact versions in `ci/requirements.txt` and `ci/package.json`, and `ci/package-lock.json` pins every npm package, installed with `npm ci`. Lighthouse CI has its own `ci/lighthouse/package.json` and lockfile, installed only in the pipeline. Its `overrides` give Lighthouse CI the same `chrome-launcher` as Lighthouse itself, 1.2.3: the 0.13 that `@lhci/cli` 0.16.1 asks for still uses `rimraf` 3 and `glob` 7, flagged by GHSA-c6wh-w8c3-cv3g. Drop the override when `@lhci/cli` moves to `chrome-launcher` 1.
 - The pipeline caches pip and npm downloads, keyed on those files.
 - The **Audit dependencies** job, in the same workflow, looks for known vulnerabilities in those tools on every run: `npm audit` on both lockfiles and [pip-audit](https://pypi.org/project/pip-audit/) on `ci/requirements.txt`. pip-audit and its dependencies are pinned in `ci/audit-requirements.txt` and installed only there. The job is not part of **Validar**, so an advisory shows up on every run but does not hold back publishing.
 - Dependabot ([`.github/dependabot.yml`](.github/dependabot.yml)) opens a weekly pull request when any of them has a new version, and the pipeline checks it before merging.
