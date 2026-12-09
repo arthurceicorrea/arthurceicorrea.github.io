@@ -10,9 +10,12 @@ on:
 permissions:
   contents: read
 
+# Pull requests and publishing never wait on each other: each pull request has its own group, where a
+# new push cancels the run it replaces; publishing from main queues in the pages group and is never
+# cancelled halfway.
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   validate:
@@ -22,11 +25,13 @@ jobs:
     steps:
       - name: Baixar o repositório
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false # the token never stays on the disk, where later steps could read it
 
       - name: Preparar o Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
-          python-version: '3.12'
+          python-version: '3.14'
           # guarda os pacotes baixados pelo pip entre execuções; muda quando ci/requirements.txt muda
           cache: pip
           cache-dependency-path: ci/requirements.txt
@@ -34,10 +39,12 @@ jobs:
       - name: Preparar o Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
-          node-version: '22'
-          # guarda os pacotes baixados pelo npm entre execuções; muda quando ci/package-lock.json muda
+          node-version: '26'
+          # guarda os pacotes baixados pelo npm entre execuções; muda quando um dos package-lock.json muda
           cache: npm
-          cache-dependency-path: ci/package-lock.json
+          cache-dependency-path: |
+            ci/package-lock.json
+            ci/lighthouse/package-lock.json
 
       - name: Preparar o Java (validador do W3C)
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
@@ -50,8 +57,9 @@ jobs:
           pip install -r ci/requirements.txt
           npm ci --prefix ci --no-audit --no-fund
 
-      - name: Verificar o estilo do código (Stylelint, ESLint, Prettier)
+      - name: Verificar o estilo do código (Ruff, Stylelint, ESLint, Prettier)
         run: |
+          ruff check --config ci/ruff.toml ci tests
           ci/node_modules/.bin/stylelint --config ci/stylelint.config.js "src/css/**/*.css"
           ci/node_modules/.bin/eslint --config ci/eslint.config.js src/js
           ci/node_modules/.bin/prettier --check "src/css/**/*.css" "src/js/**/*.js"
@@ -74,7 +82,11 @@ jobs:
         run: python -m pytest tests/test_a11y.py
 
       - name: Lighthouse (desempenho, acessibilidade, boas práticas e SEO)
-        run: ci/node_modules/.bin/lhci autorun --config=ci/lighthouserc.json
+        # Lighthouse CI is installed only here, from its own lockfile, so that npm ci stays light on a
+        # developer's machine (ci/lighthouse/package.json).
+        run: |
+          npm ci --prefix ci/lighthouse --no-audit --no-fund
+          ci/lighthouse/node_modules/.bin/lhci autorun --config=ci/lighthouserc.json
 
       - name: Resumo das notas do Lighthouse
         if: always() && hashFiles('lighthouse-report/manifest.json') != ''
@@ -93,6 +105,43 @@ jobs:
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:
           path: _site
+
+  # Known vulnerabilities in the pipeline's tools. A job of its own, outside the required Validar
+  # check: a new advisory shows up on every run until Dependabot or a pull request fixes it, but does
+  # not stop the site from being published.
+  audit:
+    name: Audit dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.14'
+          cache: pip
+          cache-dependency-path: ci/audit-requirements.txt
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '26'
+
+      - name: Audit the npm packages (npm audit, from the lockfiles)
+        run: |
+          npm audit --prefix ci
+          npm audit --prefix ci/lighthouse
+
+      - name: Audit the Python packages (pip-audit)
+        # pip-audit runs from a virtual environment of its own, so it is not audited along with the tools.
+        run: |
+          python -m venv "$RUNNER_TEMP/audit"
+          "$RUNNER_TEMP/audit/bin/pip" install --quiet -r ci/audit-requirements.txt
+          "$RUNNER_TEMP/audit/bin/pip-audit" -r ci/requirements.txt
 
   deploy:
     name: Publicar
@@ -119,11 +168,13 @@ jobs:
     steps:
       - name: Baixar o repositório
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false # the token never stays on the disk, where later steps could read it
 
       - name: Preparar o Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
-          python-version: '3.12'
+          python-version: '3.14'
 
       - name: Conferir que o site no ar serve esta versão, com todas as páginas e arquivos
         run: python ci/monitor.py https://arthurceicorrea.dev/ --expect-version "${{ github.sha }}"

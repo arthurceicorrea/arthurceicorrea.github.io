@@ -27,9 +27,9 @@ import pytest
 import helpers
 
 sys.path.insert(0, os.path.join(helpers.REPO, 'ci'))
-import articles  # noqa: E402
-import build  # noqa: E402
-from build import missing  # noqa: E402
+import articles
+import build
+from build import missing
 
 CONTENT = os.path.join(helpers.REPO, 'src', 'content')
 

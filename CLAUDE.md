@@ -14,12 +14,13 @@ A static site in four languages (pt-BR, en, es, it), published to GitHub Pages o
 ## Commands
 
 - Install: `make setup` (the dependencies in `ci/requirements.txt` and, with `npm ci`, those in `ci/package-lock.json`)
-- Check the code style: `make lint` (Stylelint, ESLint and Prettier on `src/css/` and `src/js/`). To fix the formatting: `ci/node_modules/.bin/prettier --write "src/css/**/*.css" "src/js/**/*.js"`.
+- Check the code style: `make lint` (Ruff on `ci/` and `tests/`, with the rules in `ci/ruff.toml`; Stylelint, ESLint and Prettier on `src/css/` and `src/js/`). To fix the formatting: `ci/node_modules/.bin/prettier --write "src/css/**/*.css" "src/js/**/*.js"`.
 - Build: `make build` (runs `python ci/build.py` and generates `_site/`)
 - Test: `make test`, after `make build`. In the workflow's order, it runs pytest on `tests/test_content.py` and `tests/test_static.py`, the W3C validator (needs Java), and pytest on `tests/test_browser.py` and `tests/test_a11y.py`. Lighthouse only runs in the pipeline.
 - A single test: `python -m pytest -k name` (for example, `-k csp`).
 - View the site: `make serve` (at http://localhost:8000/)
 - Where only `python3` exists, add `PYTHON=python3` to the command.
+- On Windows, without `make`: `.\make.ps1 setup`, `lint`, `build`, `test` or `serve`, the same commands in PowerShell. `-Python` and `-Java` (or `$env:PYTHON` and `$env:JAVA`) pick the interpreters; the W3C validator needs Java 17 or later (with `make`: `JAVA=/path/to/java`).
 - The browser tests use the system's Chrome, or the path in `CHROME_PATH`.
 
 ## Rules
@@ -30,6 +31,7 @@ A static site in four languages (pt-BR, en, es, it), published to GitHub Pages o
 - An external link in the interface or the templates, with `target="_blank"`, carries `rel="noopener noreferrer"` and must be listed in `ALLOWED_EXTERNAL`, in `tests/helpers.py`. Links in the body of articles are `https` only, open in the same tab and load nothing.
 - Never publish a phone number, a postal address or health data. The tests look for phone numbers.
 - True content: do not invent facts, metrics, certifications or skills.
+- Licences: the code is MIT (`LICENSE-CODE`); the articles, CC BY 4.0 (`LICENSE-ARTICLES`); every other text, the CVs and the images are all rights reserved. The README explains which is which.
 - Interface and presentation in all four languages: change a text in one language, change it in all four. The texts live in `src/content/{pt,en,es,it}.toml`, and a test requires the same keys in all four; the templates live in `src/`, with the shared frame in `src/layout.html`.
 - Articles in English only (since stage 12 of `docs/PLAN.md`): the text and the title of each article are in English, in `src/articles/<slug>.md`, together with the summary, which is presentation and goes in all four languages. The lists and the home page present the articles in all four languages, with the title marked `lang="en"`. A published article never changes its slug, and its address goes in `tests/published.txt`. A passage in another language, in the body or the title: `[Sapientis est ordinare]{lang=la}`; it is the only markup beyond CommonMark (`ci/articles.py`). The home page shows the three most recent articles; the CV, those marked `cv = true` (two at most).
 - GitHub Actions are pinned by commit hash, with the version in a comment. Test tools are pinned to exact versions.

@@ -89,7 +89,7 @@ CV_CSS = ('tokens, cv', ['tokens.css', 'cv.css'])
 
 def git(*args):
     try:
-        return subprocess.run(['git'] + list(args), cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+        return subprocess.run(['git'] + list(args), cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()  # noqa: S603 -- git, with the build's own arguments
     except (OSError, subprocess.CalledProcessError):
         return ''
 
@@ -132,7 +132,7 @@ def missing(reference, other, path=''):
     if isinstance(reference, list):
         if not isinstance(other, list) or len(other) != len(reference):
             return ['%s tem %d itens em pt.toml e %s aqui' % (path, len(reference), len(other) if isinstance(other, list) else 'nenhum')]
-        return [problem for i, (a, b) in enumerate(zip(reference, other)) for problem in missing(a, b, '%s[%d]' % (path, i + 1))]
+        return [problem for i, (a, b) in enumerate(zip(reference, other, strict=True)) for problem in missing(a, b, '%s[%d]' % (path, i + 1))]
     return []
 
 
@@ -254,7 +254,7 @@ def environment():
 def shared_context(content, day, table, posts):
     """Variáveis comuns a todas as páginas montadas com src/layout.html (descritas lá)."""
     return {
-        'base': BASE, 'policy': Markup(POLICY),  # constante do build: entra sem escape
+        'base': BASE, 'policy': Markup(POLICY),  # constante do build: entra sem escape  # noqa: S704
         'email': EMAIL, 'linkedin': LINKEDIN, 'github': GITHUB,
         # o artigo da página inicial, o mais recente, e todos, do mais recente ao mais antigo, para as listas
         'article': posts[0], 'posts': posts, 'home_posts': posts[:HOME_ARTICLES], 'updated': day, 'time_tag': time_tag,
@@ -332,7 +332,7 @@ def page_label(text):
     """Rodapé do PDF em CSS: "Página {page} de {total}" vira "Página " counter(page) " de " counter(pages)."""
     counters = {'{page}': 'counter(page)', '{total}': 'counter(pages)'}
     parts = re.split(r'(\{page\}|\{total\})', text)
-    return Markup(' '.join(counters.get(part) or css_string(part) for part in parts if part))
+    return Markup(' '.join(counters.get(part) or css_string(part) for part in parts if part))  # noqa: S704 -- each text goes through css_string
 
 
 def adds_nothing(role, summary):
