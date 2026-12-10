@@ -1,5 +1,5 @@
-# Versões exatas do Terraform e do provedor da Cloudflare, como as demais ferramentas do repositório.
-# O .terraform.lock.hcl, versionado ao lado, prende também os hashes do provedor baixado.
+# Exact versions of Terraform and of the Cloudflare provider, like the repository's other tools.
+# The .terraform.lock.hcl, versioned beside it, also pins the hashes of the downloaded provider.
 terraform {
   required_version = "= 1.17.2"
 
@@ -10,10 +10,10 @@ terraform {
     }
   }
 
-  # O estado (o registro do que já existe na Cloudflare) fica num bucket R2 da própria conta, pela API
-  # compatível com S3. As verificações abaixo são próprias da AWS e não se aplicam ao R2.
-  # As credenciais vêm de AWS_ACCESS_KEY_ID e AWS_SECRET_ACCESS_KEY: no pipeline, a chave só de leitura;
-  # na máquina de Arthur, a chave de escrita. Nunca num arquivo.
+  # The state (the record of what already exists at Cloudflare) is kept in an R2 bucket of the account
+  # itself, through the S3-compatible API. The checks below are AWS's own and do not apply to R2.
+  # The credentials come from AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY: in the pipeline, the read-only
+  # key; on Arthur's machine, the write key. Never in a file.
   backend "s3" {
     bucket = "arthurceicorrea-tfstate"
     key    = "site/terraform.tfstate"
@@ -27,10 +27,10 @@ terraform {
     skip_region_validation      = true
     skip_requesting_account_id  = true
     skip_s3_checksum            = true
-    # trava o estado durante o apply, para duas execuções não o gravarem ao mesmo tempo
+    # locks the state during apply, so two runs do not write it at the same time
     use_lockfile = true
   }
 }
 
-# O token vem de CLOUDFLARE_API_TOKEN: no pipeline, o token só de leitura; na máquina de Arthur, o de edição.
+# The token comes from CLOUDFLARE_API_TOKEN: in the pipeline, the read-only token; on Arthur's machine, the edit token.
 provider "cloudflare" {}
