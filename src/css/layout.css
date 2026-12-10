@@ -1,4 +1,4 @@
-/* Layout: topo com o seletor de idioma, sumário fixo, hero, seções e rodapé. */
+/* Layout: top bar with the language switcher, fixed table of contents, hero, sections and footer. */
 @layer layout {
   .wrap {
     max-width: 64rem;
@@ -6,7 +6,7 @@
     padding-inline: var(--edge);
   }
 
-  /* ---- Seletor de idioma: links para as páginas de cada idioma ---- */
+  /* ---- Language switcher: links to each language's pages ---- */
   .top {
     display: flex;
     justify-content: flex-end;
@@ -14,8 +14,8 @@
     padding-block: 0.75rem;
   }
 
-  /* trilha (listas de artigos e página de cada artigo): os passos até a página, no lugar do link de
-     volta, com a mesma letra discreta; a barra entre eles é só visual, e leitores de tela não a leem */
+  /* trail (article lists and each article's page): the steps to the page, in place of the link
+     back, in the same discreet type; the slash between them is only visual, and screen readers do not read it */
   .top .trail {
     margin-right: auto;
   }
@@ -34,8 +34,8 @@
     align-items: center;
   }
 
-  /* a barra fica no fim do passo, e não no começo do seguinte: numa tela estreita, quando a trilha
-     quebra, a linha de baixo começa pelo passo, e não pela barra */
+  /* the slash sits at the end of a step, not at the start of the next one: on a narrow screen, when the
+     trail wraps, the line below starts with the step, not with the slash */
   .trail li:not(:last-child)::after {
     content: "/";
     content: "/" / "";
@@ -68,8 +68,8 @@
     align-items: center;
   }
 
-  /* stylelint-disable-next-line no-descending-specificity -- .langs a (seletor) e .trail a:hover (trilha)
-     nunca atingem o mesmo link; qualquer ordem dos dois componentes faria a regra apontar um par. */
+  /* stylelint-disable-next-line no-descending-specificity -- .langs a (switcher) and .trail a:hover (trail)
+     never reach the same link; any order of the two components would make the rule flag a pair. */
   .langs a {
     display: inline-flex;
     align-items: center;
@@ -88,9 +88,9 @@
     color: var(--gold-hi);
   }
 
-  /* link de volta, à esquerda do seletor (nas páginas que não são a inicial: à página inicial ou, num
-     artigo, à lista de artigos): discreto,
-     no cinza dos rótulos, para o fecho da página continuar sendo o da própria página */
+  /* link back, to the left of the switcher (on pages other than the home page: to the home page or, on an
+     article, to the article list): discreet,
+     in the labels' grey, so the page's closing stays the page's own */
   .top .home {
     display: inline-flex;
     align-items: center;
@@ -115,7 +115,7 @@
     text-underline-offset: 0.55em;
   }
 
-  /* ---- Sumário fixo: acompanha a rolagem; no celular a faixa de links rola de lado ---- */
+  /* ---- Fixed table of contents: it follows the scroll; on a phone the strip of links scrolls sideways ---- */
   .jump {
     position: sticky;
     top: 0;
@@ -145,8 +145,8 @@
     display: none;
   }
 
-  /* stylelint-disable-next-line no-descending-specificity -- .jump a (sumário) e .langs a:hover (topo)
-     nunca atingem o mesmo link; qualquer ordem dos dois componentes faria a regra apontar um par. */
+  /* stylelint-disable-next-line no-descending-specificity -- .jump a (table of contents) and .langs a:hover (top)
+     never reach the same link; any order of the two components would make the rule flag a pair. */
   .jump a {
     display: inline-flex;
     align-items: center;
@@ -181,7 +181,7 @@
     color: var(--bg);
   }
 
-  /* celular: a borda direita da faixa esmaece, sinal de que há mais links ao rolar */
+  /* phone: the strip's right edge fades, a sign that there are more links to scroll to */
   @media (max-width: 47.99rem) {
     .jump ul {
       gap: 1.15rem;
@@ -198,13 +198,13 @@
     }
   }
 
-  /* ---- Hero: o lema como inscrição, alinhado à direita, como na capa; é a única nota alta da página ---- */
+  /* ---- Hero: the motto as an inscription, aligned right, as on the cover; it is the page's only high note ---- */
   .hero {
     padding-block: clamp(2.5rem, 9vh, 5.5rem) clamp(2rem, 6vh, 3.5rem);
     text-align: right;
   }
 
-  /* margens negativas: anulam o espaço que o letter-spacing deixa depois da última letra */
+  /* negative margins: they cancel the space letter-spacing leaves after the last letter */
   .motto blockquote p {
     margin-right: -0.06em;
     color: var(--gold);
@@ -217,8 +217,8 @@
     white-space: nowrap;
   }
 
-  /* duas linhas fixas, como numa lápide; o ponto romano (interpunct) separa as palavras
-     da primeira e não é lido pelos leitores de tela */
+  /* two fixed lines, as on a tombstone; the Roman point (interpunct) separates the words
+     of the first and is not read by screen readers */
   .motto blockquote span:first-child::after {
     content: "\00B7";
     content: "\00B7" / "";
@@ -254,18 +254,18 @@
     background: var(--gold);
   }
 
-  /* ---- Corpo: coluna ancorada na mesma margem direita do hero ---- */
+  /* ---- Body: a column anchored to the same right margin as the hero ---- */
   .sec {
     max-width: var(--measure);
     margin-left: auto;
-    scroll-margin-top: 4.5rem; /* ao vir do sumário, o título da seção fica abaixo do sumário fixo */
+    scroll-margin-top: 4.5rem; /* coming from the table of contents, the section title sits below the fixed table of contents */
   }
 
   .sec + .sec {
     margin-top: clamp(3.25rem, 7vw, 5rem);
   }
 
-  /* títulos de seção; na lista de artigos, também o título da página, que é a lista */
+  /* section titles; on the article list, also the page's title, which is the list */
   .sec > h1,
   .sec > h2 {
     position: relative;
@@ -302,14 +302,14 @@
     text-align: right;
   }
 
-  /* colofão: a fórmula latina que fecha a página, como o lema a abre; discreto, em itálico */
+  /* colophon: the Latin formula that closes the page, as the motto opens it; discreet, in italics */
   .foot .colophon {
     margin-bottom: 0.75rem;
     font-size: 1.0625rem;
     font-style: italic;
   }
 
-  /* telas largas: os títulos das seções pendem para a margem livre, alinhados à direita */
+  /* wide screens: the section titles hang into the free margin, aligned right */
   @media (min-width: 62rem) {
     .sec {
       display: grid;

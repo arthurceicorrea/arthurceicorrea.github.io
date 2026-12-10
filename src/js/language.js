@@ -1,14 +1,14 @@
-// Escolha do idioma. Carregado no <head> sem defer: define o idioma antes da primeira
-// pintura, para o visitante nunca ver o idioma errado. Usado também pela página 404, que traz as
-// quatro edições, e pela página inicial, que leva cada visitante à página do seu idioma.
+// Choice of language. Loaded in the <head> without defer: it sets the language before the first
+// paint, so the visitor never sees the wrong language. Also used by the 404 page, which holds the
+// four editions, and by the home page, which takes each visitor to the page in their language.
 (function () {
   "use strict";
 
-  // Código de cada idioma (pastas /pt/, /en/... e ?lang=) e etiqueta lang da edição.
+  // Each language's code (folders /pt/, /en/... and ?lang=) and the edition's lang tag.
   var TAGS = { pt: "pt-BR", en: "en", es: "es", it: "it" };
   var root = document.documentElement;
 
-  // "pt-BR" -> "pt"; devolve null se não for um dos quatro idiomas.
+  // "pt-BR" -> "pt"; returns null if it is not one of the four languages.
   function pick(value) {
     var code = String(value || "")
       .toLowerCase()
@@ -33,8 +33,8 @@
     return null;
   }
 
-  // País deduzido do fuso horário do aparelho, sem nenhuma consulta externa.
-  // Só entram fusos de países com língua clara; nos demais vale o idioma do navegador.
+  // The country, deduced from the device's time zone, with no external lookup.
+  // Only time zones of countries with a clear language are listed; elsewhere the browser's language applies.
   var ZONES = {
     pt: /^(America\/(Sao_Paulo|Araguaina|Bahia|Belem|Boa_Vista|Campo_Grande|Cuiaba|Eirunepe|Fortaleza|Maceio|Manaus|Noronha|Porto_Velho|Recife|Rio_Branco|Santarem)|Brazil\/.+|Europe\/Lisbon|Portugal|Atlantic\/(Azores|Madeira|Cape_Verde)|Africa\/(Luanda|Maputo|Bissau|Sao_Tome))$/,
     it: /^(Europe\/(Rome|Vatican|San_Marino)|Italy)$/,
@@ -52,13 +52,13 @@
           return code;
       }
     } catch {
-      /* navegador sem Intl: segue para o idioma do navegador */
+      /* a browser without Intl: go on to the browser's language */
     }
     return null;
   }
 
-  // As páginas de cada idioma trazem o idioma fixo em data-lang. Na página inicial e na 404, a ordem
-  // é: parâmetro da URL, país (pelo fuso horário), idioma do navegador, inglês.
+  // The pages of each language carry the fixed language in data-lang. On the home page and the 404 page,
+  // the order is: the URL parameter, the country (by time zone), the browser's language, English.
   var current =
     pick(root.getAttribute("data-lang")) ||
     fromUrl() ||
@@ -66,14 +66,14 @@
     fromBrowser() ||
     "en";
 
-  // A página inicial (data-home) é a edição em inglês. Quem tem outro idioma vai para a página dele,
-  // antes de o corpo ser lido. replace() não deixa a página inicial no histórico: o botão Voltar não
-  // cai num ciclo. Sem JavaScript, a página inicial fica em inglês.
+  // The home page (data-home) is the English edition. A visitor with another language goes to their page,
+  // before the body is read. replace() leaves the home page out of the history: the Back button does not
+  // fall into a loop. Without JavaScript, the home page stays in English.
   if (root.hasAttribute("data-home") && current !== "en") {
     location.replace("/" + current + "/" + location.hash);
     return;
   }
-  root.lang = TAGS[current]; // definido antes de o corpo ser lido: o idioma errado nunca chega a aparecer
+  root.lang = TAGS[current]; // set before the body is read: the wrong language never gets to show
 
   document.addEventListener("DOMContentLoaded", function () {
     var edition = document.querySelector(
@@ -85,10 +85,10 @@
       if (description)
         description.setAttribute("content", edition.getAttribute("data-desc"));
     }
-    // seletor de idioma: nome para leitores de tela e idioma ativo marcado
+    // language switcher: a name for screen readers, and the active language marked
     var nav = document.querySelector(".langs");
     if (nav) {
-      // a página 404 e a de cada artigo não têm seletor de idioma
+      // the 404 page and each article's page have no language switcher
       nav.setAttribute("aria-label", nav.getAttribute("data-" + current));
       var links = nav.querySelectorAll("a");
       for (var i = 0; i < links.length; i++) {

@@ -1,11 +1,11 @@
-/* Currículo em PDF (src/cv.html), impresso em A4 pelo Chrome. Não é publicado.
-   O texto usa a Atkinson Hyperlegible Next, feita para leitura fácil (docs/adr/0008);
-   a Cinzel, de tokens.css (montado antes), fica só no nome e nos títulos de seção.
-   As cores são escuras sobre papel branco. */
+/* PDF CV (src/cv.html), printed on A4 by Chrome. It is not published.
+   The text uses Atkinson Hyperlegible Next, made for easy reading (docs/adr/0008);
+   Cinzel, from tokens.css (built in first), is only in the name and the section titles.
+   The colours are dark on white paper. */
 @layer cv {
   /* Atkinson Hyperlegible Next 2.001 (github.com/googlefonts/atkinson-hyperlegible-next,
-     commit 7925f50), em src/fonts/, com a licença SIL OFL ao lado: o build a copia para a
-     pasta temporária do currículo. */
+     commit 7925f50), in src/fonts/, with the SIL OFL licence beside it: the build copies it to the
+     CV's temporary folder. */
   @font-face {
     font-family: "Atkinson Hyperlegible Next";
     font-style: normal;
@@ -37,10 +37,10 @@
   }
 
   :root {
-    --ink: #1b1f24; /* texto: 16,56:1 sobre o branco */
-    --soft: #4f5864; /* datas, rótulos e rodapé: 7,21:1 */
-    --gold-print: #7a5a2b; /* nome do foco e títulos de seção: 6,32:1 */
-    --line: #c9b48f; /* filetes, apenas decorativos */
+    --ink: #1b1f24; /* text: 16.56:1 on white */
+    --soft: #4f5864; /* dates, labels and footer: 7.21:1 */
+    --gold-print: #7a5a2b; /* name of the focus and section titles: 6.32:1 */
+    --line: #c9b48f; /* rules, decorative only */
     --legible: "Atkinson Hyperlegible Next", arial, sans-serif;
 
     color-scheme: light;
@@ -113,7 +113,7 @@
     margin-top: 2.6mm;
   }
 
-  /* linha final da seção de artigos: o endereço da lista, separada dos artigos */
+  /* the articles section's last line: the list's address, apart from the articles */
   .more {
     margin-top: 2.6mm;
     color: var(--soft);

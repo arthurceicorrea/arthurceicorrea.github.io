@@ -286,7 +286,7 @@ def test_home_page_is_english_and_marked_to_redirect():
 
 def test_skip_link_target_exists():
     body = page('index.html').body
-    assert '#conteudo' not in body or ' id="conteudo"' in body, 'index.html: the "Skip to content" link points to #conteudo, which does not exist'
+    assert '#content' not in body or ' id="content"' in body, 'index.html: the "Skip to content" link points to #content, which does not exist'
 
 
 @pytest.mark.parametrize('code', list(CODES))
