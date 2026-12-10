@@ -101,9 +101,9 @@ CLAUDE.md               instructions for the AI assistant used on this repositor
 
 ## Pipeline
 
-Every pull request and every push to `main` runs [`.github/workflows/site.yml`](.github/workflows/site.yml). Nothing reaches `main` without a pull request whose **Validar** job passed ([ADR 6](docs/adr/0006-one-pull-request-per-change-with-required-pipeline.md)), and nothing is published without it ([ADR 1](docs/adr/0001-github-pages-published-by-github-actions.md)).
+Every pull request and every push to `main` runs [`.github/workflows/site.yml`](.github/workflows/site.yml). Nothing reaches `main` without a pull request whose **Validate** job passed ([ADR 6](docs/adr/0006-one-pull-request-per-change-with-required-pipeline.md)), and nothing is published without it ([ADR 1](docs/adr/0001-github-pages-published-by-github-actions.md)).
 
-The **Validar** job:
+The **Validate** job:
 
 1. **Code style** (`make lint`): Ruff on the Python in `ci/` and `tests/`, with the bug and security rules chosen in `ci/ruff.toml`; Stylelint (standard config) on `src/css/`, ESLint (recommended rules) on `src/js/` and Prettier on both. The two adjusted Stylelint rules are explained in `ci/stylelint.config.js`.
 2. **Build** (`ci/build.py`):
@@ -123,18 +123,18 @@ The **Validar** job:
 
 Then, on `main` only:
 
-8. **Publicar**: `_site/` is published to GitHub Pages.
-9. **Conferir no ar** (`ci/monitor.py`): the live site must serve the commit just deployed (`version.txt`), with every page and file, the custom 404, the HTTP→HTTPS redirect, the security headers, the redirects from `www` and from the old `arthurceicorrea.github.io`, and a valid certificate.
+8. **Publish**: `_site/` is published to GitHub Pages.
+9. **Verify live** (`ci/monitor.py`): the live site must serve the commit just deployed (`version.txt`), with every page and file, the custom 404, the HTTP→HTTPS redirect, the security headers, the redirects from `www` and from the old `arthurceicorrea.github.io`, and a valid certificate.
 
 **Infrastructure.** A pull request that touches `infra/` also runs [`.github/workflows/infra.yml`](.github/workflows/infra.yml): `terraform fmt` and `terraform validate`, with no credentials. After the merge, the same workflow runs `terraform plan` on `main` with read-only credentials, the plan shown in the run summary; no pull request code runs with them ([ADR 14](docs/adr/0014-terraform-plan-with-credentials-only-on-main.md)). Changes are applied by hand after the merge, as described in [`infra/README.md`](infra/README.md) ([ADR 10](docs/adr/0010-cloudflare-in-front-of-github-pages-managed-by-terraform.md)).
 
-**Monitoring.** [`.github/workflows/monitor.yml`](.github/workflows/monitor.yml) runs the same live check every Monday. If it fails, it opens an issue labelled `monitoramento`; when the site passes again, it closes the issue. GitHub disables scheduled workflows in repositories with no commits for 60 days.
+**Monitoring.** [`.github/workflows/monitor.yml`](.github/workflows/monitor.yml) runs the same live check every Monday. If it fails, it opens an issue labelled `monitoring`; when the site passes again, it closes the issue. GitHub disables scheduled workflows in repositories with no commits for 60 days.
 
 **Dependencies.**
 - Workflow actions are pinned to exact commits ([ADR 7](docs/adr/0007-github-actions-pinned-by-commit-hash.md)).
 - The build, test and lint tools are pinned to exact versions in `ci/requirements.txt` and `ci/package.json`, and `ci/package-lock.json` pins every npm package, installed with `npm ci`. Lighthouse CI has its own `ci/lighthouse/package.json` and lockfile, installed only in the pipeline. Its `overrides` give Lighthouse CI the same `chrome-launcher` as Lighthouse itself, 1.2.3: the 0.13 that `@lhci/cli` 0.16.1 asks for still uses `rimraf` 3 and `glob` 7, flagged by GHSA-c6wh-w8c3-cv3g. Drop the override when `@lhci/cli` moves to `chrome-launcher` 1.
 - The pipeline caches pip and npm downloads, keyed on those files.
-- The **Audit dependencies** job, in the same workflow, looks for known vulnerabilities in those tools on every run: `npm audit` on both lockfiles and [pip-audit](https://pypi.org/project/pip-audit/) on `ci/requirements.txt`. pip-audit and its dependencies are pinned in `ci/audit-requirements.txt` and installed only there. The job is not part of **Validar**, so an advisory shows up on every run but does not hold back publishing.
+- The **Audit dependencies** job, in the same workflow, looks for known vulnerabilities in those tools on every run: `npm audit` on both lockfiles and [pip-audit](https://pypi.org/project/pip-audit/) on `ci/requirements.txt`. pip-audit and its dependencies are pinned in `ci/audit-requirements.txt` and installed only there. The job is not part of **Validate**, so an advisory shows up on every run but does not hold back publishing.
 - Dependabot ([`.github/dependabot.yml`](.github/dependabot.yml)) opens a weekly pull request when any of them has a new version, and the pipeline checks it before merging.
 
 ## Tests

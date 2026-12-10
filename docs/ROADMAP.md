@@ -37,7 +37,7 @@ Stages A to D come from the project review of 2026-12-01, which recommended refo
 
 **What changes**
 1. Into English: the comments, docstrings and error messages in `ci/`; the comments, docstrings and assertion messages in `tests/`; the comments in `src/js/`, `src/css/` and the templates; the comments, step, job and workflow names in the workflows, with the `main` ruleset switched to the new name of the required check; the Dependabot group, the monitoring label and the ids `conteudo` and `topo`; the comments and the string attributes in `infra/`; the comments in the `Makefile` and the dotfiles; `docs/PLAN.md`.
-2. Untouched: `src/content/{pt,es,it}.toml`, the article summaries in those languages and the translated page addresses; every string the tests compare against that content; proper names and Latin.
+2. Untouched: the texts in `src/content/{pt,es,it}.toml` (not their comments), the article summaries in those languages and the translated page addresses; every string the tests compare against that content; proper names and Latin.
 3. How it is translated: idiomatic technical English, as if written in English by someone who knows the project, not word for word; the meaning and the force of each comment kept; the terms already used in the documentation kept, so "Etapa N" becomes "stage N" and still means a stage of `PLAN.md`; file names, paths, commands, the Latin phrases and proper names untouched; nothing added or removed.
 
 **Exit criterion:** a search for Portuguese, recorded in the stage's pull request, finds it only in what item 2 keeps; `_site/` is identical before and after, except for the comments that reach the pages and the renamed ids, listed in the pull request; the tests pass; and the ruleset requires **Validate**.
