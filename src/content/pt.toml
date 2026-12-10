@@ -1,26 +1,26 @@
-# Textos da página em português (pt-BR). O modelo é src/page.html; o build é ci/build.py.
-# Mudou um texto aqui, mude nos quatro arquivos. Cada chave de pt.toml precisa existir nos outros três:
-# se faltar uma, o build para e diz qual.
-# Escrever o texto como ele deve aparecer: o build escapa <, > e &. A exceção são as chaves
-# terminadas em _html, que levam marcação. {date} vira a data no formato de [date].
+# The page's texts in Portuguese (pt-BR). The template is src/page.html; the build is ci/build.py.
+# Change a text here, change it in all four files. Every key in pt.toml must exist in the other three:
+# if one is missing, the build stops and says which.
+# Write the text as it should appear: the build escapes <, > and &. The exception is the keys
+# ending in _html, which carry markup. {date} becomes the date in the format of [date].
 
 [meta]
 title = "Arthur Cei Corrêa — DevOps, IA aplicada e segurança"
 description = "Portfólio de Arthur Cei Corrêa, estudante de Engenharia de Software na FIAP, com foco em DevOps, IA aplicada e segurança. Projetos, competências e currículo."
-# Texto alternativo da imagem de prévia (Open Graph).
+# Alternative text of the preview image (Open Graph).
 image_alt = "Sapientis est ordinare — Arthur Cei Corrêa: DevOps, IA aplicada, segurança"
 
 [date]
 months = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"]
-# Formato das datas por extenso: {day}, {month} e {year}.
+# Format of dates written out in full: {day}, {month} and {year}.
 format = "{day} de {month} de {year}"
 
 [ui]
-# Rótulos da interface.
+# Interface labels.
 skip = "Ir para o conteúdo"
 jump_label = "Seções da página"
 cv = "Currículo"
-# Lido por leitores de tela depois de links que abrem em nova aba.
+# Read by screen readers after links that open in a new tab.
 new_tab = "abre em nova aba"
 copy = "Copiar"
 copy_what = "o e-mail"
@@ -32,15 +32,15 @@ problem = "Problema"
 role = "Meu papel"
 see_details = "Ver detalhes"
 hide_details = "Ocultar detalhes"
-# Link de volta à página inicial do idioma, no topo do agradecimento e da privacidade.
+# Link back to the language's home page, at the top of the thanksgiving and privacy pages.
 home = "Página inicial"
-# Trilha no topo das listas de artigos e da página de cada artigo: trail é o nome da trilha, lido
-# por leitores de tela; trail_home, o primeiro passo, a página inicial.
+# Trail at the top of the article lists and of each article's page: trail is the trail's name, read
+# by screen readers; trail_home, the first step, the home page.
 trail = "Trilha de navegação"
 trail_home = "Página inicial"
 to_top = "Voltar ao topo"
 
-# Seções: id é a âncora do endereço (#id), jump é o rótulo no sumário, title é o título da seção.
+# Sections: id is the address's anchor (#id), jump is the label in the table of contents, title is the section's title.
 
 [sections.projects]
 id = "projetos"
@@ -48,7 +48,7 @@ jump = "Projetos"
 title = "Projetos"
 
 [sections.articles]
-# Âncora nova na Etapa 13 (antes, #artigo, no singular); um link antigo para ela leva ao topo da página.
+# A new anchor in stage 13 (before, #artigo, in the singular); an old link to it leads to the top of the page.
 id = "artigos"
 jump = "Artigos"
 title = "Artigos"
@@ -75,7 +75,7 @@ title = "Contato"
 title = "Currículo"
 
 [hero]
-# Tradução do lema em latim, Sapientis est ordinare.
+# Translation of the Latin motto, Sapientis est ordinare.
 translation = "«Ao sábio compete ordenar.»"
 author = "— Santo Tomás de Aquino"
 
@@ -83,7 +83,7 @@ author = "— Santo Tomás de Aquino"
 craft = ["DevOps", "IA aplicada", "Segurança"]
 cv_button = "Baixar currículo (PDF)"
 summary = "Estudante de Engenharia de Software na FIAP, com foco em DevOps, IA aplicada e segurança. Estagiei em DevOps na Vivo de agosto de 2024 a dezembro de 2025: observei, estudei e contribuí sob supervisão."
-# Linha opcional sobre o jeito de trabalhar: apague-a (nos quatro idiomas) se preferir.
+# Optional line about the way of working: delete it (in all four languages) if you prefer.
 aside = "Trabalho melhor com tarefas claras e comunicação por escrito."
 
 [[intro.glance]]
@@ -110,8 +110,8 @@ text = "Português nativo, inglês fluente, espanhol avançado"
 term = "Formatura"
 text = "Dezembro de 2027, FIAP"
 
-# Projetos, na ordem da página. Para acrescentar um, acrescente um bloco [[projects]] na mesma posição nos quatro
-# arquivos. repo é o endereço do repositório; sem repositório público, use repo_note no lugar.
+# Projects, in the page's order. To add one, add a [[projects]] block in the same position in all four
+# files. repo is the repository's address; without a public repository, use repo_note instead.
 [[projects]]
 title = "Vinheria Agnello: integração de infraestrutura"
 meta = "FIAP, 2026 (fase 7), com a equipe CodeSquad"
@@ -218,14 +218,14 @@ vcard = "Salvar nos contatos"
 
 [cv]
 button = "Baixar currículo em português (PDF)"
-# Antes da lista dos outros currículos; conjunction liga os dois últimos.
+# Before the list of the other CVs; conjunction joins the last two.
 also = "Também em"
 conjunction = "e"
 
 [resume]
-# Só o currículo em PDF (src/cv.html) usa estas chaves; o resto dele vem das mesmas chaves da página.
+# Only the PDF CV (src/cv.html) uses these keys; the rest of it comes from the page's own keys.
 summary = "Resumo"
-# Rodapé de cada página do PDF: {page} é o número da página, {total} o total de páginas.
+# Footer of each page of the PDF: {page} is the page number, {total} the total number of pages.
 page = "Página {page} de {total}"
 
 [footer]
@@ -234,21 +234,21 @@ pipeline_html = "Publicada por um pipeline no GitHub Actions, que valida a pági
 updated = "Atualizada em {date}."
 
 [error_page]
-# Página 404 (src/404.html).
+# 404 page (src/404.html).
 title = "Página não encontrada — Arthur Cei Corrêa"
 heading = "Página não encontrada"
 text = "O endereço aberto não existe neste site."
 home = "Ir para o início"
 
 [gratiarum]
-# Página de agradecimento, Gratiarum actio (src/gratiarum.html), e colofão do rodapé (src/layout.html).
-# O latim fica no modelo, escrito uma vez só. Aqui ficam a prosa e as traduções; onde a prosa cita
-# o latim, um marcador o traz: {prayer} (nome da oração), {uxor} (Pr 19, 14) e {amicitia} (Suma
-# contra os Gentios III, 123). As aspas em volta das citações ficam aqui, no costume de cada idioma.
+# Thanksgiving page, Gratiarum actio (src/gratiarum.html), and the footer's colophon (src/layout.html).
+# The Latin is in the template, written only once. Here go the prose and the translations; where the prose quotes
+# the Latin, a placeholder brings it in: {prayer} (the prayer's name), {uxor} (Prov 19:14) and {amicitia} (Summa
+# contra Gentiles III, 123). The quotation marks around the quotations go here, in each language's custom.
 description = "Agradecimento de Arthur Cei Corrêa: primeiro a Deus, depois à sua esposa."
-# Texto alternativo da imagem de prévia (Open Graph), a mesma nos quatro idiomas: é toda em latim.
+# Alternative text of the preview image (Open Graph), the same in all four languages: it is all in Latin.
 image_alt = "Gratiarum actio — epígrafe de Santo Tomás de Aquino em latim; Arthur Cei Corrêa"
-# Lido por leitores de tela depois do colofão, que é um link para esta página.
+# Read by screen readers after the colophon, which is a link to this page.
 colophon_note = "página de agradecimento"
 epigraph_translation = "«Instruí o começo, dirigi o progresso, completai o fim.»"
 epigraph_source = "— Santo Tomás de Aquino, oração {prayer}"
@@ -256,17 +256,17 @@ to_god = "A Deus, ótimo e máximo, princípio e fim de todas as coisas, rendo g
 to_wife = "Depois, à minha esposa. «{uxor}»: a casa e as riquezas vêm dos pais, mas a esposa prudente vem propriamente do Senhor (Pr 19, 14). E entre marido e mulher, diz Santo Tomás, «{amicitia}», parece haver a maior das amizades (Suma contra os Gentios III, 123). Por ela, companheira dos trabalhos e consolo da vida, rendo graças a Deus, e a ela agradeço de todo o coração."
 
 [privacy]
-# Página de privacidade (src/privacy.html) e link da frase de privacidade do rodapé (src/layout.html).
-# A página só descreve fatos verificáveis; não alega conformidade com lei alguma. Os fatos e as fontes
-# estão em docs/PLAN.md, Etapa 11. Onde o texto cita algo que o modelo escreve, um marcador o traz:
-# {domain} (o domínio do site), {policy} (o link para a política do serviço, que abre em nova aba)
-# e {email} (o e-mail, como link).
-# Endereço da página neste idioma: /pt/<path>/. Uma vez publicado, não mude.
+# Privacy page (src/privacy.html) and link of the footer's privacy sentence (src/layout.html).
+# The page only describes verifiable facts; it claims compliance with no law. The facts and the sources
+# are in docs/PLAN.md, stage 11. Where the text cites something the template writes, a placeholder brings it in:
+# {domain} (the site's domain), {policy} (the link to the service's policy, which opens in a new tab)
+# and {email} (the e-mail, as a link).
+# Address of the page in this language: /pt/<path>/. Once published, do not change it.
 path = "privacidade"
 title = "Privacidade — Arthur Cei Corrêa"
 heading = "Privacidade"
 description = "Aviso de privacidade do site de Arthur Cei Corrêa: sem cookies, sem rastreadores e sem recursos de terceiros, e o que a Cloudflare e o GitHub Pages recebem da visita."
-# Lido por leitores de tela depois da frase do rodapé, que é um link para esta página.
+# Read by screen readers after the footer sentence, which is a link to this page.
 footer_note = "aviso de privacidade"
 intro = "Este site não usa cookies, não guarda nada no seu navegador, não mede visitas e não carrega nada de outros sites: fontes, estilos, scripts e imagens vêm dele mesmo. O idioma é escolhido no seu aparelho, pelo fuso horário, sem consultar serviço algum, e o endereço desta página não é enviado aos sites para onde os links levam."
 services = "Fora do site, dois serviços recebem a sua visita, como acontece com qualquer site publicado neles:"
@@ -277,22 +277,22 @@ github_policy = "declaração de privacidade do GitHub"
 closing = "Nenhuma das duas políticas fixa um prazo de guarda desses registros. Ao seguir um link para o LinkedIn ou o GitHub, você passa às regras desses sites. Dúvidas: {email}."
 
 [articles]
-# Listas de artigos (src/articles.html) e links para elas no fim da página de cada artigo.
-# Os artigos são escritos só em inglês; o resumo de cada um, no idioma da lista, fica no arquivo do artigo.
-# Endereço da lista neste idioma: /pt/<path>/. Uma vez publicado, não mude.
+# Article lists (src/articles.html) and links to them at the end of each article's page.
+# The articles are written only in English; each one's summary, in the list's language, is in the article's file.
+# Address of the list in this language: /pt/<path>/. Once published, do not change it.
 path = "artigos"
 title = "Artigos — Arthur Cei Corrêa"
 heading = "Artigos"
 description = "Artigos de Arthur Cei Corrêa, escritos em inglês, com o resumo de cada um em português."
-# Frase no alto da lista: nas listas em português, espanhol e italiano. Na inglesa, vazia, não aparece.
+# Sentence at the top of the list: on the Portuguese, Spanish and Italian lists. On the English one, empty, it does not show.
 written_in = "Os artigos são escritos em inglês."
-# Link para a lista do idioma, no fim da seção de artigos da página inicial.
+# Link to the language's list, at the end of the home page's articles section.
 all = "Todos os artigos"
-# Link para a lista deste idioma, no fim da página de cada artigo, escrito na própria língua (o
-# artigo é em inglês, e o link, marcado com o idioma da lista). Em inglês não aparece: a trilha
-# do topo já leva à lista inglesa.
+# Link to this language's list, at the end of each article's page, written in the language itself (the
+# article is in English, and the link, marked with the list's language). In English it does not show: the trail
+# at the top already leads to the English list.
 summaries = "Resumos em português"
-# Linha final da seção de artigos do currículo: {url} é o endereço da lista no idioma do currículo.
+# Last line of the CV's articles section: {url} is the list's address in the CV's language.
 cv_line = "Escritos em inglês; todos estão em {url}."
-# Link para o feed Atom, no fim da lista.
+# Link to the Atom feed, at the end of the list.
 feed = "Feed dos artigos (Atom)"
