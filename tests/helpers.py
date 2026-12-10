@@ -1,7 +1,7 @@
-"""Funções que os testes usam para ler o site montado por ci/build.py.
+"""Functions the tests use to read the site built by ci/build.py.
 
-ROOT é a pasta do site; tests/conftest.py a define a partir da opção --site (padrão: _site).
-As páginas são lidas e analisadas uma vez só e guardadas (lru_cache).
+ROOT is the site's folder; tests/conftest.py sets it from the --site option (default: _site).
+The pages are read and parsed only once and kept (lru_cache).
 """
 import functools
 import json
@@ -12,24 +12,24 @@ from html.parser import HTMLParser
 import pytest
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROOT = os.path.join(REPO, '_site')  # trocada por tests/conftest.py conforme --site
+ROOT = os.path.join(REPO, '_site')  # replaced by tests/conftest.py according to --site
 
 CODES = {'pt': 'pt-BR', 'en': 'en', 'es': 'es', 'it': 'it'}
 LANGS = tuple(CODES.values())
 LOCALES = {'pt': 'pt_BR', 'en': 'en_US', 'es': 'es_ES', 'it': 'it_IT'}
-# Página de agradecimento: o mesmo endereço nos quatro idiomas (/pt/gratiarum-actio/...).
+# Gratiarum actio page: the same address in all four languages (/pt/gratiarum-actio/...).
 GRATIARUM = 'gratiarum-actio/'
 LANGUAGE_PAGES = {'%s/index.html' % code: (code, tag) for code, tag in CODES.items()}
 GRATIARUM_PAGES = {'%s/%sindex.html' % (code, GRATIARUM): (code, tag) for code, tag in CODES.items()}
-# Página de privacidade: o endereço é traduzido. Escrito aqui de novo, e não lido dos arquivos de
-# idioma, para que os testes não concordem com o build por construção.
+# Privacy page: the address is translated. Written here again, and not read from the language
+# files, so the tests do not agree with the build by construction.
 PRIVACY = {'pt': 'privacidade/', 'en': 'privacy/', 'es': 'privacidad/', 'it': 'privacy/'}
 PRIVACY_PAGES = {'%s/%sindex.html' % (code, PRIVACY[code]): (code, tag) for code, tag in CODES.items()}
-# Listas de artigos: o endereço é traduzido; escrito aqui de novo, como o da privacidade.
+# Article lists: the address is translated; written here again, like the privacy page's.
 ARTICLE_LISTS = {'pt': 'artigos/', 'en': 'articles/', 'es': 'articulos/', 'it': 'articoli/'}
 LIST_PAGES = {'%s/%sindex.html' % (code, ARTICLE_LISTS[code]): (code, tag) for code, tag in CODES.items()}
-# Endereços dos artigos publicados (tests/published.txt), que nunca somem. Cada artigo é uma página
-# só em inglês.
+# Addresses of the published articles (tests/published.txt), which never disappear. Each article is a
+# page in English only.
 PUBLISHED_FILE = os.path.join(REPO, 'tests', 'published.txt')
 
 
@@ -39,30 +39,30 @@ def published():
 
 
 ARTICLE_PAGES = {address.lstrip('/') + 'index.html': 'en' for address in published()}
-# Páginas do site e a edição que cada uma deve ter: a 404 traz as quatro (None).
-# tests/test_static.py confere que toda página do sitemap.xml está aqui: página nova sem teste reprova.
+# The site's pages and the edition each one must have: the 404 page holds all four (None).
+# tests/test_static.py checks that every page in sitemap.xml is here: a new page without tests fails.
 PAGES = {'index.html': 'en', **{name: tag for name, (code, tag) in LANGUAGE_PAGES.items()},
          **{name: tag for name, (code, tag) in GRATIARUM_PAGES.items()},
          **{name: tag for name, (code, tag) in PRIVACY_PAGES.items()},
          **{name: tag for name, (code, tag) in LIST_PAGES.items()}, **ARTICLE_PAGES, '404.html': None}
-# Endereços externos que a interface e os modelos podem citar. Não vale para os links no corpo dos
-# artigos, que podem levar a qualquer endereço https (tests/test_static.py, links no corpo).
+# External addresses the interface and the templates may cite. It does not apply to links in the body
+# of articles, which may lead to any https address (tests/test_static.py, body links).
 ALLOWED_EXTERNAL = (
     'https://arthurceicorrea.dev/',
     'https://github.com/arthurceicorrea',
     'https://www.linkedin.com/in/arthurceicorrea/',
     'https://github.com/CodeSquad-FIAP/Frio-Solidario-Global-Solution',
     'https://github.com/CodeSquad-FIAP/VinheriaAgnello',
-    # artigos que também saíram no LinkedIn (campo linkedin do cabeçalho de um artigo)
+    # articles that also came out on LinkedIn (the linkedin field in an article's header)
     'https://www.linkedin.com/pulse/',
-    # as duas políticas citadas na página de privacidade
+    # the two policies cited on the privacy page
     'https://www.cloudflare.com/privacypolicy/',
     'https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement',
 )
-# telefone brasileiro: +55, (11) 9xxxx-xxxx ou 9xxxx-xxxx
+# Brazilian phone number: +55, (11) 9xxxx-xxxx or 9xxxx-xxxx
 PHONE = re.compile(r'\+\s?55\b|\(\d{2}\)\s?9\d{4}-?\d{4}|\b9\d{4}-\d{4}\b')
-# Política de segurança de todas as páginas: estilos e scripts só de arquivos do próprio site.
-# Escrita aqui de novo, e não importada do build, para que o teste não concorde com o build por construção.
+# Security policy of every page: styles and scripts only from the site's own files.
+# Written here again, and not imported from the build, so the test does not agree with the build by construction.
 POLICY = ("default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self' data:; "
           "connect-src 'self'; base-uri 'none'; form-action 'none'")
 VOID = {'meta', 'link', 'br', 'wbr', 'img', 'input', 'hr', 'source', 'area', 'base', 'col', 'embed', 'track', 'param'}
@@ -70,9 +70,9 @@ RESOURCE_TAGS = ('script', 'img', 'iframe', 'source', 'video', 'audio', 'embed',
 
 
 def require_site():
-    """Encerra a execução com uma mensagem clara se o site ainda não foi montado."""
+    """Ends the run with a clear message if the site has not been built yet."""
     if not os.path.isfile(os.path.join(ROOT, 'index.html')):
-        pytest.exit('Site montado não encontrado em %s. Rode antes: make build (ou python ci/build.py)' % ROOT, returncode=2)
+        pytest.exit('Built site not found at %s. Run first: make build (or python ci/build.py)' % ROOT, returncode=2)
 
 
 def path(*parts):
@@ -85,7 +85,7 @@ def read(*parts):
 
 
 def local_file(url):
-    """Caminho no site de um endereço local, relativo ou absoluto ("/" é o index.html)."""
+    """The path in the site of a local address, relative or absolute ("/" is index.html)."""
     name = url.split('?')[0].split('#')[0].lstrip('/')
     if name == '' or name.endswith('/'):
         name += 'index.html'
@@ -93,15 +93,15 @@ def local_file(url):
 
 
 class Parser(HTMLParser):
-    """Guarda as etiquetas (com atributos e linha), os ids, os erros de aninhamento e, para cada
-    edição de idioma, quantas etiquetas de cada tipo ela tem (para comparar as edições)."""
+    """Records the tags (with attributes and line), the ids, the nesting errors and, for each
+    language edition, how many tags of each kind it has (to compare the editions)."""
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.stack, self.errors, self.ids, self.tags = [], [], [], []
-        self.edition = None  # idioma da edição em que estamos
+        self.edition = None  # language of the edition we are in
         self.counts = {lang: {} for lang in LANGS}
-        # o corpo de um artigo (class="... prose"): as etiquetas de dentro, para os testes dos links
+        # the body of an article (class="... prose"): the tags inside it, for the link tests
         self.prose_depth, self.prose = None, []
 
     def handle_starttag(self, tag, attrs):
@@ -116,7 +116,7 @@ class Parser(HTMLParser):
             self.ids.append(a['id'])
         if tag == 'div' and a.get('class') == 't' and a.get('lang') in LANGS and self.stack and self.stack[-1][0] == 'main':
             self.edition = (a['lang'], len(self.stack))
-        # a nota sobre o nível de italiano existe só na edição italiana, de propósito
+        # the note on the level of Italian exists only in the Italian edition, on purpose
         if self.edition and a.get('class') != 'note':
             c = self.counts[self.edition[0]]
             key = tag + ('.' + a['class'] if 'class' in a else '')
@@ -128,7 +128,7 @@ class Parser(HTMLParser):
         if tag in VOID:
             return
         if not self.stack or self.stack[-1][0] != tag:
-            self.errors.append('</%s> inesperado na linha %d' % (tag, self.getpos()[0]))
+            self.errors.append('unexpected </%s> on line %d' % (tag, self.getpos()[0]))
             return
         self.stack.pop()
         if self.edition and len(self.stack) == self.edition[1]:
@@ -138,7 +138,7 @@ class Parser(HTMLParser):
 
 
 class Page:
-    """Uma página do site: texto bruto, código sem comentários, corpo, etiquetas e folhas de estilo."""
+    """A page of the site: raw text, code without comments, body, tags and stylesheets."""
 
     def __init__(self, name):
         self.name = name
@@ -173,7 +173,7 @@ class Page:
         return re.findall(r'<script type="application/ld\+json">(.*?)</script>', self.raw, flags=re.S)
 
     def structured_data(self):
-        """Nós do bloco de dados estruturados (JSON-LD); None se não houver um bloco válido."""
+        """The nodes of the structured data block (JSON-LD); None if there is no valid block."""
         blocks = self.json_ld_blocks()
         if len(blocks) != 1:
             return None
@@ -189,14 +189,14 @@ class Page:
         return people[0] if people else {}
 
     def links(self, prose=False):
-        """Cada endereço citado em href ou src: (etiqueta, atributos, linha, endereço). prose=False:
-        os da página, fora do corpo de um artigo; prose=True: só os do corpo de um artigo."""
+        """Each address cited in href or src: (tag, attributes, line, address). prose=False:
+        the page's, outside the body of an article; prose=True: only those in the body of an article."""
         inside = {id(t) for t in self.parsed.prose}
         return [(tag, a, line, a.get(attr)) for t in self.tags for tag, a, line in [t]
                 if (id(t) in inside) == prose for attr in ('href', 'src') if a.get(attr)]
 
     def prose_tags(self):
-        """As etiquetas do corpo de um artigo."""
+        """The tags in the body of an article."""
         return self.parsed.prose
 
 
@@ -206,15 +206,15 @@ def page(name):
 
 
 def base():
-    """Endereço canônico do site, declarado na página inicial."""
+    """The site's canonical address, declared on the home page."""
     return page('index.html').canonical or ''
 
 
 def expected_alternates(path=''):
-    """Versões por idioma que cada página e o sitemap devem declarar. path vazio: o portfólio, cuja
-    versão padrão (x-default) é a página inicial; GRATIARUM: o agradecimento, cuja padrão é a edição
-    em inglês; um dicionário por idioma, como PRIVACY: uma página de endereço traduzido, cuja padrão
-    também é a edição em inglês."""
+    """The language versions each page and the sitemap must declare. An empty path: the portfolio,
+    whose default version (x-default) is the home page; GRATIARUM: the Gratiarum actio page, whose
+    default is the English edition; a dictionary per language, like PRIVACY: a page with a translated
+    address, whose default is also the English edition."""
     paths = path if isinstance(path, dict) else {code: path for code in CODES}
     found = {tag: base() + code + '/' + paths[code] for code, tag in CODES.items()}
     found['x-default'] = base() + ('en/' + paths['en'] if paths['en'] else '')
@@ -222,8 +222,8 @@ def expected_alternates(path=''):
 
 
 def article_headers():
-    """Cabeçalho de cada artigo de src/articles/, por slug, lido aqui de novo, e não pelo build: o
-    TOML entre as duas primeiras linhas +++."""
+    """The header of each article in src/articles/, by slug, read here again, and not by the build: the
+    TOML between the first two +++ lines."""
     import tomllib
     folder = os.path.join(REPO, 'src', 'articles')
     found = {}
@@ -236,7 +236,7 @@ def article_headers():
 
 
 def plain_title(title):
-    """O título sem a marcação da língua dos trechos: [Sapientis est ordinare]{lang=la} vira o texto."""
+    """The title without the markup for the language of passages: [Sapientis est ordinare]{lang=la} becomes the text."""
     return re.sub(r'\[([^\]]*)\]\{lang=[^}]*\}', r'\1', title)
 
 

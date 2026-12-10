@@ -1,14 +1,14 @@
-"""Configuração comum dos testes (pytest), lida antes de qualquer teste.
+"""Shared test configuration (pytest), read before any test.
 
-Opções de linha de comando:
-  --site PASTA   site montado por ci/build.py (padrão: _site)
-  --axe ARQUIVO  axe.min.js do pacote npm axe-core (padrão: ci/node_modules/axe-core/axe.min.js)
-Variável opcional CHROME_PATH: caminho de um Chrome já instalado; sem ela, usa o Chrome do sistema.
+Command-line options:
+  --site FOLDER  the site built by ci/build.py (default: _site)
+  --axe FILE     axe.min.js from the axe-core npm package (default: ci/node_modules/axe-core/axe.min.js)
+Optional variable CHROME_PATH: the path of an installed Chrome; without it, the system's Chrome is used.
 
-Fixtures (valores que os testes recebem pelo nome do parâmetro):
-  site_url   endereço de um servidor local que serve o site montado; um só por execução
-  browser    Chrome sem interface (Playwright); um só por execução
-  axe        texto do axe.min.js
+Fixtures (values the tests receive by parameter name):
+  site_url   the address of a local server serving the built site; one per run
+  browser    a headless Chrome (Playwright); one per run
+  axe        the text of axe.min.js
 """
 import functools
 import http.server
@@ -23,9 +23,9 @@ AXE_ADVICE = pytest.StashKey[set]()
 
 
 def pytest_addoption(parser):
-    parser.addoption('--site', default=os.path.join(helpers.REPO, '_site'), help='pasta do site montado (padrão: _site)')
+    parser.addoption('--site', default=os.path.join(helpers.REPO, '_site'), help='folder of the built site (default: _site)')
     parser.addoption('--axe', default=os.path.join(helpers.REPO, 'ci', 'node_modules', 'axe-core', 'axe.min.js'),
-                     help='caminho do axe.min.js (padrão: ci/node_modules/axe-core/axe.min.js)')
+                     help='path of axe.min.js (default: ci/node_modules/axe-core/axe.min.js)')
 
 
 def pytest_configure(config):
@@ -61,20 +61,20 @@ def browser():
 def axe(pytestconfig):
     name = pytestconfig.getoption('--axe')
     if not os.path.isfile(name):
-        pytest.exit('axe.min.js não encontrado em %s. Rode antes: make setup' % name, returncode=2)
+        pytest.exit('axe.min.js not found at %s. Run first: make setup' % name, returncode=2)
     with open(name, encoding='utf-8') as f:
         return f.read()
 
 
 @pytest.fixture(scope='session')
 def axe_advice(pytestconfig):
-    """Recomendações de boas práticas do axe: só relatadas no fim, não reprovam."""
+    """axe's best-practice recommendations: only reported at the end; they do not fail."""
     return pytestconfig.stash[AXE_ADVICE]
 
 
 def pytest_terminal_summary(terminalreporter, config):
     advice = config.stash.get(AXE_ADVICE, set())
     if advice:
-        terminalreporter.section('axe: boas práticas (não reprovam)')
+        terminalreporter.section('axe: best practices (they do not fail)')
         for line in sorted(advice):
             terminalreporter.write_line(line)

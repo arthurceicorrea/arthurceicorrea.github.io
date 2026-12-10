@@ -1,20 +1,20 @@
-"""Textos completos em todos os idiomas (src/content/<idioma>.toml).
+"""Complete texts in every language (src/content/<language>.toml).
 
-Cada chave de pt.toml precisa existir nos outros três arquivos, também dentro dos itens das
-listas, e as listas precisam ter o mesmo tamanho. É a mesma checagem que faz ci/build.py parar
-(a função missing, de lá), aqui com um teste por idioma: apagar um texto de it.toml reprova
-test_texts_are_complete[it] e diz qual chave falta. Não precisa do site montado.
+Every key in pt.toml must exist in the other three files, also inside the items of lists, and
+the lists must have the same length. It is the same check that stops ci/build.py (its missing
+function), here with one test per language: deleting a text from it.toml fails
+test_texts_are_complete[it] and says which key is missing. It does not need the built site.
 
-Também confere os artigos (src/articles/<slug>.md), lendo o cabeçalho aqui de novo, e não pelo
-build: o nome do arquivo segue a regra do slug; o cabeçalho tem title, date e os quatro resumos,
-nenhum vazio; a data não está no futuro. E confere que o build (ci/articles.py) recusa, com uma
-mensagem que diz o arquivo e o campo, cada problema que deve recusar (também mais de dois artigos
-marcados para o currículo), e que a página de um artigo
-publicado também no LinkedIn traz a linha "Originally published on LinkedIn". Por fim, que uma
-citação que abre o texto vira a epígrafe, com a fonte, e que o tempo de leitura é o número de
-palavras dividido por 230, arredondado para cima.
+It also checks the articles (src/articles/<slug>.md), reading the header here again, and not
+through the build: the file name follows the slug rule; the header has title, date and the four
+summaries, none empty; the date is not in the future. And it checks that the build (ci/articles.py)
+refuses, with a message that names the file and the field, each problem it must refuse (also more
+than two articles marked for the CV), and that the page of an article
+also published on LinkedIn carries the line "Originally published on LinkedIn". Finally, that a
+quotation opening the text becomes the epigraph, with its source, and that the reading time is the
+number of words divided by 230, rounded up.
 
-Uso: python -m pytest tests/test_content.py
+Usage: python -m pytest tests/test_content.py
 """
 import datetime
 import os
@@ -42,20 +42,20 @@ def load(code):
 @pytest.mark.parametrize('code', [c for c in helpers.CODES if c != 'pt'])
 def test_texts_are_complete(code):
     problems = missing(load('pt'), load(code))
-    assert not problems, 'src/content/%s.toml: faltam textos de pt.toml:\n  %s' % (code, '\n  '.join(problems))
+    assert not problems, 'src/content/%s.toml: texts from pt.toml are missing:\n  %s' % (code, '\n  '.join(problems))
 
 
-# ---------- artigos: o cabeçalho de cada arquivo ----------
+# ---------- articles: each file's header ----------
 
 ARTICLES = os.path.join(helpers.REPO, 'src', 'articles')
 NAMES = sorted(os.listdir(ARTICLES))
-# a regra do slug, escrita aqui de novo: minúsculas sem acento e algarismos, hífen entre as palavras
+# the slug rule, written here again: lowercase letters without accents and digits, a hyphen between the words
 SLUG = re.compile(r'[a-z0-9]+(-[a-z0-9]+)*\.md')
 
 
 @pytest.mark.parametrize('name', NAMES)
 def test_article_file_name_is_a_slug(name):
-    assert SLUG.fullmatch(name), 'src/articles/%s: o nome é o endereço do artigo; use minúsculas sem acento, algarismos e hífens' % name
+    assert SLUG.fullmatch(name), 'src/articles/%s: the name is the article\'s address; use lowercase letters without accents, digits and hyphens' % name
 
 
 @pytest.mark.parametrize('slug', list(helpers.article_headers()))
@@ -65,18 +65,18 @@ def test_article_header_has_title_date_and_four_summaries(slug):
     problems = ([] if isinstance(header.get('title'), str) and header['title'].strip() else ['title'])
     problems += [] if type(header.get('date')) is datetime.date else ['date']
     problems += ['summary.%s' % code for code in helpers.CODES if not str(summary.get(code) or '').strip()]
-    assert not problems, 'src/articles/%s.md: faltam, ou estão vazios ou inválidos, no cabeçalho: %s' % (slug, ', '.join(problems))
+    assert not problems, 'src/articles/%s.md: missing, empty or invalid in the header: %s' % (slug, ', '.join(problems))
 
 
 @pytest.mark.parametrize('slug', list(helpers.article_headers()))
 def test_article_date_is_not_in_the_future(slug):
     header = helpers.article_headers()[slug]
-    tomorrow = datetime.date.today() + datetime.timedelta(days=1)  # um dia de folga: o fuso de quem roda
+    tomorrow = datetime.date.today() + datetime.timedelta(days=1)  # one day of slack: the time zone of whoever runs it
     days = [header[k] for k in ('date', 'updated') if type(header.get(k)) is datetime.date]
-    assert all(day <= tomorrow for day in days), 'src/articles/%s.md: data no futuro: %s' % (slug, days)
+    assert all(day <= tomorrow for day in days), 'src/articles/%s.md: date in the future: %s' % (slug, days)
 
 
-# ---------- artigos: o que o build recusa ----------
+# ---------- articles: what the build refuses ----------
 
 TODAY = datetime.date(2026, 11, 27)
 GOOD_HEADER = """+++
@@ -131,7 +131,7 @@ def test_build_refuses_a_bad_article(tmp_path, case):
     name, text, field = REFUSED[case]
     with pytest.raises(articles.ArticleError) as error:
         load_one(tmp_path, text, name)
-    assert name in str(error.value) and field in str(error.value), 'mensagem sem o arquivo ou o campo: %s' % error.value
+    assert name in str(error.value) and field in str(error.value), 'message without the file or the field: %s' % error.value
 
 
 def test_build_refuses_more_than_two_articles_in_the_cv(tmp_path):
@@ -142,7 +142,7 @@ def test_build_refuses_more_than_two_articles_in_the_cv(tmp_path):
     (tmp_path / 'three.md').write_text(marked, encoding='utf-8')
     with pytest.raises(articles.ArticleError) as error:
         articles.load(str(tmp_path), TODAY)
-    assert 'cv = true' in str(error.value) and 'three' in str(error.value), 'mensagem sem o campo ou os artigos: %s' % error.value
+    assert 'cv = true' in str(error.value) and 'three' in str(error.value), 'message without the field or the articles: %s' % error.value
 
 
 def test_build_escapes_html_written_in_an_article(tmp_path):
@@ -150,18 +150,18 @@ def test_build_escapes_html_written_in_an_article(tmp_path):
                      '[x]{lang=la onclick="go()"}\n')
     html = str(found[0].html)
     assert '<script' not in html and '<b ' not in html and '<div' not in html and '&lt;script&gt;' in html
-    assert 'onclick=' not in html.replace('onclick=&quot;', ''), 'um atributo on…= passou para o HTML: %s' % html
+    assert 'onclick=' not in html.replace('onclick=&quot;', ''), 'an on…= attribute got into the HTML: %s' % html
 
 
-# ---------- artigos: epígrafe e tempo de leitura ----------
+# ---------- articles: epigraph and reading time ----------
 
 def test_quotation_that_opens_the_text_is_the_epigraph(tmp_path):
-    """Uma citação que abre o corpo vira a epígrafe; o último parágrafo, se começa por travessão, é a fonte."""
+    """A quotation that opens the body becomes the epigraph; the last paragraph, if it starts with a dash, is the source."""
     found = load_one(tmp_path, GOOD_HEADER + '> *[Sapientis est ordinare.]{lang=la}*\n>\n> — Saint Thomas Aquinas, *SCG* I, 1\n\nText.\n')[0]
     assert str(found.epigraph) == ('<figure class="epigraph">\n<blockquote>\n<p><em><span lang="la">Sapientis est ordinare.</span></em></p>\n'
                                    '</blockquote>\n<figcaption>— Saint Thomas Aquinas, <em>SCG</em> I, 1</figcaption>\n</figure>\n')
     assert str(found.text) == '<p>Text.</p>\n' and '<blockquote>' in str(found.html), \
-        'o resto do corpo deveria vir sem a epígrafe, e o corpo do feed, com ela: %s' % found.text
+        'the rest of the body should come without the epigraph, and the feed\'s body with it: %s' % found.text
 
 
 def test_quotation_without_source_and_quotation_later_are_not_split(tmp_path):
@@ -169,29 +169,29 @@ def test_quotation_without_source_and_quotation_later_are_not_split(tmp_path):
     later = load_one(tmp_path, GOOD_HEADER + 'Text.\n\n> A quotation.\n', 'later.md')
     later = [a for a in later if a.slug == 'later'][0]
     assert '<figcaption>' not in str(lone.epigraph) and '<p>Only a quotation.</p>' in str(lone.epigraph)
-    assert later.epigraph is None and '<blockquote>' in str(later.text), 'só a citação que abre o texto é epígrafe'
+    assert later.epigraph is None and '<blockquote>' in str(later.text), 'only the quotation that opens the text is an epigraph'
 
 
-# palavras por minuto, escritas aqui de novo, e não lidas de ci/articles.py
+# words per minute, written here again, and not read from ci/articles.py
 WORDS_PER_MINUTE = 230
 
 
 @pytest.mark.parametrize('count, minutes', [(1, 1), (230, 1), (231, 2), (460, 2), (461, 3), (1766, 8)])
 def test_reading_time_is_words_divided_by_230_rounded_up(tmp_path, count, minutes):
     found = load_one(tmp_path, GOOD_HEADER + ' '.join(['word'] * count) + '\n')[0]
-    assert (found.words, found.minutes) == (count, minutes), '%d palavras: %s min; esperado %d' % (count, found.minutes, minutes)
+    assert (found.words, found.minutes) == (count, minutes), '%d words: %s min; expected %d' % (count, found.minutes, minutes)
 
 
 def test_reading_time_counts_words_not_markup(tmp_path):
-    """Hífens e apóstrofos ficam dentro da palavra; travessões, endereços e marcação não contam."""
+    """Hyphens and apostrophes stay inside the word; dashes, addresses and markup do not count."""
     found = load_one(tmp_path, GOOD_HEADER + "It’s an [Aristotelian-Thomistic](https://example.org/a-b-c/) view — **really**.\n")[0]
-    assert found.words == 5, 'esperado 5 palavras (It’s, an, Aristotelian-Thomistic, view, really): %d' % found.words
+    assert found.words == 5, 'expected 5 words (It’s, an, Aristotelian-Thomistic, view, really): %d' % found.words
 
 
-# ---------- artigos: a linha do LinkedIn ----------
+# ---------- articles: the LinkedIn line ----------
 
 def test_article_published_on_linkedin_says_so(tmp_path):
-    """Nenhum artigo de hoje tem o campo linkedin; a página de um que tenha diz onde e quando saiu."""
+    """No article today has the linkedin field; the page of one that has it says where and when it came out."""
     url = 'https://www.linkedin.com/pulse/an-article/'
     posts = load_one(tmp_path, GOOD_HEADER.replace('date = 2026-08-24', 'date = 2026-08-24\nlinkedin = "%s"' % url) + 'Text.\n')
     content = build.load_content()
