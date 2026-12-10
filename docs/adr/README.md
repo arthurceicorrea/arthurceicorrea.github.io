@@ -9,7 +9,7 @@ Each record explains one decision about how this site is built and published: th
 | [3](0003-language-by-time-zone-not-ip-address.md) | Language by time zone, not by IP address | 2026-11-17 |
 | [4](0004-no-third-party-resources-and-no-analytics.md) | No third-party resources and no analytics | 2026-11-16 |
 | [5](0005-jinja2-and-toml-instead-of-a-site-generator.md) | Jinja2 and TOML instead of a site generator or framework (extended by 11) | 2026-11-24 |
-| [6](0006-one-pull-request-per-change-with-required-pipeline.md) | One pull request per change, with the pipeline required | 2026-11-23 |
+| [6](0006-one-pull-request-per-change-with-required-pipeline.md) | One pull request per change, with the pipeline required (the check's name amended by 15) | 2026-11-23 |
 | [7](0007-github-actions-pinned-by-commit-hash.md) | GitHub Actions pinned by commit hash | 2026-11-20 |
 | [8](0008-cvs-printed-by-the-build-in-a-legible-typeface.md) | CVs printed by the build, in a legible typeface | 2026-11-24 |
 | [9](0009-cinzel-only-where-the-page-is-an-inscription.md) | Cinzel only where the page is an inscription | 2026-11-25 |
@@ -18,5 +18,6 @@ Each record explains one decision about how this site is built and published: th
 | [12](0012-proportionality-nothing-heavier-without-a-concrete-trigger.md) | Proportionality: nothing heavier without a concrete trigger | 2026-12-02 |
 | [13](0013-an-open-roadmap-instead-of-a-finite-plan.md) | An open roadmap instead of a finite plan | 2026-12-02 |
 | [14](0014-terraform-plan-with-credentials-only-on-main.md) | Terraform plan with credentials only on `main` | 2026-12-03 |
+| [15](0015-english-throughout-the-repository.md) | English throughout the repository | 2026-12-10 |
 
 A decision that changes gets a new record that supersedes the old one; the old one stays, marked as superseded, so the history of the reasoning is kept.

@@ -1,22 +1,23 @@
 {#
-  Modelo da página de agradecimento, Gratiarum actio (Jinja2). ci/build.py o usa para montar
-  /pt/gratiarum-actio/, /en/gratiarum-actio/, /es/gratiarum-actio/ e /it/gratiarum-actio/, uma
-  edição cada, com o idioma fixo. O endereço é o mesmo nos quatro idiomas, porque é latim.
-  O <head>, o seletor de idioma e o rodapé vêm de src/layout.html, os mesmos do portfólio;
-  aqui ficam o conteúdo (o bloco main), o link de volta à página inicial, no topo (bloco top), e
-  o que muda no <head>: a página é um texto do autor (og_type article), e os dados estruturados
-  a descrevem a ela, e não ao artigo do LinkedIn (bloco work).
+  Template of the thanksgiving page, Gratiarum actio (Jinja2). ci/build.py uses it to build
+  /pt/gratiarum-actio/, /en/gratiarum-actio/, /es/gratiarum-actio/ and /it/gratiarum-actio/, one
+  edition each, with the language fixed. The address is the same in the four languages, because it
+  is Latin. The <head>, the language switcher and the footer come from src/layout.html, the same as
+  the portfolio's; here go the content (the main block), the link back to the home page, at the top
+  (the top block), and what changes in the <head>: the page is a text by the author (og_type
+  article), and the structured data describe it, and not the LinkedIn article (the work block).
 
-  A epígrafe vai em três linhas fixas, uma por membro da oração: o começo, o progresso, o fim.
+  The epigraph goes on three fixed lines, one per clause of the sentence: the beginning, the
+  progress, the end.
 
-  O latim fica escrito uma vez só, aqui, e é idêntico nos quatro idiomas por construção: o
-  título, a epígrafe, as citações no meio da prosa e o fecho. Cada trecho leva lang="la", para
-  leitores de tela e tradutores automáticos não o lerem como se fosse do idioma da página.
-  A prosa e as traduções ficam em src/content/<idioma>.toml, na tabela [gratiarum]. Onde a
-  prosa cita o latim, ela traz um marcador, que esta página troca pelo trecho:
-    {prayer}    o nome da oração da epígrafe
-    {uxor}      Provérbios 19, 14
-    {amicitia}  Suma contra os Gentios III, 123
+  The Latin is written only once, here, and is identical in the four languages by construction: the
+  title, the epigraph, the quotations in the middle of the prose and the closing. Each passage carries
+  lang="la", so screen readers and machine translators do not read it as the page's language.
+  The prose and the translations are in src/content/<language>.toml, in the [gratiarum] table. Where
+  the prose quotes the Latin, it carries a placeholder, which this page replaces with the passage:
+    {prayer}    the name of the epigraph's prayer
+    {uxor}      Proverbs 19:14
+    {amicitia}  Summa contra Gentiles III, 123
 #}
 {% extends 'layout.html' %}
 {% set heading = 'Gratiarum actio' %}
@@ -38,7 +39,7 @@
 {% endfor %}
 {% endblock %}
 {% block main %}
-<main id="conteudo" class="wrap" tabindex="-1">
+<main id="content" class="wrap" tabindex="-1">
 {% for e in editions %}
 
 <div class="t" lang="{{ e.tag }}"

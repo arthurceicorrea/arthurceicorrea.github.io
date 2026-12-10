@@ -1,19 +1,19 @@
-"""Compara, pixel a pixel, duas montagens do site (por exemplo, a do main e a de um ramo).
+"""Compares, pixel by pixel, two builds of the site (for example, main's and a branch's).
 
-Serve cada pasta num servidor local, abre as mesmas páginas num Chrome sem interface,
-no celular (390 px) e em tela larga (1440 px), e tira uma captura da página inteira.
-As duas capturas de cada página precisam ser idênticas byte a byte: o mesmo Chrome,
-com os mesmos pixels, gera o mesmo PNG.
+Serves each folder on a local server, opens the same pages in a headless Chrome,
+on a phone (390 px) and on a wide screen (1440 px), and takes a full-page screenshot.
+The two screenshots of each page must be identical byte for byte: the same Chrome,
+with the same pixels, produces the same PNG.
 
-Para a comparação não depender do momento da montagem nem do relógio:
-- a data e o ano do rodapé (que vêm do último commit) são trocados por um texto fixo;
-- o fuso horário e o idioma do navegador são fixos (UTC, inglês), e a página inicial
-  aparece sempre em inglês;
-- as animações e transições são levadas ao fim antes da captura.
+So that the comparison depends neither on the moment of the build nor on the clock:
+- the footer's date and year (which come from the last commit) are replaced by a fixed text;
+- the browser's time zone and language are fixed (UTC, English), and the home page
+  always shows in English;
+- animations and transitions are taken to their end before the screenshot.
 
-Uso: python ci/compare_screens.py PASTA_ANTES PASTA_DEPOIS PASTA_CAPTURAS
-     (sai com erro se alguma captura diferir; as capturas ficam em PASTA_CAPTURAS/antes e /depois)
-Variável opcional CHROME_PATH: caminho de um Chrome já instalado.
+Usage: python ci/compare_screens.py BEFORE_FOLDER AFTER_FOLDER SCREENSHOTS_FOLDER
+       (exits with an error if any screenshot differs; the screenshots go in SCREENSHOTS_FOLDER/before and /after)
+Optional variable CHROME_PATH: the path of an installed Chrome.
 """
 import functools
 import http.server
@@ -23,10 +23,10 @@ import threading
 
 from playwright.sync_api import sync_playwright
 
-PAGES = {'inicio': '', 'pt': 'pt/', 'en': 'en/', 'es': 'es/', 'it': 'it/', '404': '404.html'}
+PAGES = {'home': '', 'pt': 'pt/', 'en': 'en/', 'es': 'es/', 'it': 'it/', '404': '404.html'}
 WIDTHS = (390, 1440)
 FIXED_DATE = """() => {
-  document.querySelectorAll('footer time').forEach(t => { t.textContent = 'DATA'; });
+  document.querySelectorAll('footer time').forEach(t => { t.textContent = 'DATE'; });
   document.querySelectorAll('.year').forEach(y => { y.textContent = '0000'; });
 }"""
 
@@ -57,9 +57,9 @@ def main():
     if len(sys.argv) != 4:
         sys.exit(__doc__)
     before, after, out = (os.path.abspath(a) for a in sys.argv[1:])
-    for label in ('antes', 'depois'):
+    for label in ('before', 'after'):
         os.makedirs(os.path.join(out, label), exist_ok=True)
-    servers = {label: serve(folder) for label, folder in (('antes', before), ('depois', after))}
+    servers = {label: serve(folder) for label, folder in (('before', before), ('after', after))}
     differ = []
     with sync_playwright() as pw:
         chrome = os.environ.get('CHROME_PATH')
@@ -70,14 +70,14 @@ def main():
                 for label, (_, base) in servers.items():
                     files[label] = os.path.join(out, label, '%s-%d.png' % (name, width))
                     capture(browser, base, path, width, files[label])
-                same = open(files['antes'], 'rb').read() == open(files['depois'], 'rb').read()
-                print(('igual     ' if same else 'DIFERENTE ') + '/%s (%d px)' % (path, width))
+                same = open(files['before'], 'rb').read() == open(files['after'], 'rb').read()
+                print(('same      ' if same else 'DIFFERENT ') + '/%s (%d px)' % (path, width))
                 if not same:
                     differ.append('/%s (%d px)' % (path, width))
         browser.close()
     for server, _ in servers.values():
         server.shutdown()
-    print('\n%s' % ('Capturas: todas idênticas.' if not differ else 'Capturas: %d diferente(s).' % len(differ)))
+    print('\n%s' % ('Screenshots: all identical.' if not differ else 'Screenshots: %d different.' % len(differ)))
     sys.exit(1 if differ else 0)
 
 

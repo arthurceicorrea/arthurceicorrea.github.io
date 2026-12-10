@@ -1,5 +1,5 @@
-/* Componentes: link de pular, apresentação, botões, fichas, projetos, copiar e-mail, voltar ao topo,
-   animações e impressão. A impressão fica por último: é a camada mais forte. */
+/* Components: skip link, introduction, buttons, cards, projects, copy e-mail, back to top,
+   animations and printing. Printing comes last: it is the strongest layer. */
 @layer components {
   .skip {
     position: absolute;
@@ -21,7 +21,7 @@
     top: 0.75rem;
   }
 
-  /* ofícios sob o nome, em itálico, separados por vírgula como numa frase */
+  /* trades under the name, in italics, separated by commas as in a sentence */
   .intro .craft {
     margin-top: 0.35rem;
     color: var(--gold-text);
@@ -110,7 +110,7 @@
     margin-top: 0.7rem;
   }
 
-  /* pares curtos (idiomas): rótulo e valor lado a lado também no celular */
+  /* short pairs (languages): label and value side by side on a phone too */
   .facts.pair {
     grid-template-columns: 7.5rem minmax(0, 1fr);
     gap: 0.35rem 1.25rem;
@@ -125,7 +125,7 @@
     font-style: italic;
   }
 
-  /* detalhes dos projetos: abrem no próprio lugar */
+  /* project details: they open in place */
   .entry details {
     margin-top: 0.6rem;
   }
@@ -167,7 +167,7 @@
     display: none;
   }
 
-  /* copiar o e-mail: útil para quem usa webmail e não tem programa de e-mail configurado */
+  /* copy the e-mail: useful for someone who uses webmail and has no e-mail program set up */
   .mail {
     display: inline-flex;
     flex-wrap: wrap;
@@ -202,7 +202,7 @@
     margin-top: 0.3rem;
   }
 
-  /* botão de voltar ao topo: aparece quando a apresentação sai da tela (o script põe a classe "on") */
+  /* back-to-top button: it shows when the introduction leaves the screen (the script adds the "on" class) */
   .totop {
     position: fixed;
     right: var(--edge);
@@ -246,7 +246,7 @@
     color: var(--bg);
   }
 
-  /* ---- Página de agradecimento (Gratiarum actio): o título é a inscrição da página ---- */
+  /* ---- Thanksgiving page (Gratiarum actio): the title is the page's inscription ---- */
   .thanks h1 {
     margin-right: -0.06em;
     color: var(--gold);
@@ -260,14 +260,14 @@
     max-width: 32rem;
   }
 
-  /* o parágrafo da citação herda a letra */
+  /* the quotation's paragraph inherits the type */
   .epigraph blockquote {
     font-size: clamp(1.25rem, 1.05rem + 0.8vw, 1.6rem);
     font-style: italic;
     line-height: 1.3;
   }
 
-  /* três linhas fixas, uma por membro da oração: o começo, o progresso, o fim */
+  /* three fixed lines, one per clause of the sentence: the beginning, the progress, the end */
   .epigraph blockquote span {
     display: block;
   }
@@ -283,7 +283,7 @@
     font-size: 1rem;
   }
 
-  /* o mesmo filete dourado que fecha o lema, sob a epígrafe */
+  /* the same gold rule that closes the motto, under the epigraph */
   .epigraph::after {
     content: "";
     display: block;
@@ -293,8 +293,8 @@
     background: var(--gold);
   }
 
-  /* o fecho responde ao título: a mesma inscrição, em escala menor; a margem negativa anula o
-     espaço que o letter-spacing deixa depois da última letra */
+  /* the closing answers the title: the same inscription, at a smaller scale; the negative margin cancels
+     the space letter-spacing leaves after the last letter */
   .thanks .laus {
     margin: 2.5rem -0.08em 0 0;
     color: var(--gold);
@@ -304,7 +304,7 @@
     text-transform: uppercase;
   }
 
-  /* ---- Página de privacidade: os dois serviços numa lista, com o travessão dourado como marcador ---- */
+  /* ---- Privacy page: the two services in a list, with the gold dash as the marker ---- */
   .notice .body ul {
     padding-left: 1.25em;
     list-style-type: "– ";
@@ -318,7 +318,7 @@
     color: var(--gold);
   }
 
-  /* ---- Lista de artigos: a seção começa onde as outras páginas têm o título; o feed, no fim ---- */
+  /* ---- Article list: the section starts where the other pages have the title; the feed, at the end ---- */
   .list {
     padding-top: clamp(2.5rem, 9vh, 5.5rem);
   }
@@ -331,8 +331,8 @@
     margin-top: 2.4rem;
   }
 
-  /* ---- Seção de artigos da página inicial: os anteriores ao destaque numa linha cada, com a data
-     em itálico, e o link para a lista ---- */
+  /* ---- Articles section on the home page: the ones before the featured article on a line each, with the
+     date in italics, and the link to the list ---- */
   .sec .earlier {
     margin-top: 1.6rem;
   }
@@ -349,10 +349,10 @@
     margin-top: 1.6rem;
   }
 
-  /* ---- Artigo: a fisionomia do site, só com os elementos que ele já tem. O frontispício: "Article"
-     em Cinzel, como os títulos de seção; o título em letra de livro, à direita; o filete dourado do
-     lema; e a data com o tempo de leitura. O corpo numa coluna de leitura (cerca de 65 a 70
-     caracteres por linha), intertítulos em EB Garamond, como o título (ADR 9) ---- */
+  /* ---- Article: the site's look, with only the elements it already has. The frontispiece: "Article"
+     in Cinzel, like the section titles; the title in book type, on the right; the motto's gold rule;
+     and the date with the reading time. The body in a reading column (about 65 to 70 characters
+     per line), subheadings in EB Garamond, like the title (ADR 9) ---- */
   .post .kicker {
     margin: 0 -0.16em 1rem 0;
     color: var(--gold-text);
@@ -361,7 +361,7 @@
     text-transform: uppercase;
   }
 
-  /* o filete dourado que fecha o lema da página inicial, sob o título */
+  /* the gold rule that closes the home page's motto, under the title */
   .post .hero h1::after {
     content: "";
     display: block;
@@ -375,10 +375,10 @@
     margin-top: 1rem;
   }
 
-  /* na coluna da direita, como nas outras páginas, mais estreita: cerca de 65 a 70 caracteres. A letra,
-     um pouco maior que a do resto do site, e a entrelinha, mais folgada; a largura, em em, cresce com
-     a letra, e o número de caracteres por linha não muda. flow-root: os intertítulos que pendem na
-     margem (tela larga) ficam dentro do corpo */
+  /* in the right-hand column, as on the other pages, but narrower: about 65 to 70 characters. The type
+     is a little larger than in the rest of the site, and the leading looser; the width, in em, grows
+     with the type, and the number of characters per line does not change. flow-root: the subheadings
+     that hang in the margin (wide screen) stay inside the body */
   .post .prose {
     display: flow-root;
     max-width: 26em;
@@ -387,7 +387,7 @@
     line-height: 1.65;
   }
 
-  /* intertítulos: o filete curto acima, como os títulos de seção da página inicial */
+  /* subheadings: the short rule above, like the section titles on the home page */
   .post .prose h2 {
     position: relative;
     margin-top: 2.75rem;
@@ -419,14 +419,14 @@
     margin-top: 0.75rem;
   }
 
-  /* citação: o filete dourado à esquerda; o itálico, só onde o texto o marca */
+  /* quotation: the gold rule on the left; italics only where the text marks them */
   .post .prose blockquote {
     padding-left: 1.25em;
     border-left: 1px solid var(--gold);
   }
 
-  /* epígrafe: a citação que abre o texto, composta como a da Gratiarum actio (à direita, em itálico, com
-     o filete dourado embaixo), sem o filete à esquerda das outras citações */
+  /* epigraph: the quotation that opens the text, set like the one in Gratiarum actio (on the right, in
+     italics, with the gold rule below), without the rule on the left of the other quotations */
   .post .prose .epigraph {
     margin-top: 0;
     text-align: right;
@@ -441,9 +441,9 @@
     margin-top: 2rem;
   }
 
-  /* capitular: a primeira letra do texto, uma inicial em Cinzel dourado de três linhas; letra de
-     inscrição (ADR 9). Onde o navegador conhece initial-letter, ele ajusta a letra às três linhas;
-     nos outros, ela flutua com o tamanho aproximado */
+  /* drop cap: the text's first letter, a three-line initial in gold Cinzel; inscription type
+     (ADR 9). Where the browser knows initial-letter, it fits the letter to the three lines;
+     elsewhere, it floats at the approximate size */
   .post .prose > p:first-of-type::first-letter {
     float: left;
     margin: 0.08em 0.1em 0 0;
@@ -506,10 +506,10 @@
     background: var(--rule);
   }
 
-  /* telas largas: os intertítulos pendem na margem esquerda, alinhados à direita, como os títulos de
-     seção da página inicial; o parágrafo seguinte começa na altura do intertítulo. A entrelinha do
-     intertítulo dá a mesma altura de linha do corpo (1,35 × 1,22 ≈ 1,65), para as duas primeiras
-     linhas ficarem na mesma altura */
+  /* wide screens: the subheadings hang in the left margin, aligned right, like the section titles
+     on the home page; the next paragraph starts at the subheading's height. The subheading's leading
+     gives the same line height as the body (1.35 × 1.22 ≈ 1.65), so the first two lines sit at the
+     same height */
   @media (min-width: 62rem) {
     .post .prose h2 {
       float: left;
@@ -531,8 +531,8 @@
     }
   }
 
-  /* fecho do artigo: o filete dourado do lema, à direita, e, sob ele, os links para as listas nos
-     outros idiomas, cada um na própria língua */
+  /* the article's closing: the motto's gold rule, on the right, and, under it, the links to the lists
+     in the other languages, each in its own language */
   .post .others {
     margin: 3rem 0 0 auto;
     text-align: right;
@@ -573,7 +573,7 @@
     }
   }
 
-  /* entrada, uma vez: o filete sob o lema se desenha e a apresentação surge do quase transparente */
+  /* entrance, once: the rule under the motto draws itself and the introduction rises from near transparency */
   @media (prefers-reduced-motion: no-preference) {
     .motto::after {
       animation: draw 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
@@ -584,9 +584,9 @@
     }
   }
 
-  /* página de agradecimento: a mesma entrada, mais lenta e em ordem de leitura, como uma procissão:
-     o título, a epígrafe, o filete que se desenha, a prosa e, por fim, Laus Deo. O topo, o link de
-     volta e o rodapé não se movem: o que se usa fica pronto desde o início */
+  /* thanksgiving page: the same entrance, slower and in reading order, like a procession:
+     the title, the epigraph, the rule that draws itself, the prose and, last, Laus Deo. The top, the
+     link back and the footer do not move: what is used is ready from the start */
   @media (prefers-reduced-motion: no-preference) {
     .thanks h1 {
       animation: rise 1s ease-out both;
@@ -609,14 +609,14 @@
     }
   }
 
-  /* detalhes dos projetos abrem com movimento */
+  /* project details open with movement */
   @media (prefers-reduced-motion: no-preference) {
     .entry details[open] > .facts {
       animation: unfold 0.3s ease-out;
     }
   }
 
-  /* onde o navegador permite, a altura também se abre e se fecha suavemente */
+  /* where the browser allows it, the height also opens and closes smoothly */
   @media (prefers-reduced-motion: no-preference) {
     @supports (interpolate-size: allow-keywords) {
       :root {

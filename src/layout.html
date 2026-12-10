@@ -1,64 +1,64 @@
 {#
-  Moldura comum das páginas com conteúdo (Jinja2): o <head>, o link de pular, o seletor de
-  idioma e o rodapé, escritos uma vez. As páginas a estendem ({% extends 'layout.html' %}) e
-  preenchem o bloco main:
-  - src/page.html: o portfólio (página inicial e /pt/, /en/, /es/, /it/);
-  - src/gratiarum.html: o agradecimento (/pt/gratiarum-actio/ e as outras três);
-  - src/privacy.html: a privacidade (/pt/privacidade/, /en/privacy/, /es/privacidad/, /it/privacy/);
-  - src/articles.html: as listas de artigos (/pt/artigos/, /en/articles/, /es/articulos/, /it/articoli/);
-  - src/article.html: cada artigo (/en/articles/<slug>/), só em inglês.
-  A 404 (src/404.html) não usa esta moldura: traz as quatro edições de uma vez e não tem rodapé.
+  The common frame of the pages with content (Jinja2): the <head>, the skip link, the language
+  switcher and the footer, written once. The pages extend it ({% extends 'layout.html' %}) and
+  fill the main block:
+  - src/page.html: the portfolio (the home page and /pt/, /en/, /es/, /it/);
+  - src/gratiarum.html: the thanksgiving page (/pt/gratiarum-actio/ and the other three);
+  - src/privacy.html: the privacy page (/pt/privacidade/, /en/privacy/, /es/privacidad/, /it/privacy/);
+  - src/articles.html: the article lists (/pt/artigos/, /en/articles/, /es/articulos/, /it/articoli/);
+  - src/article.html: each article (/en/articles/<slug>/), in English only.
+  The 404 page (src/404.html) does not use this frame: it holds the four editions at once and has no footer.
 
-  Variáveis (preparadas por ci/build.py):
-    base       endereço do site, com barra final
-    page       head (título, descrição, Open Graph), html_lang, data_lang, current (idioma do
-               seletor), paths (aonde o seletor leva em cada idioma, depois do domínio, por
-               exemplo "pt/gratiarum-actio/"), alternates (as versões por idioma, (etiqueta,
-               endereço), que o <head> declara; vazia num artigo, que só existe em inglês) e
-               x_default (endereço da versão padrão; None num artigo)
-    editions   lista de edições; cada uma tem code, tag e o conteúdo do arquivo do idioma
-    all_editions  as quatro edições, na ordem do seletor (num artigo, para os links do fim, cada um
-               escrito na língua da lista a que leva)
-    languages  todos os idiomas, na ordem do seletor: code, tag e name
-    updated    data da última atualização (a do último commit)
-    addresses  o endereço de cada página da tabela de ci/build.py, por idioma: addresses.gratiarum.pt
-    article    o artigo mais recente de src/articles/ (ci/articles.py), o dos dados estruturados padrão
-    home_posts os artigos da seção da página inicial: o mais recente e até dois anteriores
-    posts      todos os artigos, do mais recente ao mais antigo; post, o da página que se monta
-    feed_title o título do feed, em inglês
-    current_page  o nome, na tabela, da página que se monta: no agradecimento ("gratiarum"), o
-               colofão não é link, porque já se está na página a que ele leva; na página de
-               privacidade ("privacy"), a frase de privacidade continua link, marcada como a
-               página atual (aria-current="page")
-  Uma página pode definir, fora dos blocos:
-    title    o título ({% set title = ... %}); sem isso, vale page.title, do arquivo do idioma;
-    og_type  o tipo da página na prévia de compartilhamento: profile (o padrão, o portfólio, que
-             descreve uma pessoa), article (o agradecimento e os artigos, textos do autor) ou
-             website (a privacidade e as listas de artigos, páginas sobre o site);
-    published, modified  num artigo, as datas de publicação e da última mudança, que a prévia
-             declara (article:published_time e article:modified_time).
-  E pode preencher três blocos além de main: work, a obra ou página que os dados estruturados
-  (JSON-LD) listam além da pessoa (por padrão, o artigo da página inicial); top, o que fica no
-  topo, à esquerda do seletor de idioma (por padrão, nada); e langs, o próprio seletor, que o
-  artigo deixa vazio, porque só existe em inglês e nada nele se traduz.
+  Variables (prepared by ci/build.py):
+    base       the site's address, with a trailing slash
+    page       head (title, description, Open Graph), html_lang, data_lang, current (the
+               switcher's language), paths (where the switcher leads in each language, after the
+               domain, for example "pt/gratiarum-actio/"), alternates (the versions by language,
+               (tag, address), which the <head> declares; empty on an article, which only exists in
+               English) and x_default (the default version's address; None on an article)
+    editions   list of editions; each has code, tag and the contents of the language's file
+    all_editions  the four editions, in the switcher's order (on an article, for the links at the
+               end, each written in the language of the list it leads to)
+    languages  every language, in the switcher's order: code, tag and name
+    updated    the date of the last update (that of the last commit)
+    addresses  the address of each page in ci/build.py's table, by language: addresses.gratiarum.pt
+    article    the newest article in src/articles/ (ci/articles.py), the one in the default structured data
+    home_posts the articles in the home page's section: the newest and up to two earlier ones
+    posts      every article, from newest to oldest; post, the one of the page being built
+    feed_title the feed's title, in English
+    current_page  the name, in the table, of the page being built: on the thanksgiving page
+               ("gratiarum"), the colophon is not a link, because the visitor is already on the page
+               it leads to; on the privacy page ("privacy"), the privacy sentence stays a link,
+               marked as the current page (aria-current="page")
+  A page may define, outside the blocks:
+    title    the title ({% set title = ... %}); without it, page.title, from the language's file, applies;
+    og_type  the page's type in the sharing preview: profile (the default, the portfolio, which
+             describes a person), article (the thanksgiving page and the articles, texts by the
+             author) or website (the privacy page and the article lists, pages about the site);
+    published, modified  on an article, the dates of publication and of the last change, which the
+             preview declares (article:published_time and article:modified_time).
+  And it may fill three blocks besides main: work, the work or page the structured data (JSON-LD)
+  list besides the person (by default, the home page's article); top, what sits at the top, to the
+  left of the language switcher (by default, nothing); and langs, the switcher itself, which the
+  article leaves empty, because it only exists in English and nothing in it is translated.
 
-  O feed dos artigos (/feed.xml) é anunciado no <head> de todas as páginas que usam esta moldura.
+  The articles' feed (/feed.xml) is announced in the <head> of every page that uses this frame.
 
-  Política de segurança (CSP): estilos e scripts só de arquivos do próprio site
-  (style-src 'self'; script-src 'self'). Não há estilo nem script embutido na página,
-  além do bloco de dados estruturados (application/ld+json), que é dado e não é executado.
-  Estilos e scripts se editam em src/css/ e src/js/; a página e a política não mudam.
-  Se o domínio passar pela Cloudflare, desligue Email Obfuscation e Rocket Loader,
-  pois injetam scripts embutidos, que a política bloqueia.
+  Security policy (CSP): styles and scripts only from the site's own files
+  (style-src 'self'; script-src 'self'). There is no inline style or script in the page,
+  besides the structured data block (application/ld+json), which is data and is not executed.
+  Styles and scripts are edited in src/css/ and src/js/; the page and the policy do not change.
+  If the domain goes through Cloudflare, turn off Email Obfuscation and Rocket Loader,
+  as they inject inline scripts, which the policy blocks.
 
-  Idiomas: cada edição é um elemento class="t" com o atributo lang; o CSS mostra só a
-  edição cujo lang coincide com o do elemento html. Trechos em latim levam lang="la".
+  Languages: each edition is an element with class="t" and the lang attribute; the CSS shows only
+  the edition whose lang matches the html element's. Latin passages carry lang="la".
 
-  A segunda linha do rodapé, "sem cookies, sem rastreadores e sem recursos de terceiros", é um
-  link para a página de privacidade no idioma da edição, que diz o que isso significa.
+  The footer's second line, "no cookies, no trackers and no third-party resources", is a link to
+  the privacy page in the edition's language, which says what that means.
 
-  O colofão, primeira linha do rodapé, é a fórmula latina Non nisi te, Domine, escrita só aqui
-  e igual nos quatro idiomas. Leva à página de agradecimento no idioma da edição.
+  The colophon, the footer's first line, is the Latin formula Non nisi te, Domine, written only here
+  and the same in the four languages. It leads to the thanksgiving page in the edition's language.
 #}
 {% set title = title | default(page.title) %}
 {% set og_type = og_type | default('profile') %}
@@ -146,13 +146,13 @@
 </head>
 <body>
 
-<a class="skip" href="#conteudo">
+<a class="skip" href="#content">
 {% for e in editions %}
   <span class="t" lang="{{ e.tag }}">{{ e.ui.skip }}</span>
 {% endfor %}
 </a>
 
-<header class="wrap top" id="topo">
+<header class="wrap top" id="top">
 {% block top %}{% endblock %}
 {% block langs %}
   <nav class="langs" aria-label="Language" data-pt="Idioma" data-en="Language" data-es="Idioma" data-it="Lingua">

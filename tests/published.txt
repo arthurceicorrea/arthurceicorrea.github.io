@@ -1,6 +1,6 @@
-# Endereços dos artigos publicados, um por linha, depois do domínio.
-# Um endereço publicado nunca some: tests/test_static.py falha se algum deles não existir no site
-# montado, e o monitoramento (ci/monitor.py) confere cada um no ar. Publicar um artigo inclui
-# acrescentar a sua linha aqui; mudar o slug de um artigo publicado reprova.
+# Addresses of the published articles, one per line, after the domain.
+# A published address never disappears: tests/test_static.py fails if any of them does not exist in
+# the built site, and the monitoring (ci/monitor.py) checks each one on the live site. Publishing an
+# article includes adding its line here; changing a published article's slug fails.
 /en/articles/built-like-a-production-system/
 /en/articles/from-purism-to-prudence/

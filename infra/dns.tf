@@ -1,5 +1,5 @@
-# O domínio raiz aponta para o GitHub Pages (quatro endereços IPv4 e quatro IPv6), e o www para o
-# endereço do repositório. TTL 1 é o "automático" da Cloudflare.
+# The root domain points to GitHub Pages (four IPv4 and four IPv6 addresses), and www to the
+# repository's address. TTL 1 is Cloudflare's "automatic".
 
 resource "cloudflare_dns_record" "apex_a" {
   for_each = toset(local.github_pages_ipv4)
@@ -32,16 +32,16 @@ resource "cloudflare_dns_record" "www" {
   content = "arthurceicorrea.github.io"
   ttl     = 1
   proxied = local.proxied
-  comment = "Redireciona para o dominio raiz (Terraform)"
+  comment = "Redirects to the root domain (Terraform)"
 }
 
-# Prova ao GitHub que o domínio é desta conta: só ela pode publicar um site do GitHub Pages nele.
-# O valor é público por natureza (qualquer um lê o DNS); não é um segredo.
+# Proves to GitHub that the domain belongs to this account: only it can publish a GitHub Pages site on it.
+# The value is public by nature (anyone can read the DNS); it is not a secret.
 resource "cloudflare_dns_record" "github_pages_challenge" {
   zone_id = local.zone_id
   name    = "_github-pages-challenge-arthurceicorrea.${local.domain}"
   type    = "TXT"
   content = "\"e16d1f7bd81d0221019e1ed80ea7fb\""
   ttl     = 1
-  comment = "Verificacao do dominio no GitHub Pages (Terraform)"
+  comment = "GitHub Pages domain verification (Terraform)"
 }

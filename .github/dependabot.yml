@@ -1,5 +1,5 @@
-# Mantém as dependências do pipeline atualizadas: o Dependabot abre um pull request
-# quando sai uma versão nova, e o próprio pipeline o valida antes da fusão.
+# Keeps the pipeline's dependencies up to date: Dependabot opens a pull request
+# when a new version comes out, and the pipeline itself validates it before the merge.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -25,5 +25,5 @@ updates:
     schedule:
       interval: weekly
     groups:
-      auditoria:
+      audit:
         patterns: ["*"]

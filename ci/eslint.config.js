@@ -1,6 +1,6 @@
-// ESLint: verifica o JavaScript de src/js/ com as regras recomendadas (@eslint/js).
-// Uso: make lint (ou ci/node_modules/.bin/eslint --config ci/eslint.config.js src/js), a partir da
-// raiz do repositório: os caminhos abaixo são relativos a ela.
+// ESLint: checks the JavaScript in src/js/ with the recommended rules (@eslint/js).
+// Usage: make lint (or ci/node_modules/.bin/eslint --config ci/eslint.config.js src/js), from the
+// repository root: the paths below are relative to it.
 const js = require('@eslint/js');
 const globals = require('globals');
 
@@ -10,8 +10,8 @@ module.exports = [
     rules: js.configs.recommended.rules,
     languageOptions: { ecmaVersion: 'latest', globals: globals.browser },
   },
-  // language.js é um script comum, carregado no <head> sem defer, antes da primeira pintura.
+  // language.js is a classic script, loaded in the <head> without defer, before the first paint.
   { files: ['src/js/language.js'], languageOptions: { sourceType: 'script' } },
-  // page.js é carregado como módulo (type="module").
+  // page.js is loaded as a module (type="module").
   { files: ['src/js/page.js'], languageOptions: { sourceType: 'module' } },
 ];

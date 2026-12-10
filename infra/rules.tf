@@ -1,16 +1,16 @@
-# Regras que só agem com o proxy da Cloudflare ligado (local.proxied). Ficam prontas desde já,
-# para que ligar o proxy seja a única mudança daquele pull request.
+# Rules that only act with Cloudflare's proxy on (local.proxied). They are ready from now on,
+# so that turning the proxy on is the only change in that pull request.
 
-# www.arthurceicorrea.dev/qualquer/caminho?x=1 → https://arthurceicorrea.dev/qualquer/caminho?x=1
+# www.arthurceicorrea.dev/any/path?x=1 → https://arthurceicorrea.dev/any/path?x=1
 resource "cloudflare_ruleset" "redirect_www" {
   zone_id = local.zone_id
-  name    = "Redirecionamentos"
+  name    = "Redirects"
   kind    = "zone"
   phase   = "http_request_dynamic_redirect"
 
   rules = [{
     ref         = "www_to_apex"
-    description = "www para o dominio raiz, mantendo caminho e parametros"
+    description = "www to the root domain, keeping path and parameters"
     expression  = "(http.host eq \"www.${local.domain}\")"
     action      = "redirect"
     action_parameters = {
@@ -25,24 +25,24 @@ resource "cloudflare_ruleset" "redirect_www" {
   }]
 }
 
-# Cabeçalhos de segurança que o GitHub Pages não deixa definir.
-# - Content-Security-Policy: só frame-ancestors, que não funciona em meta tag (ADR 2). O resto da política
-#   continua na meta tag das páginas; o navegador aplica as duas, e uma não afrouxa a outra.
-# - Strict-Transport-Security: o navegador só usa HTTPS no domínio por um ano. O .dev já exige HTTPS
-#   para todo o domínio de topo; o cabeçalho repete a regra para este domínio e os subdomínios.
-# - X-Content-Type-Options: o navegador não tenta adivinhar o tipo de um arquivo.
-# - Referrer-Policy: igual à meta tag das páginas; nenhum endereço de origem é enviado a outros sites.
-# - Permissions-Policy: nega recursos que o site não usa. A área de transferência não entra na lista,
-#   porque o botão de copiar o e-mail precisa dela.
+# Security headers GitHub Pages does not let a site set.
+# - Content-Security-Policy: only frame-ancestors, which does not work in a meta tag (ADR 2). The rest of
+#   the policy stays in the pages' meta tag; the browser applies both, and neither loosens the other.
+# - Strict-Transport-Security: the browser uses only HTTPS on the domain for a year. .dev already requires
+#   HTTPS for the whole top-level domain; the header repeats the rule for this domain and its subdomains.
+# - X-Content-Type-Options: the browser does not try to guess a file's type.
+# - Referrer-Policy: the same as the pages' meta tag; no origin address is sent to other sites.
+# - Permissions-Policy: denies features the site does not use. The clipboard is not on the list,
+#   because the copy e-mail button needs it.
 resource "cloudflare_ruleset" "security_headers" {
   zone_id = local.zone_id
-  name    = "Cabecalhos de seguranca"
+  name    = "Security headers"
   kind    = "zone"
   phase   = "http_response_headers_transform"
 
   rules = [{
     ref         = "security_headers"
-    description = "Cabecalhos de seguranca em todas as respostas do site"
+    description = "Security headers on every response from the site"
     expression  = "(http.host eq \"${local.domain}\")"
     action      = "rewrite"
     action_parameters = {

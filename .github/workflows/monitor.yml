@@ -1,11 +1,11 @@
-name: Monitoramento
+name: Monitoring
 
-# Verifica o site no ar uma vez por semana. Se algo falhar, abre um issue (o GitHub avisa por
-# e-mail); quando volta a passar, fecha o issue sozinho.
-# Atenção: o GitHub desativa agendamentos de repositórios sem nenhum commit há 60 dias.
+# Checks the live site once a week. If something fails, it opens an issue (GitHub sends notice by
+# e-mail); when it passes again, it closes the issue on its own.
+# Note: GitHub disables the schedules of repositories with no commit in 60 days.
 on:
   schedule:
-    - cron: '37 12 * * 1' # segundas-feiras, 09h37 em Brasília
+    - cron: '37 12 * * 1' # Mondays, 09:37 in Brasília
   workflow_dispatch:
 
 permissions:
@@ -14,45 +14,45 @@ permissions:
 
 jobs:
   check:
-    name: Verificar o site no ar
+    name: Check the live site
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       GH_REPO: ${{ github.repository }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
-      - name: Baixar o repositório
+      - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
-      - name: Preparar o Python
+      - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.14'
 
-      - name: Verificar páginas, arquivos, HTTPS e certificado
+      - name: Check pages, files, HTTPS and certificate
         run: python ci/monitor.py https://arthurceicorrea.dev/
 
-      - name: Abrir ou atualizar o aviso
+      - name: Open or update the notice
         if: failure() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }} # only the steps that open or close the issue get the token
         run: |
-          gh label create monitoramento --color B60205 --description "Problema encontrado pelo monitoramento do site" 2>/dev/null || true
-          body="A verificação de $(date -u +%F) falhou. Detalhes: $RUN_URL"
-          number=$(gh issue list --label monitoramento --state open --json number --jq '.[0].number')
+          gh label create monitoring --color B60205 --description "Problem found by the site monitoring" 2>/dev/null || true
+          body="The check of $(date -u +%F) failed. Details: $RUN_URL"
+          number=$(gh issue list --label monitoring --state open --json number --jq '.[0].number')
           if [ -n "$number" ]; then
             gh issue comment "$number" --body "$body"
           else
-            gh issue create --title "Site no ar com problema" --label monitoramento --body "$body"
+            gh issue create --title "Problem with the live site" --label monitoring --body "$body"
           fi
 
-      - name: Fechar o aviso, se o site voltou ao normal
+      - name: Close the notice, if the site is back to normal
         if: success() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }} # only the steps that open or close the issue get the token
         run: |
-          for number in $(gh issue list --label monitoramento --state open --json number --jq '.[].number'); do
-            gh issue close "$number" --comment "A verificação de $(date -u +%F) passou: $RUN_URL"
+          for number in $(gh issue list --label monitoring --state open --json number --jq '.[].number'); do
+            gh issue close "$number" --comment "The check of $(date -u +%F) passed: $RUN_URL"
           done

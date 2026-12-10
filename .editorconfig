@@ -1,4 +1,4 @@
-# Regras de formatação para qualquer editor (https://editorconfig.org)
+# Formatting rules for any editor (https://editorconfig.org)
 root = true
 
 [*]
@@ -11,10 +11,10 @@ insert_final_newline = true
 [*.py]
 indent_size = 4
 
-# O make exige tabulação no início de cada linha de comando.
+# make requires a tab at the start of each command line.
 [Makefile]
 indent_style = tab
 
-# A especificação do vCard (RFC 6350) exige fim de linha CRLF.
+# The vCard specification (RFC 6350) requires CRLF line endings.
 [*.vcf]
 end_of_line = crlf

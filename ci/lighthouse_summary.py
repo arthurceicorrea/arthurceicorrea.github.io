@@ -1,9 +1,9 @@
-"""Resume as notas do Lighthouse numa tabela, no resumo da execução do GitHub Actions.
+"""Sums up the Lighthouse scores in a table, in the GitHub Actions run summary.
 
-Lê lighthouse-report/manifest.json (gerado por lhci com upload para o sistema de
-arquivos) e escreve a tabela em $GITHUB_STEP_SUMMARY, ou na saída padrão.
+Reads lighthouse-report/manifest.json (written by lhci with upload to the file
+system) and writes the table to $GITHUB_STEP_SUMMARY, or to standard output.
 
-Uso: python ci/lighthouse_summary.py lighthouse-report
+Usage: python ci/lighthouse_summary.py lighthouse-report
 """
 import json
 import os
@@ -11,10 +11,10 @@ import sys
 from urllib.parse import urlparse
 
 manifest = json.load(open(os.path.join(sys.argv[1], 'manifest.json'), encoding='utf-8'))
-columns = [('performance', 'Desempenho'), ('accessibility', 'Acessibilidade'),
-           ('best-practices', 'Boas práticas'), ('seo', 'SEO')]
-lines = ['### Notas do Lighthouse (celular simulado)', '',
-         '| Página | ' + ' | '.join(label for _, label in columns) + ' |',
+columns = [('performance', 'Performance'), ('accessibility', 'Accessibility'),
+           ('best-practices', 'Best practices'), ('seo', 'SEO')]
+lines = ['### Lighthouse scores (simulated phone)', '',
+         '| Page | ' + ' | '.join(label for _, label in columns) + ' |',
          '|---|' + '---:|' * len(columns)]
 for entry in manifest:
     if not entry.get('isRepresentativeRun', True):
@@ -23,7 +23,7 @@ for entry in manifest:
     scores = entry.get('summary', {})
     lines.append('| `%s` | ' % path + ' | '.join(
         '%d' % round(scores[key] * 100) if scores.get(key) is not None else '—' for key, _ in columns) + ' |')
-# auditorias que tiram pontos, para saber o que melhorar
+# audits that cost points, to know what to improve
 details = []
 for entry in manifest:
     report_path = entry.get('jsonPath')
@@ -38,8 +38,8 @@ for entry in manifest:
                 note = audit.get('displayValue') or audit.get('explanation') or ''
                 details.append('| `%s` | %s | %s | %s |' % (path, label, audit['title'], str(note).replace('|', '/')[:120]))
 if details:
-    lines += ['', '#### O que tira pontos', '', '| Página | Categoria | Auditoria | Detalhe |', '|---|---|---|---|'] + details
-lines += ['', 'Os relatórios completos ficam no artefato **lighthouse-report** desta execução.']
+    lines += ['', '#### What costs points', '', '| Page | Category | Audit | Detail |', '|---|---|---|---|'] + details
+lines += ['', 'The full reports are in this run\'s **lighthouse-report** artifact.']
 text = '\n'.join(lines) + '\n'
 target = os.environ.get('GITHUB_STEP_SUMMARY')
 if target:

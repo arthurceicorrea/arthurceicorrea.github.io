@@ -1,26 +1,27 @@
 {#
-  Modelo da página de privacidade (Jinja2). ci/build.py o usa para montar /pt/privacidade/,
-  /en/privacy/, /es/privacidad/ e /it/privacy/, uma edição cada, com o idioma fixo. O endereço é
-  traduzido: cada idioma o define em src/content/<idioma>.toml, na tabela [privacy] (path).
-  O <head>, o seletor de idioma e o rodapé vêm de src/layout.html, os mesmos das outras páginas;
-  aqui ficam o conteúdo (o bloco main), o link de volta à página inicial, no topo (bloco top), e
-  o que muda no <head>: a página não é um perfil nem um artigo (og_type website), e os dados
-  estruturados a descrevem a ela, e não ao artigo do LinkedIn (bloco work).
+  Template of the privacy page (Jinja2). ci/build.py uses it to build /pt/privacidade/,
+  /en/privacy/, /es/privacidad/ and /it/privacy/, one edition each, with the language fixed. The
+  address is translated: each language defines it in src/content/<language>.toml, in the [privacy]
+  table (path). The <head>, the language switcher and the footer come from src/layout.html, the same
+  as on the other pages; here go the content (the main block), the link back to the home page, at the
+  top (the top block), and what changes in the <head>: the page is neither a profile nor an article
+  (og_type website), and the structured data describe it, and not the LinkedIn article (the work block).
 
-  A página só descreve fatos verificáveis, sem alegar conformidade com lei alguma. O rodapé diz
-  "sem cookies"; esta página diz o que isso significa e o que acontece fora do site.
+  The page only describes verifiable facts, without claiming compliance with any law. The footer says
+  "no cookies"; this page says what that means and what happens outside the site.
 
-  Os textos ficam na tabela [privacy]. Onde a prosa cita algo escrito aqui, ela traz um marcador:
-    {domain}  o domínio do site, tirado de base
-    {policy}  o link para a política de privacidade do serviço, que é em inglês (hreflang="en") e
-              abre em nova aba, como os outros links externos do site
-    {email}   o e-mail, como link
+  The texts are in the [privacy] table. Where the prose cites something written here, it carries a
+  placeholder:
+    {domain}  the site's domain, taken from base
+    {policy}  the link to the service's privacy policy, which is in English (hreflang="en") and
+              opens in a new tab, like the site's other external links
+    {email}   the e-mail, as a link
 #}
 {% extends 'layout.html' %}
 {% set title = editions[0].privacy.title %}
 {% set og_type = 'website' %}
 {% set domain = base | replace('https://', '') | trim('/') %}
-{# as duas políticas, em inglês; também em ALLOWED_EXTERNAL, em tests/helpers.py #}
+{# the two policies, in English; also in ALLOWED_EXTERNAL, in tests/helpers.py #}
 {% set cloudflare_url = 'https://www.cloudflare.com/privacypolicy/' %}
 {% set github_url = 'https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement' %}
 {% macro policy_link(url, text, e) %}<a href="{{ url }}" hreflang="en" target="_blank" rel="noopener noreferrer">{{ text }}<span class="vh"> ({{ e.ui.new_tab }})</span></a>{% endmacro %}
@@ -40,7 +41,7 @@
 {% endfor %}
 {% endblock %}
 {% block main %}
-<main id="conteudo" class="wrap" tabindex="-1">
+<main id="content" class="wrap" tabindex="-1">
 {% for e in editions %}
 
 <div class="t" lang="{{ e.tag }}"

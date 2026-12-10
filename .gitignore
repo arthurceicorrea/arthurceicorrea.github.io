@@ -6,8 +6,8 @@ lighthouse-report/
 __pycache__/
 .venv/
 .pytest_cache/
-# Terraform: o provedor baixado, planos e estado nunca entram no repositório (o estado fica no R2).
-# O .terraform.lock.hcl entra: ele prende as versões e os hashes do provedor.
+# Terraform: the downloaded provider, plans and state never enter the repository (the state is kept in R2).
+# The .terraform.lock.hcl does: it pins the provider's versions and hashes.
 infra/.terraform/
 *.tfplan
 *.tfstate

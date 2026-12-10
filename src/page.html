@@ -1,26 +1,26 @@
 {#
-  Modelo da página do portfólio (Jinja2). Escrito uma vez; ci/build.py o usa para montar:
-  - /pt/, /en/, /es/, /it/: uma edição cada, com o idioma fixo;
-  - a página inicial: a edição em inglês, marcada com data-home; o script de idioma
-    leva os outros visitantes à página do seu idioma. Sem JavaScript, ela fica em inglês.
-  O <head>, o seletor de idioma e o rodapé vêm de src/layout.html, comum às páginas com
-  conteúdo; aqui fica só o conteúdo (o bloco main). As variáveis estão descritas lá.
+  Template of the portfolio page (Jinja2). Written once; ci/build.py uses it to build:
+  - /pt/, /en/, /es/, /it/: one edition each, with the language fixed;
+  - the home page: the English edition, marked with data-home; the language script
+    takes the other visitors to the page in their language. Without JavaScript, it stays in English.
+  The <head>, the language switcher and the footer come from src/layout.html, common to the pages
+  with content; here goes only the content (the main block). The variables are described there.
 
-  Os textos ficam em src/content/<idioma>.toml e são escapados. A exceção são os campos
-  terminados em _html, que levam marcação (links) e entram como estão. Datas entram pelo
-  marcador {date}, trocado por <time> no formato do idioma.
+  The texts are in src/content/<language>.toml and are escaped. The exception is the fields
+  ending in _html, which carry markup (links) and go in as they are. Dates go in through the
+  {date} placeholder, replaced by <time> in the language's format.
 
-  Se passar a usar domínio próprio, troque o endereço em ci/build.py (BASE) e em
+  If the site moves to its own domain, change the address in ci/build.py (BASE) and in
   static/arthur-cei-correa.vcf.
 #}
 {% extends 'layout.html' %}
 {% macro new_tab(e) %}<span class="vh"> ({{ e.ui.new_tab }})</span>{% endmacro %}
-{# rótulo de um endereço: sem https:// nem www., com <wbr> (ponto de quebra) depois de cada barra #}
+{# an address's label: without https:// or www., with <wbr> (a break point) after each slash #}
 {% macro url_label(url) %}{% set rest = url.split('://', 1)[1] %}{{ (rest[4:] if rest.startswith('www.') else rest).rstrip('/').split('/') | join('/<wbr>' | safe) }}{% endmacro %}
 {% macro mail(e) %}<span class="mail"><a href="mailto:{{ email }}">{{ email }}</a><button class="copy" type="button" data-copy="{{ email }}" data-done="{{ e.ui.copied }}" data-said="{{ e.ui.copied_said }}" hidden><span class="idle">{{ e.ui.copy }}<span class="vh"> {{ e.ui.copy_what }}</span></span><span class="ok" aria-hidden="true">{{ e.ui.copied }}</span></button><span class="vh" role="status"></span></span>{% endmacro %}
 {% macro cv(code) %}/cv/arthur-cei-correa-cv-{{ code }}.pdf{% endmacro %}
 {% block main %}
-<main id="conteudo" class="wrap" tabindex="-1">
+<main id="content" class="wrap" tabindex="-1">
 {% for e in editions %}
 
 <div class="t" lang="{{ e.tag }}"
@@ -102,9 +102,9 @@
     </div>
   </section>
 
-  {# Artigos: o mais recente em destaque, com o resumo no idioma da página; os anteriores (até dois)
-     numa linha cada, com título e data; e o link para a lista do idioma, mesmo com um artigo só.
-     Tudo visível, sem movimento e sem JavaScript. #}
+  {# Articles: the newest featured, with the summary in the page's language; the earlier ones (up to two)
+     on a line each, with title and date; and the link to the language's list, even with a single article.
+     All of it visible, without movement and without JavaScript. #}
   <section class="sec" id="{{ e.sections.articles.id }}">
     <h2>{{ e.sections.articles.title }}</h2>
     <div class="body">
@@ -201,7 +201,7 @@
 
 </main>
 
-<a class="totop" href="#topo">
+<a class="totop" href="#top">
   <span aria-hidden="true">&#8593;</span>
   <span class="vh">{% for e in editions %}<span class="t" lang="{{ e.tag }}">{{ e.ui.to_top }}</span>{% endfor %}</span>
 </a>

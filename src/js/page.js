@@ -1,18 +1,18 @@
-// Comportamento da página: voltar ao topo, copiar o e-mail, seção atual no sumário e impressão.
-// Carregado como módulo (type="module"): roda depois de o HTML ser lido, antes do evento
-// DOMContentLoaded, e já em modo estrito. O idioma já foi definido por language.js.
+// The page's behaviour: back to top, copying the e-mail, the current section in the table of contents, and printing.
+// Loaded as a module (type="module"): it runs after the HTML is read, before the DOMContentLoaded
+// event, and already in strict mode. The language was already set by language.js.
 
 var edition = document.querySelector(
   'main > [lang="' + document.documentElement.lang + '"]',
 );
-// botão de voltar ao topo: aparece quando a apresentação sai da tela
+// back-to-top button: it shows when the introduction leaves the screen
 var button = document.querySelector(".totop");
 var intro = edition && edition.querySelector(".intro");
 if (button && intro && "IntersectionObserver" in window) {
   new IntersectionObserver(function (entries) {
     button.classList.toggle("on", !entries[0].isIntersecting);
   }).observe(intro);
-  // recolhe-se enquanto o visitante rola para baixo lendo; volta quando ele para ou sobe
+  // it tucks away while the visitor scrolls down reading; it returns when they stop or scroll up
   var lastY = window.scrollY,
     rest;
   window.addEventListener(
@@ -34,7 +34,7 @@ if (button && intro && "IntersectionObserver" in window) {
     { passive: true },
   );
 }
-// botões de copiar o e-mail: aparecem só onde o navegador permite copiar
+// copy e-mail buttons: they show only where the browser allows copying
 if (navigator.clipboard && window.isSecureContext) {
   var copies = document.querySelectorAll(".copy");
   for (var c = 0; c < copies.length; c++) {
@@ -55,7 +55,7 @@ if (navigator.clipboard && window.isSecureContext) {
     });
   }
 }
-// sumário: marca a seção que está sendo lida (faixa no terço superior da tela)
+// table of contents: marks the section being read (a band in the top third of the screen)
 var jumps = edition ? edition.querySelectorAll('.jump a[href^="#"]') : [];
 if (jumps.length && "IntersectionObserver" in window) {
   var strip = edition.querySelector(".jump ul");
@@ -64,7 +64,7 @@ if (jumps.length && "IntersectionObserver" in window) {
       var on = jumps[j].getAttribute("href") === "#" + id;
       if (on) {
         jumps[j].setAttribute("aria-current", "location");
-        // no celular, traz o link marcado para dentro da faixa
+        // on a phone, brings the marked link into the strip
         var left = jumps[j].offsetLeft - strip.offsetLeft;
         if (
           left < strip.scrollLeft ||
@@ -96,7 +96,7 @@ if (jumps.length && "IntersectionObserver" in window) {
     ).observe(intro);
 }
 
-// impressão ou PDF: abre os detalhes dos projetos e os fecha de novo depois
+// printing or PDF: opens the project details and closes them again afterwards
 var opened = [];
 window.addEventListener("beforeprint", function () {
   opened = [].slice.call(document.querySelectorAll("details:not([open])"));

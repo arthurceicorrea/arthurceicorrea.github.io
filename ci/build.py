@@ -1,41 +1,44 @@
-"""Monta a pasta publicada (_site) a partir do repositório.
+"""Builds the published folder (_site) from the repository.
 
-- Lê os textos de src/content/<idioma>.toml e para, com uma mensagem, se faltar um
-  texto: cada chave de pt.toml precisa existir nos outros três idiomas.
-- Monta cada página a partir de um modelo (Jinja2) que estende src/layout.html, onde ficam
-  o <head>, o seletor de idioma e o rodapé, comuns a todas. As páginas estão numa tabela única,
-  PAGES: cada entrada diz o modelo e o endereço de cada idioma, e dela saem a montagem, o
-  endereço canônico, as versões por idioma (hreflang) e o sitemap:
-  - src/page.html, o portfólio: /pt/, /en/, /es/, /it/, só a edição daquele idioma, com o
-    idioma fixo, e título, descrição, endereço canônico e prévia de compartilhamento (Open
-    Graph) no idioma; e a página inicial, a edição em inglês, marcada com data-home: o script
-    de idioma leva os outros visitantes à página do seu idioma;
-  - src/gratiarum.html, o agradecimento: /pt/gratiarum-actio/ e as outras três, uma edição
-    cada, com o idioma fixo, e endereços por idioma próprios (o padrão é a edição em inglês);
-  - src/privacy.html, a privacidade: /pt/privacidade/, /en/privacy/, /es/privacidad/ e
-    /it/privacy/, com o endereço traduzido em cada arquivo de idioma;
-  - src/articles.html, as listas de artigos: /pt/artigos/, /en/articles/, /es/articulos/ e
-    /it/articoli/, com o endereço traduzido em cada arquivo de idioma;
-  - src/article.html, cada artigo: /en/articles/<slug>/, só em inglês e sem versões em outras
-    línguas (nenhum hreflang); o seletor de idioma leva às listas nos outros idiomas.
-- Lê os artigos de src/articles/<slug>.md (ci/articles.py) e para, com uma mensagem que diz o
-  arquivo e o campo, se um deles tiver problema. Gera o feed Atom, /feed.xml, com todos.
-- Monta a 404 a partir de src/404.html, com as quatro edições: o script de idioma
-  mostra a do visitante.
-- Copia, como estão, os arquivos de static/: fontes, imagens, vCard e arquivos de
-  indexação.
-- Gera os quatro currículos em PDF (A4) a partir do modelo src/cv.html, com os mesmos
-  textos da página: abre cada um no Chrome (Playwright) e o imprime em /cv/. O HTML
-  do currículo não é publicado, só o PDF.
-- Monta /assets/: junta os arquivos de src/css/ em site.css (e em 404.css, para a
-  página de erro), na ordem das camadas (@layer), e copia os scripts de src/js/.
-- Gera sitemap.xml a partir da mesma tabela: cada página, com as versões nos outros idiomas
-  (hreflang) e a padrão (x-default); as listas e os artigos, com a data da última mudança
-  (lastmod), e os artigos sem versões, porque só existem em inglês.
-- Preenche no rodapé a data da última atualização (a do último commit) e o ano,
-  e grava version.txt com o commit publicado, que o monitoramento confere no ar.
+- Reads the texts from src/content/<language>.toml and stops, with a message, if a text is
+  missing: every key in pt.toml must exist in the other three languages.
+- Builds each page from a template (Jinja2) that extends src/layout.html, which holds the
+  <head>, the language switcher and the footer, shared by all of them. The pages are in a
+  single table, PAGES: each entry gives the template and the address of each language, and
+  from it come the build, the canonical address, the language versions (hreflang) and the
+  sitemap:
+  - src/page.html, the portfolio: /pt/, /en/, /es/, /it/, only that language's edition, with
+    the language fixed, and the title, description, canonical address and share preview (Open
+    Graph) in that language; and the home page, the English edition, marked with data-home: the
+    language script takes other visitors to the page in their language;
+  - src/gratiarum.html, the Gratiarum actio page: /pt/gratiarum-actio/ and the other three, one
+    edition each, with the language fixed, and addresses of its own per language (the default
+    is the English edition);
+  - src/privacy.html, the privacy page: /pt/privacidade/, /en/privacy/, /es/privacidad/ and
+    /it/privacy/, with the address translated in each language file;
+  - src/articles.html, the article lists: /pt/artigos/, /en/articles/, /es/articulos/ and
+    /it/articoli/, with the address translated in each language file;
+  - src/article.html, each article: /en/articles/<slug>/, in English only and with no versions
+    in other languages (no hreflang); the language switcher leads to the lists in the other
+    languages.
+- Reads the articles from src/articles/<slug>.md (ci/articles.py) and stops, with a message
+  that names the file and the field, if one of them has a problem. Writes the Atom feed,
+  /feed.xml, with all of them.
+- Builds the 404 page from src/404.html, with the four editions: the language script shows
+  the visitor's.
+- Copies the files in static/ as they are: fonts, images, vCard and indexing files.
+- Prints the four CVs to PDF (A4) from the template src/cv.html, with the same texts as the
+  page: opens each one in Chrome (Playwright) and prints it into /cv/. The CV's HTML is not
+  published, only the PDF.
+- Builds /assets/: joins the files in src/css/ into site.css (and into 404.css, for the error
+  page), in the order of the layers (@layer), and copies the scripts in src/js/.
+- Writes sitemap.xml from the same table: each page, with its versions in the other languages
+  (hreflang) and the default (x-default); the lists and the articles, with the date of the last
+  change (lastmod), and the articles without versions, since they exist only in English.
+- Fills in the footer the date of the last update (that of the last commit) and the year, and
+  writes version.txt with the published commit, which the monitoring checks on the live site.
 
-Uso: python ci/build.py   (a partir da raiz do repositório; cria ou recria _site/)
+Usage: python ci/build.py   (from the repository root; creates or recreates _site/)
 """
 import datetime
 import functools
@@ -59,31 +62,31 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, '_site')
 SRC = os.path.join(ROOT, 'src')
 BASE = 'https://arthurceicorrea.dev/'
-# Idiomas, na ordem do seletor: código no endereço, etiqueta de idioma, região do Open Graph,
-# imagem de prévia e nome do idioma nele mesmo.
+# Languages, in the switcher's order: code in the address, language tag, Open Graph locale,
+# preview image and the language's name in itself.
 TAGS = {'pt': 'pt-BR', 'en': 'en', 'es': 'es', 'it': 'it'}
 LOCALES = {'pt': 'pt_BR', 'en': 'en_US', 'es': 'es_ES', 'it': 'it_IT'}
 IMAGES = {'pt': 'og-pt.png', 'en': 'og.png', 'es': 'og-es.png', 'it': 'og-it.png'}
-GRATIARUM_IMAGE = 'og-gratiarum.png'  # prévia do agradecimento: a mesma nos quatro idiomas, porque é toda em latim
+GRATIARUM_IMAGE = 'og-gratiarum.png'  # preview of the Gratiarum actio page: the same in all four languages, since it is all in Latin
 NAMES = {'pt': 'Português', 'en': 'English', 'es': 'Español', 'it': 'Italiano'}
-DEFAULT = 'en'  # idioma da página inicial sem JavaScript e da 404
-# Página de agradecimento: o mesmo endereço nos quatro idiomas, porque é latim (/pt/gratiarum-actio/...).
+DEFAULT = 'en'  # language of the home page without JavaScript and of the 404 page
+# Gratiarum actio page: the same address in all four languages, since it is Latin (/pt/gratiarum-actio/...).
 GRATIARUM = 'gratiarum-actio/'
-# Dados que não mudam com o idioma.
+# Data that does not change with the language.
 EMAIL = 'arthurceicorrea@gmail.com'
 LINKEDIN = 'https://www.linkedin.com/in/arthurceicorrea/'
 GITHUB = 'https://github.com/arthurceicorrea'
-# Artigos na seção da página inicial: o mais recente em destaque e os anteriores numa linha cada.
+# Articles in the home page's section: the newest featured, and the earlier ones on a line each.
 HOME_ARTICLES = 3
-# Política de segurança de todas as páginas: estilos e scripts só de arquivos do próprio site.
+# Security policy of every page: styles and scripts only from the site's own files.
 POLICY = ("default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self' data:; "
           "connect-src 'self'; base-uri 'none'; form-action 'none'")
-# Folhas de estilo publicadas em /assets/: ordem das camadas e arquivos de src/css/, nesta ordem.
+# Stylesheets published in /assets/: the order of the layers and the files in src/css/, in this order.
 CSS = {
     'site.css': ('tokens, base, layout, components', ['tokens.css', 'base.css', 'layout.css', 'components.css']),
     '404.css': ('tokens, page', ['tokens.css', '404.css']),
 }
-# Estilo do currículo: só usado para imprimir o PDF, não é publicado.
+# The CV's style: used only to print the PDF, not published.
 CV_CSS = ('tokens, cv', ['tokens.css', 'cv.css'])
 
 
@@ -95,7 +98,7 @@ def git(*args):
 
 
 def namespace(value):
-    """Dicionários viram objetos simples: no modelo, e.ui.copy é o texto, e não o método copy."""
+    """Dictionaries become simple objects: in the template, e.ui.copy is the text, not the copy method."""
     if isinstance(value, dict):
         return types.SimpleNamespace(**{k: namespace(v) for k, v in value.items()})
     if isinstance(value, list):
@@ -108,7 +111,7 @@ def as_date(day):
 
 
 def long_date(day, edition):
-    """Data por extenso no formato do idioma, por exemplo 24 de agosto de 2026."""
+    """The date written out in the language's format, for example August 24, 2026."""
     day = as_date(day)
     return edition.date.format.format(day=day.day, month=edition.date.months[day.month - 1], year=day.year)
 
@@ -119,19 +122,19 @@ def time_tag(day, edition):
 
 
 def missing(reference, other, path=''):
-    """Chaves de reference (pt.toml) que faltam em other, também dentro dos itens das listas.
-    Chaves a mais em other são permitidas (por exemplo, uma nota que só um idioma tem)."""
+    """Keys of reference (pt.toml) missing from other, also inside the items of lists.
+    Extra keys in other are allowed (for example, a note that only one language has)."""
     if isinstance(reference, dict):
         if not isinstance(other, dict):
-            return ['%s deveria ser uma tabela' % path]
+            return ['%s should be a table' % path]
         found = []
         for key, value in reference.items():
             where = path + '.' + key if path else key
-            found += missing(value, other[key], where) if key in other else ['falta %s' % where]
+            found += missing(value, other[key], where) if key in other else ['missing %s' % where]
         return found
     if isinstance(reference, list):
         if not isinstance(other, list) or len(other) != len(reference):
-            return ['%s tem %d itens em pt.toml e %s aqui' % (path, len(reference), len(other) if isinstance(other, list) else 'nenhum')]
+            return ['%s has %d items in pt.toml and %s here' % (path, len(reference), len(other) if isinstance(other, list) else 'none')]
         return [problem for i, (a, b) in enumerate(zip(reference, other, strict=True)) for problem in missing(a, b, '%s[%d]' % (path, i + 1))]
     return []
 
@@ -144,7 +147,7 @@ def load_content():
     problems = ['src/content/%s.toml: %s' % (code, problem)
                 for code in TAGS if code != 'pt' for problem in missing(content['pt'], content[code])]
     if problems:
-        sys.exit('Faltam textos (cada chave de pt.toml precisa existir nos outros idiomas):\n  ' + '\n  '.join(problems))
+        sys.exit('Missing texts (every key in pt.toml must exist in the other languages):\n  ' + '\n  '.join(problems))
     return content
 
 
@@ -161,57 +164,57 @@ def render(env, template, path, folder=OUT, **context):
 
 
 def same_address(path):
-    """Endereço igual nos quatro idiomas, depois de /<idioma>/: por exemplo, pt/gratiarum-actio/."""
+    """The same address in all four languages, after /<language>/: for example, pt/gratiarum-actio/."""
     return {code: '%s/%s' % (code, path) for code in TAGS}
 
 
 def translated_address(content, table):
-    """Endereço traduzido: cada idioma o define em [<table>] path, por exemplo /pt/privacidade/.
-    Para, com uma mensagem, se o endereço não for minúsculas sem acento e hífens."""
+    """A translated address: each language defines it in [<table>] path, for example /pt/privacidade/.
+    Stops, with a message, if the address is not lowercase without accents, and hyphens."""
     paths = {}
     for code in TAGS:
         name = content[code][table]['path']
         if not re.fullmatch(r'[a-z0-9]+(-[a-z0-9]+)*', name):
-            sys.exit('src/content/%s.toml: [%s] path = %r: use só minúsculas sem acento, algarismos e hífens' % (code, table, name))
+            sys.exit('src/content/%s.toml: [%s] path = %r: use only lowercase letters without accents, digits and hyphens' % (code, table, name))
         paths[code] = '%s/%s/' % (code, name)
     return paths
 
 
 def page_table(content, posts):
-    """Tabela única das páginas com conteúdo. Cada entrada é uma página nos quatro idiomas, uma
-    edição por idioma, e diz:
-      template  o modelo, em src/, que estende layout.html;
-      paths     o endereço de cada edição, depois do domínio (por exemplo, pt/gratiarum-actio/),
-                igual nos quatro idiomas ou traduzido;
-      text      a tabela do arquivo de idioma com a descrição (description) e, se a página não
-                escreve o título no modelo, o título (title);
-      image     a imagem de prévia, a mesma nos quatro idiomas; None: a de cada idioma (IMAGES);
-      alt       a tabela do arquivo de idioma com o texto alternativo da imagem (image_alt);
-      home      se a entrada tem também a página inicial, a edição em inglês publicada em /. A
-                versão padrão (x-default) é então a página inicial; nas outras, a edição em inglês.
-    Um artigo é uma entrada à parte, só em inglês (built), sem versões em outras línguas
-    (versions=False): paths diz, para os outros idiomas, aonde leva o seletor (a lista do idioma);
-    text traz o título e a descrição do próprio artigo, e post, o artigo.
-    Dela saem a montagem, o endereço canônico, as versões por idioma (hreflang) e o sitemap."""
+    """The single table of the pages with content. Each entry is a page in the four languages, one
+    edition per language, and gives:
+      template  the template, in src/, that extends layout.html;
+      paths     the address of each edition, after the domain (for example, pt/gratiarum-actio/),
+                the same in all four languages or translated;
+      text      the table in the language file with the description (description) and, if the page
+                does not write the title in the template, the title (title);
+      image     the preview image, the same in all four languages; None: each language's (IMAGES);
+      alt       the table in the language file with the image's alternative text (image_alt);
+      home      whether the entry also has the home page, the English edition published at /. The
+                default version (x-default) is then the home page; for the others, the English edition.
+    An article is an entry of its own, in English only (built), with no versions in other languages
+    (versions=False): paths says, for the other languages, where the switcher leads (the language's
+    list); text holds the article's own title and description, and post, the article.
+    From it come the build, the canonical address, the language versions (hreflang) and the sitemap."""
     page = functools.partial(types.SimpleNamespace, built=tuple(TAGS), versions=True, post=None)
     lists = translated_address(content, 'articles')
     if lists[DEFAULT] != articles.FOLDER:
-        sys.exit('src/content/%s.toml: [articles] path deveria levar a /%s, onde ci/articles.py publica os artigos'
+        sys.exit('src/content/%s.toml: [articles] path should lead to /%s, where ci/articles.py publishes the articles'
                  % (DEFAULT, articles.FOLDER))
     table = {
-        # o portfólio: a página inicial e /pt/, /en/, /es/, /it/
+        # the portfolio: the home page and /pt/, /en/, /es/, /it/
         'portfolio': page(template='page.html', paths=same_address(''), text='meta', image=None, alt='meta', home=True),
-        # o agradecimento: o mesmo endereço nos quatro idiomas, porque é latim
+        # the Gratiarum actio page: the same address in all four languages, since it is Latin
         'gratiarum': page(template='gratiarum.html', paths=same_address(GRATIARUM), text='gratiarum',
                           image=GRATIARUM_IMAGE, alt='gratiarum', home=False),
-        # a privacidade: o endereço traduzido, definido em cada arquivo de idioma; a prévia é a do portfólio
+        # the privacy page: the address translated, defined in each language file; the preview is the portfolio's
         'privacy': page(template='privacy.html', paths=translated_address(content, 'privacy'), text='privacy',
                         image=None, alt='meta', home=False),
-        # as listas de artigos: o endereço traduzido; a prévia é a do portfólio
+        # the article lists: the address translated; the preview is the portfolio's
         'articles': page(template='articles.html', paths=lists, text='articles', image=None, alt='meta', home=False),
     }
     for post in posts:
-        # cada artigo, só em inglês; nos outros idiomas, o seletor leva à lista
+        # each article, in English only; in the other languages, the switcher leads to the list
         table['article:' + post.slug] = page(
             template='article.html', paths=dict(lists, **{DEFAULT: post.path}), built=(DEFAULT,), versions=False,
             text={'title': '%s — Arthur Cei Corrêa' % post.title, 'description': post.summary[DEFAULT]},
@@ -220,17 +223,18 @@ def page_table(content, posts):
 
 
 def x_default(entry):
-    """Endereço da versão padrão de uma página, para quem não tem um dos quatro idiomas."""
+    """The address of a page's default version, for visitors in none of the four languages."""
     return BASE if entry.home else BASE + entry.paths[DEFAULT]
 
 
 def head(entry, code, content, home=False, og_description=None):
-    """Dados do <head> de uma edição de uma página da tabela. home: a página inicial, a edição em
-    inglês publicada em /, sem idioma fixo, para o script de idioma levar os outros visitantes à
-    página deles. Uma página que escreve o título no modelo (o agradecimento, em latim) não tem
-    title na sua tabela de textos; ali, page não tem title. Um artigo traz o título e a descrição
-    em entry.text. Uma página sem versões em outras línguas (um artigo) não declara nenhuma
-    (hreflang nem x-default) nem as regiões do Open Graph dos outros idiomas."""
+    """The <head> data of one edition of a page in the table. home: the home page, the English
+    edition published at /, with no fixed language, so the language script takes other visitors
+    to their page. A page that writes the title in the template (the Gratiarum actio page, in
+    Latin) has no title in its text table; there, page has no title. An article holds its title
+    and description in entry.text. A page with no versions in other languages (an article)
+    declares none (neither hreflang nor x-default), nor the Open Graph locales of the other
+    languages."""
     text = entry.text if isinstance(entry.text, dict) else content[code][entry.text]
     own = {'description': text['description'], 'image': entry.image or IMAGES[code],
            'image_alt': content[code][entry.alt]['image_alt']}
@@ -252,16 +256,16 @@ def environment():
 
 
 def shared_context(content, day, table, posts):
-    """Variáveis comuns a todas as páginas montadas com src/layout.html (descritas lá)."""
+    """Variables shared by every page built with src/layout.html (described there)."""
     return {
-        'base': BASE, 'policy': Markup(POLICY),  # constante do build: entra sem escape  # noqa: S704
+        'base': BASE, 'policy': Markup(POLICY),  # a build constant: goes in without escaping  # noqa: S704
         'email': EMAIL, 'linkedin': LINKEDIN, 'github': GITHUB,
-        # o artigo da página inicial, o mais recente, e todos, do mais recente ao mais antigo, para as listas
+        # the home page's article, the newest, and all of them, newest to oldest, for the lists
         'article': posts[0], 'posts': posts, 'home_posts': posts[:HOME_ARTICLES], 'updated': day, 'time_tag': time_tag,
-        'feed_title': content[DEFAULT]['articles']['feed_title'],  # o feed é um só, em inglês
+        'feed_title': content[DEFAULT]['articles']['feed_title'],  # there is one feed, in English
         'languages': [types.SimpleNamespace(code=c, tag=t, name=NAMES[c]) for c, t in TAGS.items()],
-        'all_editions': [edition(code, content) for code in TAGS],  # num artigo, para os links do fim
-        'addresses': {name: entry.paths for name, entry in table.items()},  # para os links do rodapé
+        'all_editions': [edition(code, content) for code in TAGS],  # in an article, for the links at the end
+        'addresses': {name: entry.paths for name, entry in table.items()},  # for the footer's links
     }
 
 
@@ -270,7 +274,7 @@ def pages(content, day, table, posts):
     shared = shared_context(content, day, table, posts)
     for name, entry in table.items():
         if entry.home:
-            # página inicial: a edição em inglês; o script de idioma leva os outros visitantes à página deles
+            # home page: the English edition; the language script takes other visitors to their page
             render(env, entry.template, 'index.html',
                    page=head(entry, DEFAULT, content, home=True, og_description=content[DEFAULT]['meta']['og_description_root']),
                    editions=[edition(DEFAULT, content)], current_page=name, post=None, **shared)
@@ -281,10 +285,10 @@ def pages(content, day, table, posts):
 
 
 def sitemap(table, posts):
-    """sitemap.xml: cada página da tabela, com as versões por idioma e a padrão (x-default). As listas
-    de artigos e os artigos levam também a data da última mudança (lastmod): a do artigo mais
-    recentemente publicado ou revisto, nas listas; a do próprio artigo, nele. Os artigos não têm
-    versões em outras línguas."""
+    """sitemap.xml: each page in the table, with its language versions and the default (x-default). The
+    article lists and the articles also carry the date of the last change (lastmod): that of the most
+    recently published or revised article, on the lists; the article's own, on it. The articles have
+    no versions in other languages."""
     urls = ''
     for name, entry in table.items():
         if entry.post:
@@ -304,15 +308,15 @@ def sitemap(table, posts):
 
 
 def stylesheet(layers, parts):
-    """Junta arquivos de src/css/ numa folha só, declarando antes a ordem das camadas."""
-    text = '/* Gerado por ci/build.py a partir de src/css/. Edite lá, não aqui. */\n@layer %s;\n' % layers
+    """Joins files in src/css/ into a single sheet, declaring the order of the layers first."""
+    text = '/* Generated by ci/build.py from src/css/. Edit there, not here. */\n@layer %s;\n' % layers
     for part in parts:
         text += '\n' + open(os.path.join(SRC, 'css', part), encoding='utf-8').read()
     return text
 
 
 def assets():
-    """Monta /assets/ a partir de src/: as folhas de estilo e os scripts."""
+    """Builds /assets/ from src/: the stylesheets and the scripts."""
     folder = os.path.join(OUT, 'assets')
     os.makedirs(folder)
     for name, (layers, parts) in CSS.items():
@@ -329,14 +333,14 @@ def css_string(text):
 
 
 def page_label(text):
-    """Rodapé do PDF em CSS: "Página {page} de {total}" vira "Página " counter(page) " de " counter(pages)."""
+    """The PDF's footer in CSS: "Page {page} of {total}" becomes "Page " counter(page) " of " counter(pages)."""
     counters = {'{page}': 'counter(page)', '{total}': 'counter(pages)'}
     parts = re.split(r'(\{page\}|\{total\})', text)
     return Markup(' '.join(counters.get(part) or css_string(part) for part in parts if part))  # noqa: S704 -- each text goes through css_string
 
 
 def adds_nothing(role, summary):
-    """O papel no projeto já está dito no resumo (sem contar maiúsculas e o ponto final)."""
+    """The role in the project is already stated in the summary (ignoring case and the final period)."""
     return role.rstrip('.').lower() in summary.lower()
 
 
@@ -346,15 +350,15 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 
 
 def cvs(content, posts, table):
-    """Gera /cv/arthur-cei-correa-cv-<idioma>.pdf: monta src/cv.html numa pasta temporária,
-    com as fontes e o estilo, serve essa pasta num servidor local e a imprime no Chrome."""
+    """Writes /cv/arthur-cei-correa-cv-<language>.pdf: builds src/cv.html in a temporary folder,
+    with the fonts and the style, serves that folder on a local server and prints it in Chrome."""
     from playwright.sync_api import Error, sync_playwright
     env = environment()
-    chosen = [p for p in posts if p.cv]  # os marcados com cv = true, no máximo dois (ci/articles.py)
+    chosen = [p for p in posts if p.cv]  # those marked cv = true, two at most (ci/articles.py)
     target = os.path.join(OUT, 'cv')
     os.makedirs(target, exist_ok=True)
     with tempfile.TemporaryDirectory() as folder:
-        # fontes do site (Cinzel, no nome e nos títulos) e as só do currículo (src/fonts/)
+        # the site's fonts (Cinzel, in the name and the headings) and the CV's own (src/fonts/)
         shutil.copytree(os.path.join(ROOT, 'static', 'fonts'), os.path.join(folder, 'fonts'))
         shutil.copytree(os.path.join(SRC, 'fonts'), os.path.join(folder, 'fonts'), dirs_exist_ok=True)
         with open(os.path.join(folder, 'cv.css'), 'w', encoding='utf-8', newline='\n') as f:
@@ -374,8 +378,8 @@ def cvs(content, posts, table):
                 try:
                     browser = pw.chromium.launch(executable_path=chrome) if chrome else pw.chromium.launch(channel='chrome')
                 except Error as error:
-                    sys.exit('Não foi possível abrir o Chrome para gerar os currículos (instale o Google Chrome '
-                             'ou indique o caminho em CHROME_PATH):\n%s' % error)
+                    sys.exit('Could not open Chrome to print the CVs (install Google Chrome '
+                             'or give its path in CHROME_PATH):\n%s' % error)
                 page = browser.new_page()
                 for code in TAGS:
                     page.goto(address + 'cv-%s.html' % code)
@@ -390,16 +394,16 @@ def cvs(content, posts, table):
 def main():
     content = load_content()
     try:
-        # hoje no fuso de São Paulo: um artigo com a data de hoje no Brasil não é recusado como futuro
+        # today in São Paulo's time zone: an article dated today in Brazil is not refused as future
         posts = articles.load(os.path.join(SRC, 'articles'), datetime.datetime.now(articles.ZONE).date())
     except articles.ArticleError as error:
-        sys.exit('Artigo com problema: %s' % error)
+        sys.exit('Article with a problem: %s' % error)
     if not posts:
-        sys.exit('src/articles/ não tem nenhum artigo; a página inicial mostra o mais recente')
+        sys.exit('src/articles/ has no article; the home page shows the newest one')
     if os.path.isdir(OUT):
         shutil.rmtree(OUT)
     os.makedirs(OUT)
-    # arquivos estáticos (fontes, imagens, vCard, robots.txt...), copiados como estão
+    # static files (fonts, images, vCard, robots.txt...), copied as they are
     shutil.copytree(os.path.join(ROOT, 'static'), OUT, dirs_exist_ok=True)
     assets()
     commit_date = git('log', '-1', '--format=%cs')
@@ -414,7 +418,7 @@ def main():
     with open(os.path.join(OUT, 'feed.xml'), 'w', encoding='utf-8', newline='\n') as f:
         f.write(articles.feed(posts, BASE, content[DEFAULT]['articles']['feed_title']))
     count = sum(len(files) for _, _, files in os.walk(OUT))
-    print('Site montado em _site/: %d arquivos, com as páginas %s; versão %s, atualizado em %s.' % (
+    print('Site built in _site/: %d files, with the pages %s; version %s, updated on %s.' % (
         count, ', '.join('/' + entry.paths[code] for entry in table.values() for code in entry.built), version[:7], day.isoformat()))
 
 

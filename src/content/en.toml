@@ -1,28 +1,28 @@
-# Textos da página em inglês (en). O modelo é src/page.html; o build é ci/build.py.
-# Mudou um texto aqui, mude nos quatro arquivos. Cada chave de pt.toml precisa existir nos outros três:
-# se faltar uma, o build para e diz qual.
-# Escrever o texto como ele deve aparecer: o build escapa <, > e &. A exceção são as chaves
-# terminadas em _html, que levam marcação. {date} vira a data no formato de [date].
+# The page's texts in English (en). The template is src/page.html; the build is ci/build.py.
+# Change a text here, change it in all four files. Every key in pt.toml must exist in the other three:
+# if one is missing, the build stops and says which.
+# Write the text as it should appear: the build escapes <, > and &. The exception is the keys
+# ending in _html, which carry markup. {date} becomes the date in the format of [date].
 
 [meta]
 title = "Arthur Cei Corrêa — DevOps, applied AI and security"
 description = "Portfolio of Arthur Cei Corrêa, a Software Engineering student at FIAP focused on DevOps, applied AI and security. Projects, skills and CV."
-# Texto alternativo da imagem de prévia (Open Graph).
+# Alternative text of the preview image (Open Graph).
 image_alt = "Sapientis est ordinare — Arthur Cei Corrêa: DevOps, applied AI, security"
-# Descrição de compartilhamento da página inicial, que reúne os quatro idiomas.
+# Sharing description of the home page, which brings the four languages together.
 og_description_root = "Software Engineering student at FIAP focused on DevOps, applied AI and security. Projects, skills and CV in Portuguese, English, Spanish and Italian."
 
 [date]
 months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
-# Formato das datas por extenso: {day}, {month} e {year}.
+# Format of dates written out in full: {day}, {month} and {year}.
 format = "{month} {day}, {year}"
 
 [ui]
-# Rótulos da interface.
+# Interface labels.
 skip = "Skip to content"
 jump_label = "Page sections"
 cv = "CV"
-# Lido por leitores de tela depois de links que abrem em nova aba.
+# Read by screen readers after links that open in a new tab.
 new_tab = "opens in a new tab"
 copy = "Copy"
 copy_what = "the email address"
@@ -34,15 +34,15 @@ problem = "Problem"
 role = "My role"
 see_details = "See details"
 hide_details = "Hide details"
-# Link de volta à página inicial do idioma, no topo do agradecimento e da privacidade.
+# Link back to the language's home page, at the top of the thanksgiving and privacy pages.
 home = "Home page"
-# Trilha no topo das listas de artigos e da página de cada artigo: trail é o nome da trilha, lido
-# por leitores de tela; trail_home, o primeiro passo, a página inicial.
+# Trail at the top of the article lists and of each article's page: trail is the trail's name, read
+# by screen readers; trail_home, the first step, the home page.
 trail = "Breadcrumb"
 trail_home = "Home"
 to_top = "Back to top"
 
-# Seções: id é a âncora do endereço (#id), jump é o rótulo no sumário, title é o título da seção.
+# Sections: id is the address's anchor (#id), jump is the label in the table of contents, title is the section's title.
 
 [sections.projects]
 id = "projects"
@@ -50,7 +50,7 @@ jump = "Projects"
 title = "Projects"
 
 [sections.articles]
-# Âncora nova na Etapa 13 (antes, #article, no singular); um link antigo para ela leva ao topo da página.
+# A new anchor in stage 13 (before, #article, in the singular); an old link to it leads to the top of the page.
 id = "articles"
 jump = "Articles"
 title = "Articles"
@@ -77,7 +77,7 @@ title = "Contact"
 title = "CV"
 
 [hero]
-# Tradução do lema em latim, Sapientis est ordinare.
+# Translation of the Latin motto, Sapientis est ordinare.
 translation = "«It belongs to the wise to order.»"
 author = "— St. Thomas Aquinas"
 
@@ -85,7 +85,7 @@ author = "— St. Thomas Aquinas"
 craft = ["DevOps", "Applied AI", "Security"]
 cv_button = "Download CV (PDF)"
 summary = "Software Engineering student at FIAP, focused on DevOps, applied AI and security. I interned in DevOps at Vivo from August 2024 to December 2025, where I observed, studied and contributed under supervision."
-# Linha opcional sobre o jeito de trabalhar: apague-a (nos quatro idiomas) se preferir.
+# Optional line about the way of working: delete it (in all four languages) if you prefer.
 aside = "I work best with clear tasks and written communication."
 
 [[intro.glance]]
@@ -112,8 +112,8 @@ text = "Portuguese (native), English (fluent), Spanish (advanced)"
 term = "Graduation"
 text = "December 2027, FIAP"
 
-# Projetos, na ordem da página. Para acrescentar um, acrescente um bloco [[projects]] na mesma posição nos quatro
-# arquivos. repo é o endereço do repositório; sem repositório público, use repo_note no lugar.
+# Projects, in the page's order. To add one, add a [[projects]] block in the same position in all four
+# files. repo is the repository's address; without a public repository, use repo_note instead.
 [[projects]]
 title = "Vinheria Agnello: infrastructure integration"
 meta = "FIAP, 2026 (phase 7), with team CodeSquad"
@@ -220,7 +220,7 @@ vcard = "Save to contacts"
 
 [cv]
 button = "Download CV in English (PDF)"
-# Antes da lista dos outros currículos; conjunction liga os dois últimos.
+# Before the list of the other CVs; conjunction joins the last two.
 also = "Also in"
 conjunction = "and"
 
@@ -234,15 +234,15 @@ pipeline_html = "Published by a GitHub Actions pipeline that checks the page on 
 updated = "Updated on {date}."
 
 [error_page]
-# Página 404 (src/404.html).
+# 404 page (src/404.html).
 title = "Page not found — Arthur Cei Corrêa"
 heading = "Page not found"
 text = "The address you opened does not exist on this site."
 home = "Go to the home page"
 
 [gratiarum]
-# Página de agradecimento, Gratiarum actio (src/gratiarum.html), e colofão do rodapé (src/layout.html).
-# Veja a nota em pt.toml: o latim fica no modelo; {prayer}, {uxor} e {amicitia} o trazem para a prosa.
+# Thanksgiving page, Gratiarum actio (src/gratiarum.html), and the footer's colophon (src/layout.html).
+# See the note in pt.toml: the Latin is in the template; {prayer}, {uxor} and {amicitia} bring it into the prose.
 description = "A thanksgiving by Arthur Cei Corrêa: first to God, then to his wife."
 image_alt = "Gratiarum actio — an epigraph in Latin by St. Thomas Aquinas; Arthur Cei Corrêa"
 colophon_note = "thanksgiving page"
@@ -271,36 +271,36 @@ github_policy = "GitHub’s privacy statement"
 closing = "Neither policy sets a period for keeping these records. When you follow a link to LinkedIn or GitHub, the rules of those sites apply. Questions: {email}."
 
 [articles]
-# Listas de artigos (src/articles.html) e links para elas no fim da página de cada artigo.
-# Os artigos são escritos só em inglês; o resumo de cada um, no idioma da lista, fica no arquivo do artigo.
-# Endereço da lista neste idioma: /en/<path>/. Uma vez publicado, não mude.
+# Article lists (src/articles.html) and links to them at the end of each article's page.
+# The articles are written only in English; each one's summary, in the list's language, is in the article's file.
+# Address of the list in this language: /en/<path>/. Once published, do not change it.
 path = "articles"
 title = "Articles — Arthur Cei Corrêa"
 heading = "Articles"
 description = "Articles by Arthur Cei Corrêa, with a summary of each."
-# Frase no alto da lista: nas listas em português, espanhol e italiano. Na inglesa, vazia, não aparece.
+# Sentence at the top of the list: on the Portuguese, Spanish and Italian lists. On the English one, empty, it does not show.
 written_in = ""
-# Link para a lista do idioma, no fim da seção de artigos da página inicial.
+# Link to the language's list, at the end of the home page's articles section.
 all = "All articles"
-# Link para a lista deste idioma, no fim da página de cada artigo, escrito na própria língua (o
-# artigo é em inglês, e o link, marcado com o idioma da lista). Em inglês não aparece: a trilha
-# do topo já leva à lista inglesa.
+# Link to this language's list, at the end of each article's page, written in the language itself (the
+# article is in English, and the link, marked with the list's language). In English it does not show: the trail
+# at the top already leads to the English list.
 summaries = "Summaries in English"
-# Linha final da seção de artigos do currículo: {url} é o endereço da lista no idioma do currículo.
+# Last line of the CV's articles section: {url} is the list's address in the CV's language.
 cv_line = "All articles: {url}."
-# Link para o feed Atom, no fim da lista.
+# Link to the Atom feed, at the end of the list.
 feed = "Articles feed (Atom)"
-# Só em inglês: a página de cada artigo e o feed são inteiros em inglês, e estas chaves não existem
-# nos outros idiomas.
-# Título do feed Atom (/feed.xml).
+# English only: each article's page and the feed are entirely in English, and these keys do not exist
+# in the other languages.
+# Title of the Atom feed (/feed.xml).
 feed_title = "Arthur Cei Corrêa — Articles"
-# Data de revisão, depois da data de publicação, na página de um artigo que tenha updated.
+# Revision date, after the publication date, on the page of an article that has updated.
 updated = "updated {date}"
-# Na página de um artigo que também saiu no LinkedIn (campo linkedin): {linkedin} é o link e {date}, a data.
+# On the page of an article that also came out on LinkedIn (the linkedin field): {linkedin} is the link and {date}, the date.
 linkedin = "Originally published on {linkedin} on {date}."
-# Nome, lido por leitores de tela, dos links do fim da página de cada artigo para as listas nos outros idiomas.
+# Name, read by screen readers, of the links at the end of each article's page to the lists in the other languages.
 others = "Summaries in other languages"
-# Frontispício da página de cada artigo: a palavra acima do título, em Cinzel, e o tempo de leitura,
-# sob a data ({minutes}: calculado no build pelo número de palavras, em ci/articles.py).
+# Frontispiece of each article's page: the word above the title, in Cinzel, and the reading time,
+# under the date ({minutes}: computed by the build from the number of words, in ci/articles.py).
 kicker = "Article"
 reading = "{minutes} min read"

@@ -1,4 +1,4 @@
-/* Página 404: só as regras dela. As fontes e as cores vêm de tokens.css (montado antes, em /assets/404.css). */
+/* 404 page: only its own rules. The fonts and the colours come from tokens.css (built in first, in /assets/404.css). */
 @layer page {
   *,
   *::before,
@@ -40,7 +40,7 @@
     outline-offset: 3px;
   }
 
-  /* só aparece o bloco cujo lang coincide com o do elemento html */
+  /* only the block whose lang matches the html element's shows */
   html:not([lang="pt-BR"]) .t[lang="pt-BR"],
   html:not([lang="en"]) .t[lang="en"],
   html:not([lang="es"]) .t[lang="es"],

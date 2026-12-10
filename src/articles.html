@@ -1,19 +1,21 @@
 {#
-  Modelo das listas de artigos (Jinja2). ci/build.py o usa para montar /pt/artigos/,
-  /en/articles/, /es/articulos/ e /it/articoli/, uma edição cada, com o idioma fixo. O endereço é
-  traduzido: cada idioma o define em src/content/<idioma>.toml, na tabela [articles] (path).
-  O <head>, o seletor de idioma e o rodapé vêm de src/layout.html, os mesmos das outras páginas.
+  Template of the article lists (Jinja2). ci/build.py uses it to build /pt/artigos/,
+  /en/articles/, /es/articulos/ and /it/articoli/, one edition each, with the language fixed. The
+  address is translated: each language defines it in src/content/<language>.toml, in the [articles]
+  table (path). The <head>, the language switcher and the footer come from src/layout.html, the same
+  as on the other pages.
 
-  As quatro listas têm os mesmos artigos, do mais recente ao mais antigo, sem paginação: o título
-  em inglês (lang="en" e hreflang="en" no link), a data no formato do idioma e o resumo no idioma
-  da lista. Nas listas em português, espanhol e italiano, uma frase no alto diz que os artigos são
-  escritos em inglês. No fim, o link para o feed.
+  The four lists have the same articles, from newest to oldest, without pagination: the title in
+  English (lang="en" and hreflang="en" on the link), the date in the language's format and the
+  summary in the list's language. On the Portuguese, Spanish and Italian lists, a sentence at the top
+  says the articles are written in English. At the end, the link to the feed.
 
-  No topo, a trilha, no idioma da lista: a página inicial do idioma e a própria lista, marcada como
-  a página atual (aria-current="page"). O seletor de idioma fica, porque a lista existe nos quatro.
+  At the top, the trail, in the list's language: the language's home page and the list itself, marked
+  as the current page (aria-current="page"). The language switcher stays, because the list exists in
+  all four.
 
-  O título da lista, "Artigos", é um título de seção, em Cinzel, como os da página inicial
-  (ADR 9); os títulos dos artigos, em EB Garamond.
+  The list's title, "Articles", is a section title, in Cinzel, like those on the home page
+  (ADR 9); the articles' titles, in EB Garamond.
 #}
 {% extends 'layout.html' %}
 {% set og_type = 'website' %}
@@ -37,7 +39,7 @@
 {% endfor %}
 {% endblock %}
 {% block main %}
-<main id="conteudo" class="wrap" tabindex="-1">
+<main id="content" class="wrap" tabindex="-1">
 {% for e in editions %}
 
 <div class="t" lang="{{ e.tag }}"

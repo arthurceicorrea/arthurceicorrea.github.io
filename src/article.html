@@ -1,40 +1,41 @@
 {#
-  Modelo da página de cada artigo (Jinja2). ci/build.py o usa para montar /en/articles/<slug>/,
-  uma página por arquivo de src/articles/ (lido e conferido por ci/articles.py).
-  O <head> e o rodapé vêm de src/layout.html, os mesmos das outras páginas.
+  Template of each article's page (Jinja2). ci/build.py uses it to build /en/articles/<slug>/,
+  one page per file in src/articles/ (read and checked by ci/articles.py).
+  The <head> and the footer come from src/layout.html, the same as on the other pages.
 
-  A página é inteira em inglês, inclusive o topo, o rodapé e as datas: os artigos só existem em
-  inglês. Com o idioma fixo (data-lang="en"), o script de idioma não leva ninguém a outra página,
-  qualquer que seja o fuso. O endereço canônico é a própria página, e não há hreflang, porque não
-  há versão em outra língua.
+  The page is entirely in English, including the top, the footer and the dates: the articles only
+  exist in English. With the language fixed (data-lang="en"), the language script sends no one to
+  another page, whatever the time zone. The canonical address is the page itself, and there is no
+  hreflang, because there is no version in another language.
 
-  Navegação (Etapa 14): não há seletor de idioma, porque nada aqui se traduz, e ele levava o leitor
-  para fora do artigo. No topo, a trilha Home / Articles: Home leva à raiz, onde o script de idioma
-  escolhe a página inicial do visitante; Articles, à lista em inglês. No fim, os links para as listas
-  nos outros idiomas, cada um escrito e marcado (lang) na língua da lista a que leva.
+  Navigation (stage 14): there is no language switcher, because nothing here is translated, and it
+  took the reader out of the article. At the top, the trail Home / Articles: Home leads to the root,
+  where the language script picks the visitor's home page; Articles, to the English list. At the end,
+  the links to the lists in the other languages, each written and marked (lang) in the language of
+  the list it leads to.
 
-  Variáveis, além das de layout.html: post, o artigo, com title, date, updated (ou None), modified
-  (updated ou date), linkedin (ou None), summary (por idioma), path, minutes (o tempo de leitura),
-  epigraph (a epígrafe, ou None) e text (o resto do corpo), já transformados e escapados por
-  ci/articles.py, que entram como estão.
+  Variables, besides those of layout.html: post, the article, with title, date, updated (or None),
+  modified (updated or date), linkedin (or None), summary (by language), path, minutes (the reading
+  time), epigraph (the epigraph, or None) and text (the rest of the body), already transformed and
+  escaped by ci/articles.py, which go in as they are.
 
-  Fisionomia (Etapa 14), só com elementos que o site já tem: o frontispício ("Article" em Cinzel, o
-  título, o filete dourado do lema e, sob ele, a data e o tempo de leitura); a epígrafe, quando o
-  texto abre com uma citação, composta como a da Gratiarum actio; a capitular em Cinzel dourado, na
-  primeira letra do texto; os intertítulos, que em tela larga pendem na margem esquerda; e o fecho,
-  o filete dourado seguido dos links para as listas. Tudo isso é CSS (src/css/components.css), salvo
-  a epígrafe e o tempo de leitura, que ci/articles.py prepara.
+  Look (stage 14), with only elements the site already has: the frontispiece ("Article" in Cinzel,
+  the title, the motto's gold rule and, under it, the date and the reading time); the epigraph, when
+  the text opens with a quotation, set like the one in Gratiarum actio; the drop cap in gold Cinzel,
+  on the text's first letter; the subheadings, which hang in the left margin on a wide screen; and
+  the closing, the gold rule followed by the links to the lists. All of it is CSS
+  (src/css/components.css), except the epigraph and the reading time, which ci/articles.py prepares.
 
-  Os textos da interface ficam em src/content/en.toml: em [ui], trail e trail_home (a trilha); em
-  [articles], kicker (acima do título), reading (o tempo de leitura), heading (o segundo passo da
-  trilha), updated, linkedin e others (o nome dos links do fim); e, em cada idioma, [articles]
-  summaries, o texto do link para a lista daquele idioma.
+  The interface texts are in src/content/en.toml: in [ui], trail and trail_home (the trail); in
+  [articles], kicker (above the title), reading (the reading time), heading (the trail's second
+  step), updated, linkedin and others (the name of the links at the end); and, in each language,
+  [articles] summaries, the text of the link to that language's list.
 #}
 {% extends 'layout.html' %}
 {% set og_type = 'article' %}
 {% set published = post.date.isoformat() %}
 {% set modified = post.modified.isoformat() %}
-{# o LinkedIn, quando o texto também saiu lá: link externo, como os outros da interface #}
+{# LinkedIn, when the text also came out there: an external link, like the others in the interface #}
 {% macro linkedin_link(e) %}<a href="{{ post.linkedin }}" target="_blank" rel="noopener noreferrer">LinkedIn<span class="vh"> ({{ e.ui.new_tab }})</span></a>{% endmacro %}
 {% block work %}
   {
@@ -71,7 +72,7 @@
 {% endblock %}
 {% block langs %}{% endblock %}
 {% block main %}
-<main id="conteudo" class="wrap" tabindex="-1">
+<main id="content" class="wrap" tabindex="-1">
 {% for e in editions %}
 
 <div class="t" lang="{{ e.tag }}"

@@ -30,7 +30,7 @@ Never write a token or key to a file in this folder. Set them as environment var
 
 ## Applying a change
 
-Changes reach Cloudflare in two moves: the pull request checks the format and validity (workflow **Infraestrutura**, job **Terraform**), and after the merge Arthur applies the change from his machine, on an up-to-date `main`. The pull request runs no plan: the plan with the pipeline's read-only credentials runs only on `main`, after the merge, and appears in that run's summary ([ADR 14](../docs/adr/0014-terraform-plan-with-credentials-only-on-main.md)). To see the plan before merging, run `terraform plan` on the branch, with the commands below up to the plan.
+Changes reach Cloudflare in two moves: the pull request checks the format and validity (workflow **Infrastructure**, job **Terraform**), and after the merge Arthur applies the change from his machine, on an up-to-date `main`. The pull request runs no plan: the plan with the pipeline's read-only credentials runs only on `main`, after the merge, and appears in that run's summary ([ADR 14](../docs/adr/0014-terraform-plan-with-credentials-only-on-main.md)). To see the plan before merging, run `terraform plan` on the branch, with the commands below up to the plan.
 
 Requires Terraform 1.17.2 exactly (`versions.tf` refuses any other version).
 

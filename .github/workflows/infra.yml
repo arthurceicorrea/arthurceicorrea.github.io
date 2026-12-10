@@ -1,7 +1,7 @@
-name: Infraestrutura
+name: Infrastructure
 
-# Confere o Terraform de infra/ e mostra, no resumo da execução, o que mudaria na Cloudflare.
-# Só planeja; quem aplica é Arthur, da própria máquina, com o token de edição (infra/README.md).
+# Checks the Terraform in infra/ and shows, in the run's summary, what would change at Cloudflare.
+# It only plans; Arthur applies, from his own machine, with the edit token (infra/README.md).
 # A plan runs the code it plans (providers, data sources), so it only gets the read-only credentials
 # on main, after the merge: a pull request's code never runs with them (ADR 14).
 on:
@@ -39,15 +39,15 @@ jobs:
       # token for the plan.
       PLAN: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && secrets.CLOUDFLARE_API_TOKEN != '' && secrets.R2_ACCESS_KEY_ID != '' && secrets.R2_SECRET_ACCESS_KEY != '' }}
     steps:
-      - name: Baixar o repositório
+      - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
 
-      # A política do repositório só aceita ações do GitHub e do dono; em vez de abrir uma exceção para
-      # a ação da HashiCorp, o Terraform vem direto do site oficial, conferido pelo SHA-256 da versão
-      # (o mesmo publicado em terraform_1.17.2_SHA256SUMS). Arquivo diferente, execução interrompida.
-      - name: Instalar o Terraform 1.17.2 (conferido pelo SHA-256)
+      # The repository's policy only accepts actions from GitHub and from the owner; instead of opening an
+      # exception for HashiCorp's action, Terraform comes straight from the official site, checked against
+      # the version's SHA-256 (the one published in terraform_1.17.2_SHA256SUMS). A different file stops the run.
+      - name: Install Terraform 1.17.2 (checked against its SHA-256)
         working-directory: ${{ runner.temp }}
         env:
           TF_VERSION: 1.17.2
@@ -58,34 +58,34 @@ jobs:
           unzip -q terraform.zip terraform
           echo "$PWD" >> "$GITHUB_PATH"
 
-      - name: Formatação (terraform fmt)
+      - name: Formatting (terraform fmt)
         run: terraform fmt -check -diff -recursive
 
-      - name: Iniciar com o estado no R2
+      - name: Initialize with the state in R2
         if: env.PLAN == 'true'
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
         run: terraform init -lockfile=readonly
 
-      - name: Iniciar sem o estado (sem credenciais)
+      - name: Initialize without the state (no credentials)
         if: env.PLAN != 'true'
         run: terraform init -lockfile=readonly -backend=false
 
-      - name: Validação (terraform validate)
+      - name: Validation (terraform validate)
         run: terraform validate
 
-      - name: Plano (o que mudaria na Cloudflare)
+      - name: Plan (what would change at Cloudflare)
         if: env.PLAN == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-        # -lock=false: a chave do pipeline só lê o bucket, e um plano não grava o estado.
+        # -lock=false: the pipeline's key only reads the bucket, and a plan does not write the state.
         run: |
           terraform plan -lock=false -no-color -out=pr.tfplan
           {
-            echo '## Plano do Terraform'
+            echo '## Terraform plan'
             echo
             echo '```'
             terraform show -no-color pr.tfplan

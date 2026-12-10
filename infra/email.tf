@@ -1,7 +1,7 @@
-# O domínio não envia nem recebe e-mail. Estes três registros dizem isso ao mundo, para que ninguém
-# consiga mandar mensagens falsas em nome de @arthurceicorrea.dev: Gmail, Outlook e os demais recusam.
+# The domain neither sends nor receives e-mail. These three records tell the world so, so that no one
+# can send forged messages in the name of @arthurceicorrea.dev: Gmail, Outlook and the others refuse them.
 
-# MX nulo (RFC 7505): o domínio não recebe e-mail.
+# Null MX (RFC 7505): the domain receives no e-mail.
 resource "cloudflare_dns_record" "null_mx" {
   zone_id  = local.zone_id
   name     = local.domain
@@ -9,26 +9,26 @@ resource "cloudflare_dns_record" "null_mx" {
   content  = "."
   priority = 0
   ttl      = 1
-  comment  = "Dominio sem e-mail (Terraform)"
+  comment  = "Domain without e-mail (Terraform)"
 }
 
-# SPF: nenhum servidor está autorizado a enviar e-mail pelo domínio.
+# SPF: no server is authorized to send e-mail for the domain.
 resource "cloudflare_dns_record" "spf" {
   zone_id = local.zone_id
   name    = local.domain
   type    = "TXT"
   content = "\"v=spf1 -all\""
   ttl     = 1
-  comment = "Dominio sem e-mail (Terraform)"
+  comment = "Domain without e-mail (Terraform)"
 }
 
-# DMARC: rejeitar toda mensagem que diga vir do domínio, também dos subdomínios. Sem endereço de
-# relatórios (rua), para não mandar dados a ninguém.
+# DMARC: reject every message that claims to come from the domain, and from its subdomains too. No
+# address for reports (rua), so no data is sent to anyone.
 resource "cloudflare_dns_record" "dmarc" {
   zone_id = local.zone_id
   name    = "_dmarc.${local.domain}"
   type    = "TXT"
   content = "\"v=DMARC1; p=reject; sp=reject; adkim=s; aspf=s\""
   ttl     = 1
-  comment = "Dominio sem e-mail (Terraform)"
+  comment = "Domain without e-mail (Terraform)"
 }
