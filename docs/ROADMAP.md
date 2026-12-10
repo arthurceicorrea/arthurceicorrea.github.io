@@ -28,20 +28,9 @@ Ideas not yet triaged, one per line: date, idea, origin.
 
 ## Queue
 
-In progress: F. Next: B.
+In progress: none. Next: B.
 
-Stages A to D come from the project review of 2026-12-01, which recommended reforming the current base rather than starting over, and follow Arthur's priorities: first what unblocks the ideas, then publishing from Obsidian, then projects from GitHub. Stage E gathers stages 16 to 20 of the previous plan and the aesthetic adjustments; it can be done after A, in any order, interleaved with the others. Stage F came from the first triage, on 2026-12-03, and comes right after A, so that the tests rewritten in B are written in English from the start.
-
-### F. English throughout the repository
-
-**Goal:** the repository is written in English, like the documentation, the ADRs and the commit messages. Only the site's content in Portuguese, Spanish and Italian stays in those languages ([ADR 15](adr/0015-english-throughout-the-repository.md)). Widened by Arthur on 2026-12-10: the job and workflow names, the identifiers, the Terraform string attributes and `docs/PLAN.md` are translated too.
-
-**What changes**
-1. Into English: the comments, docstrings and error messages in `ci/`; the comments, docstrings and assertion messages in `tests/`; the comments in `src/js/`, `src/css/` and the templates; the comments, step, job and workflow names in the workflows, with the `main` ruleset switched to the new name of the required check; the Dependabot group, the monitoring label and the ids `conteudo` and `topo`; the comments and the string attributes in `infra/`; the comments in the `Makefile` and the dotfiles; `docs/PLAN.md`.
-2. Untouched: the texts in `src/content/{pt,es,it}.toml` (not their comments), the article summaries in those languages and the translated page addresses; every string the tests compare against that content; proper names and Latin.
-3. How it is translated: idiomatic technical English, as if written in English by someone who knows the project, not word for word; the meaning and the force of each comment kept; the terms already used in the documentation kept, so "Etapa N" becomes "stage N" and still means a stage of `PLAN.md`; file names, paths, commands, the Latin phrases and proper names untouched; nothing added or removed.
-
-**Exit criterion:** a search for Portuguese, recorded in the stage's pull request, finds it only in what item 2 keeps; `_site/` is identical before and after, except for the comments that reach the pages and the renamed ids, listed in the pull request; the tests pass; and the ruleset requires **Validate**.
+Stages A to D come from the project review of 2026-12-01, which recommended reforming the current base rather than starting over, and follow Arthur's priorities: first what unblocks the ideas, then publishing from Obsidian, then projects from GitHub. Stage E gathers stages 16 to 20 of the previous plan and the aesthetic adjustments; it can be done after A, in any order, interleaved with the others.
 
 ### B. A safety net for content not written by hand
 
@@ -116,3 +105,4 @@ Ideas turned down at triage, one per line: date, idea, reason. None so far.
 
 - Stages 0 to 15: the site's redesign, from 2026-11-16 to 2026-11-30, recorded in [`PLAN.md`](PLAN.md).
 - Stage A, a working base, on 2026-12-03: the Dependabot updates (#35, #36); development on Windows (`.gitattributes`, `make.ps1`, Lighthouse only in the pipeline, the sitemap test fixed); the pipeline on Python 3.14 and Node 26; tokens off the disk, separate concurrency groups, each secret in its own step, the Terraform plan with credentials only on `main` ([ADR 14](adr/0014-terraform-plan-with-credentials-only-on-main.md)) and a dependency audit; Ruff; and the licences, MIT for the code and CC BY 4.0 for the articles (#43). Exit criterion met: `make.ps1` setup, lint, build and test pass on Arthur's Windows machine, with Java 17 or later given by `-Java`.
+- Stage F, English throughout the repository, on 2026-12-10 (#51): everything in the repository in English but the site's content in Portuguese, Spanish and Italian ([ADR 15](adr/0015-english-throughout-the-repository.md)), including the job and workflow names, the `content` and `top` ids, the Terraform names and `PLAN.md`; the ruleset now requires **Validate**. Exit criterion met: the search for Portuguese finds only content and proper names, `_site/` differs only in the comments that reach the assets and the renamed ids, and the tests pass.
