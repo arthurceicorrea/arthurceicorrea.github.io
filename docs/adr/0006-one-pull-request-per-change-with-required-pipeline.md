@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-11-23
+- Amended by: [ADR 15](0015-english-throughout-the-repository.md): the ruleset is now **Protect main**, and the required check **Validate**
 
 ## Context
 
