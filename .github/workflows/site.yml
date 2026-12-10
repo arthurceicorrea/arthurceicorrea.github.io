@@ -1,6 +1,6 @@
 name: Site
 
-# Valida a página a cada alteração e, se tudo passar, publica no GitHub Pages.
+# Validates the site on every change and, if everything passes, publishes it to GitHub Pages.
 on:
   push:
     branches: [main]
@@ -19,80 +19,80 @@ concurrency:
 
 jobs:
   validate:
-    name: Validar
+    name: Validate
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Baixar o repositório
+      - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false # the token never stays on the disk, where later steps could read it
 
-      - name: Preparar o Python
+      - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.14'
-          # guarda os pacotes baixados pelo pip entre execuções; muda quando ci/requirements.txt muda
+          # keeps the packages pip downloads between runs; it changes when ci/requirements.txt changes
           cache: pip
           cache-dependency-path: ci/requirements.txt
 
-      - name: Preparar o Node
+      - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: '26'
-          # guarda os pacotes baixados pelo npm entre execuções; muda quando um dos package-lock.json muda
+          # keeps the packages npm downloads between runs; it changes when one of the package-lock.json files changes
           cache: npm
           cache-dependency-path: |
             ci/package-lock.json
             ci/lighthouse/package-lock.json
 
-      - name: Preparar o Java (validador do W3C)
+      - name: Set up Java (the W3C validator)
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: '21'
 
-      - name: Instalar as ferramentas de teste
+      - name: Install the test tools
         run: |
           pip install -r ci/requirements.txt
           npm ci --prefix ci --no-audit --no-fund
 
-      - name: Verificar o estilo do código (Ruff, Stylelint, ESLint, Prettier)
+      - name: Check the code style (Ruff, Stylelint, ESLint, Prettier)
         run: |
           ruff check --config ci/ruff.toml ci tests
           ci/node_modules/.bin/stylelint --config ci/stylelint.config.js "src/css/**/*.css"
           ci/node_modules/.bin/eslint --config ci/eslint.config.js src/js
           ci/node_modules/.bin/prettier --check "src/css/**/*.css" "src/js/**/*.js"
 
-      - name: Montar o site (página inicial e uma página por idioma)
+      - name: Build the site (the home page and a page per language)
         run: python ci/build.py
 
-      - name: Validação estática (CSP, HTML, links, idiomas, dados estruturados, privacidade)
+      - name: Static validation (CSP, HTML, links, languages, structured data, privacy)
         run: python -m pytest tests/test_content.py tests/test_static.py
 
-      - name: Validador oficial de HTML do W3C (Nu Html Checker)
-        # O validador ainda não conhece interpolate-size e transition-behavior (allow-discrete), propriedades
-        # recentes do CSS usadas só na abertura animada dos detalhes; o filtro ignora apenas essas duas mensagens.
+      - name: The W3C's official HTML validator (Nu Html Checker)
+        # The validator does not know interpolate-size and transition-behavior (allow-discrete) yet, recent CSS
+        # properties used only in the animated opening of the details; the filter ignores only those two messages.
         run: java -jar ci/node_modules/vnu-jar/build/dist/vnu.jar --errors-only --format gnu --skip-non-html --filterpattern '.*(“interpolate-size”|“allow-discrete”).*' _site
 
-      - name: Teste no navegador (idiomas, países, celular e tela larga, sem JavaScript)
+      - name: Browser test (languages, countries, phone and wide screen, without JavaScript)
         run: python -m pytest tests/test_browser.py
 
-      - name: Auditoria de acessibilidade (axe, WCAG 2.2 A e AA)
+      - name: Accessibility audit (axe, WCAG 2.2 A and AA)
         run: python -m pytest tests/test_a11y.py
 
-      - name: Lighthouse (desempenho, acessibilidade, boas práticas e SEO)
+      - name: Lighthouse (performance, accessibility, best practices and SEO)
         # Lighthouse CI is installed only here, from its own lockfile, so that npm ci stays light on a
         # developer's machine (ci/lighthouse/package.json).
         run: |
           npm ci --prefix ci/lighthouse --no-audit --no-fund
           ci/lighthouse/node_modules/.bin/lhci autorun --config=ci/lighthouserc.json
 
-      - name: Resumo das notas do Lighthouse
+      - name: Summary of the Lighthouse scores
         if: always() && hashFiles('lighthouse-report/manifest.json') != ''
         run: python ci/lighthouse_summary.py lighthouse-report
 
-      - name: Guardar os relatórios do Lighthouse
+      - name: Keep the Lighthouse reports
         if: always() && hashFiles('lighthouse-report/manifest.json') != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -100,13 +100,13 @@ jobs:
           path: lighthouse-report
           retention-days: 30
 
-      - name: Enviar o pacote do site
+      - name: Upload the site package
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:
           path: _site
 
-  # Known vulnerabilities in the pipeline's tools. A job of its own, outside the required Validar
+  # Known vulnerabilities in the pipeline's tools. A job of its own, outside the required Validate
   # check: a new advisory shows up on every run until Dependabot or a pull request fixes it, but does
   # not stop the site from being published.
   audit:
@@ -144,7 +144,7 @@ jobs:
           "$RUNNER_TEMP/audit/bin/pip-audit" -r ci/requirements.txt
 
   deploy:
-    name: Publicar
+    name: Publish
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: validate
     runs-on: ubuntu-latest
@@ -156,25 +156,25 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Publicar no GitHub Pages
+      - name: Publish to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
 
   verify:
-    name: Conferir no ar
+    name: Verify live
     needs: deploy
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Baixar o repositório
+      - name: Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false # the token never stays on the disk, where later steps could read it
 
-      - name: Preparar o Python
+      - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.14'
 
-      - name: Conferir que o site no ar serve esta versão, com todas as páginas e arquivos
+      - name: Check that the live site serves this version, with every page and file
         run: python ci/monitor.py https://arthurceicorrea.dev/ --expect-version "${{ github.sha }}"
