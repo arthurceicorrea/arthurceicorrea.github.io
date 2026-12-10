@@ -1,20 +1,20 @@
-# Dependências do pipeline, em versões exatas (o Dependabot propõe as atualizações)
-# Testes; o Playwright também imprime os currículos em PDF no build
+# The pipeline's dependencies, at exact versions (Dependabot proposes the updates)
+# Tests; Playwright also prints the CVs to PDF in the build
 pypdf==7.3.0
 playwright==1.65.3
 pytest==9.2.0
-# Dependências do pytest, fixadas para o pipeline instalar sempre o mesmo conjunto
+# pytest's dependencies, pinned so the pipeline always installs the same set
 iniconfig==2.3.1
 packaging==26.4
 pluggy==1.7.0
 Pygments==2.21.0
 # Lint: Ruff, for the Python in ci/ and tests/ (rules in ci/ruff.toml)
 ruff==0.17.6
-# Build: modelo das páginas (Jinja2, que usa o MarkupSafe)
+# Build: the page templates (Jinja2, which uses MarkupSafe)
 Jinja2==3.1.6
 MarkupSafe==3.0.4
-# Build: corpo dos artigos em Markdown (CommonMark, com o mdurl, de que depende) e, do mdit-py-plugins,
-# só o plugin attrs, para marcar a língua de um trecho
+# Build: the articles' body in Markdown (CommonMark, with mdurl, which it depends on) and, from mdit-py-plugins,
+# only the attrs plugin, to mark the language of a passage
 markdown-it-py==4.3.0
 mdurl==0.1.2
 mdit-py-plugins==0.7.0

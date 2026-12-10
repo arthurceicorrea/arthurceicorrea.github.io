@@ -104,24 +104,24 @@ def test_build_accepts_a_good_article(tmp_path):
 
 
 REFUSED = {
-    'bad slug': ('An_Article.md', GOOD_HEADER + 'Text.\n', 'nome do arquivo'),
-    'no header': ('an-article.md', 'Text.\n', 'cabeçalho'),
+    'bad slug': ('An_Article.md', GOOD_HEADER + 'Text.\n', 'file name'),
+    'no header': ('an-article.md', 'Text.\n', 'header'),
     'no title': ('an-article.md', GOOD_HEADER.replace('title = "A title"\n', ''), 'title'),
     'no date': ('an-article.md', GOOD_HEADER.replace('date = 2026-08-24\n', ''), 'date'),
     'date as text': ('an-article.md', GOOD_HEADER.replace('date = 2026-08-24', 'date = "2026-08-24"'), 'date'),
-    'future date': ('an-article.md', GOOD_HEADER.replace('2026-08-24', '2026-11-28'), 'futuro'),
+    'future date': ('an-article.md', GOOD_HEADER.replace('2026-08-24', '2026-11-28'), 'future'),
     'missing summary': ('an-article.md', GOOD_HEADER.replace('it = "Riassunto."\n', ''), 'summary.it'),
     'empty summary': ('an-article.md', GOOD_HEADER.replace('"Resumo."', '" "'), 'summary.pt'),
     'unknown field': ('an-article.md', GOOD_HEADER.replace('date = 2026-08-24', 'date = 2026-08-24\ntags = []'), 'tags'),
-    'level-1 heading': ('an-article.md', GOOD_HEADER + '# Title again\n', 'nível 1'),
-    'image': ('an-article.md', GOOD_HEADER + '![x](https://example.org/x.png)\n', 'imagem'),
+    'level-1 heading': ('an-article.md', GOOD_HEADER + '# Title again\n', 'level-1'),
+    'image': ('an-article.md', GOOD_HEADER + '![x](https://example.org/x.png)\n', 'image'),
     'http link': ('an-article.md', GOOD_HEADER + '[x](http://example.org/)\n', 'https'),
     'relative link': ('an-article.md', GOOD_HEADER + '[x](/en/)\n', 'https'),
     'style attribute': ('an-article.md', GOOD_HEADER + '[x]{style="color:red"}\n', 'lang'),
     'class': ('an-article.md', GOOD_HEADER + '[x]{.highlight}\n', 'lang'),
     'attribute besides lang': ('an-article.md', GOOD_HEADER + '[x]{lang=la title="t"}\n', 'lang'),
     'markup in title': ('an-article.md', GOOD_HEADER.replace('"A title"', '"A [title](https://example.org/)"') + 'Text.\n', 'title'),
-    'empty body': ('an-article.md', GOOD_HEADER, 'vazio'),
+    'empty body': ('an-article.md', GOOD_HEADER, 'empty'),
     'cv as text': ('an-article.md', GOOD_HEADER.replace('date = 2026-08-24', 'date = 2026-08-24\ncv = "yes"') + 'Text.\n', 'cv'),
 }
 

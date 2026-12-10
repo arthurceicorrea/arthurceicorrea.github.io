@@ -1,7 +1,7 @@
 {
   "name": "portfolio-ci",
   "private": true,
-  "description": "Ferramentas do pipeline: auditoria e verificadores de estilo do código (versões exatas; o Dependabot propõe as atualizações)",
+  "description": "Pipeline tools: the audit and the code style checkers (exact versions; Dependabot proposes the updates)",
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "axe-core": "4.14.1",
