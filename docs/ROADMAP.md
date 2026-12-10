@@ -24,6 +24,7 @@ Ideas not yet triaged, one per line: date, idea, origin.
 
 - 2026-12-03: say on each article page and in the feed (Atom `<rights>`) that the article is under CC BY 4.0, since the licence now covers the articles. From stage A, item 6.
 - 2026-12-03: drop the W3C validator's filter for `interpolate-size` and `allow-discrete` from the pipeline, the `Makefile` and `make.ps1`; vnu 26.11.28 no longer reports them. From stage A, noticed while running the validator on Windows.
+- 2026-12-10: under [ADR 15](adr/0015-english-throughout-the-repository.md), stage C's planned front-matter field `publicar` would be named `publish`; it is not built yet, but Obsidian notes may already use it. From stage F.
 
 ## Queue
 
