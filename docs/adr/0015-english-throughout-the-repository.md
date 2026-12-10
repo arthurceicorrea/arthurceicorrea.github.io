@@ -33,7 +33,7 @@ This includes what the first version of stage F left out:
 
 - The pull request that renames the job cannot pass the old ruleset, because **Validar** never reports on it. The switch happens once, in this order: the pull request runs green as **Validate**; the ruleset is changed to require **Validate**, and renamed **Protect main**; then the pull request is merged. Any other open pull request has to run again after that, so the new check reports on it.
 - The Terraform plan on `main` after the merge shows in-place updates to the DNS records' comments and to the two rulesets' names and descriptions. As always, Arthur applies them by hand ([ADR 10](0010-cloudflare-in-front-of-github-pages-managed-by-terraform.md), [ADR 14](0014-terraform-plan-with-credentials-only-on-main.md)). A plan that replaces a resource instead stops the apply.
-- The `monitoring` label replaces `monitoramento`, renamed on GitHub so the issues already filed keep it.
+- The `monitoring` label replaces `monitoramento`. The old one never existed on GitHub, because the monitoring had never failed; the workflow creates the new one the first time it does.
 - The skip link and the back-to-top button now point to `#content` and `#top`. Nothing outside the site links to those fragments.
 - The earlier ADRs keep their wording, and so do the job names they cite; this record maps them to the new ones.
 - A new file, comment or message is written in English from the start. A test string stays in another language only when it is compared against the content.
