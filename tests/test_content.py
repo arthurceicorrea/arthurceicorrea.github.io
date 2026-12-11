@@ -1,9 +1,12 @@
-"""Complete texts in every language (src/content/<language>.toml).
+"""Complete texts in every language (src/content/<language>.toml), and what the build refuses.
 
-Every key in pt.toml must exist in the other three files, also inside the items of lists, and
-the lists must have the same length. It is the same check that stops ci/build.py (its missing
-function), here with one test per language: deleting a text from it.toml fails
-test_texts_are_complete[it] and says which key is missing. It does not need the built site.
+Every key in pt.toml must exist in the other three files, with a value of the same kind, also inside
+the items of lists, and the lists must have the same length; no text may be empty. It is the same
+check that stops ci/build.py (ci/content.py), here with one test per language: deleting a text from
+it.toml fails test_texts_are_complete[it] and says which key is missing. The check itself is tested
+with a table of defects it must report (an item that disappears, an empty text, a wrong kind), so a
+check that reports nothing fails here (ADR 16). So are the refusals of two pages at one address and
+two sections with one anchor. It does not need the built site.
 
 It also checks the articles (src/articles/<slug>.md), reading the header here again, and not
 through the build: the file name follows the slug rule; the header has title, date and the four
@@ -16,9 +19,11 @@ number of words divided by 230, rounded up.
 
 Usage: python -m pytest tests/test_content.py
 """
+import copy
 import datetime
 import os
 import re
+import shutil
 import sys
 import tomllib
 
@@ -29,9 +34,11 @@ import helpers
 sys.path.insert(0, os.path.join(helpers.REPO, 'ci'))
 import articles
 import build
-from build import missing
+import content as texts
 
 CONTENT = os.path.join(helpers.REPO, 'src', 'content')
+# Texts empty on purpose, written here again, and not read from ci/content.py.
+EMPTY_ON_PURPOSE = {('en', 'articles.written_in')}
 
 
 def load(code):
@@ -41,8 +48,162 @@ def load(code):
 
 @pytest.mark.parametrize('code', [c for c in helpers.CODES if c != 'pt'])
 def test_texts_are_complete(code):
-    problems = missing(load('pt'), load(code))
-    assert not problems, 'src/content/%s.toml: texts from pt.toml are missing:\n  %s' % (code, '\n  '.join(problems))
+    problems = texts.missing(load('pt'), load(code))
+    assert not problems, 'src/content/%s.toml: texts from pt.toml are missing or of another kind:\n  %s' % (code, '\n  '.join(problems))
+
+
+@pytest.mark.parametrize('code', list(helpers.CODES))
+def test_no_text_is_empty(code):
+    found = [key for key in texts.empty(load(code)) if (code, key) not in EMPTY_ON_PURPOSE]
+    assert not found, 'src/content/%s.toml: empty texts: %s' % (code, found)
+
+
+# ---------- the parity check: what it must report ----------
+
+REFERENCE = {
+    'title': 'Title',
+    'section': {'heading': 'Heading', 'text': 'Text'},
+    'craft': ['One', 'Two'],
+    'projects': [{'title': 'A', 'summary': 'About A'}, {'title': 'B', 'summary': 'About B'}],
+    'months': 12,
+}
+
+
+def without(path):
+    """REFERENCE with one change, written as (where, value); value None deletes the key."""
+    def change(data):
+        *parents, last = path[0]
+        for key in parents:
+            data = data[key]
+        if path[1] is None:
+            del data[last]
+        else:
+            data[last] = path[1]
+    other = copy.deepcopy(REFERENCE)
+    change(other)
+    return other
+
+
+# (the change, a piece of the path the report must name)
+PARITY_DEFECTS = {
+    'a key that disappears': ((('title',), None), 'title'),
+    'a key inside a table': ((('section', 'text'), None), 'section.text'),
+    'an item that disappears from a list': ((('projects',), [{'title': 'A', 'summary': 'About A'}]), 'projects'),
+    'a key inside a list item': ((('projects', 1, 'summary'), None), 'projects[2].summary'),
+    'a text where a list was': ((('craft',), 'One, Two'), 'craft'),
+    'a list where a text was': ((('title',), ['Title']), 'title'),
+    'a text where a table was': ((('section',), 'Heading'), 'section'),
+    'a text where a number was': ((('months',), '12'), 'months'),
+}
+
+
+def test_parity_check_accepts_the_same_texts_and_extra_keys():
+    other = copy.deepcopy(REFERENCE)
+    other['note'] = 'Only in this language.'
+    assert texts.missing(REFERENCE, other) == []
+
+
+@pytest.mark.parametrize('case', list(PARITY_DEFECTS))
+def test_parity_check_reports(case):
+    change, where = PARITY_DEFECTS[case]
+    problems = texts.missing(REFERENCE, without(change))
+    assert any(where in problem for problem in problems), '%s: the parity check reported %s; expected a problem in %s' % (case, problems, where)
+
+
+@pytest.mark.parametrize('value', ['', '   ', '\n'])
+def test_empty_text_is_reported_also_inside_lists(value):
+    other = copy.deepcopy(REFERENCE)
+    other['projects'][1]['summary'] = value
+    assert texts.empty(other) == ['projects[2].summary']
+
+
+# ---------- what the build refuses in the texts ----------
+
+def content_folder(tmp_path, code=None, old=None, new=None):
+    """A copy of src/content/, with old replaced by new in <code>.toml."""
+    folder = tmp_path / 'content'
+    shutil.copytree(CONTENT, folder)
+    if code:
+        name = folder / (code + '.toml')
+        text = name.read_text(encoding='utf-8')
+        assert text.count(old) == 1, '%r should occur once in %s.toml' % (old, code)
+        name.write_text(text.replace(old, new), encoding='utf-8')
+    return str(folder)
+
+
+# (language file, text to replace, replacement, what the message must name)
+TEXTS_REFUSED = {
+    'a missing key': ('it', 'cv_button = ', 'cv_button_x = ', 'intro.cv_button'),
+    'an empty text': ('it', 'reply = "', 'reply = "" #', 'contact.reply'),
+    'an empty text in pt.toml': ('pt', 'reply = "', 'reply = " " #', 'contact.reply'),
+    'a text where a list was': ('it', 'craft = [', 'craft = "DevOps" # [', 'intro.craft'),
+    'a list item that disappears': ('it', '[[languages.items]]\nname = "Latino"\nlevel = "base"\n', '', 'languages.items'),
+    'invalid TOML': ('es', '[meta]', '[meta', 'es.toml'),
+}
+
+
+def test_build_accepts_the_texts():
+    assert set(texts.load(CONTENT)) == set(helpers.CODES)
+
+
+@pytest.mark.parametrize('case', list(TEXTS_REFUSED))
+def test_build_refuses_bad_texts(tmp_path, case):
+    code, old, new, where = TEXTS_REFUSED[case]
+    with pytest.raises(texts.ContentError) as error:
+        texts.load(content_folder(tmp_path, code, old, new))
+    assert where in str(error.value) and '%s.toml' % code in str(error.value), 'message without the file or the key: %s' % error.value
+
+
+def table_with(change):
+    """build.page_table on the real texts and articles, with change(content) applied first."""
+    content = copy.deepcopy(build.load_content())
+    change(content)
+    return build.page_table(content, articles.load(ARTICLES, datetime.date.today()))
+
+
+def test_build_accepts_the_page_table():
+    addresses = [path for entry in table_with(lambda c: None).values() for path in entry.paths.values()]
+    assert 'it/privacy/' in addresses and 'en/privacy/' in addresses
+
+
+# (the change, what the message must name)
+ADDRESSES_REFUSED = {
+    'two pages at one address': (lambda c: c['it']['privacy'].update(path='articoli'), '/it/articoli/'),
+    'an address with capitals': (lambda c: c['pt']['privacy'].update(path='Privacidade'), 'pt.toml'),
+    'an address with an accent': (lambda c: c['es']['articles'].update(path='artículos'), 'es.toml'),
+    'the English list elsewhere': (lambda c: c['en']['articles'].update(path='posts'), 'en.toml'),
+}
+
+
+@pytest.mark.parametrize('case', list(ADDRESSES_REFUSED))
+def test_build_refuses_bad_addresses(case):
+    change, where = ADDRESSES_REFUSED[case]
+    with pytest.raises(texts.ContentError) as error:
+        table_with(change)
+    assert where in str(error.value), 'message without %s: %s' % (where, error.value)
+
+
+def test_build_refuses_two_pages_at_one_address_of_any_kind():
+    with pytest.raises(texts.ContentError) as error:
+        texts.unique_addresses({'one': ['pt/a/', 'en/a/'], 'two': ['en/b/'], 'three': ['en/a/']})
+    assert '/en/a/: one, three' in str(error.value) and 'pt/a' not in str(error.value)
+
+
+ANCHORS_REFUSED = {
+    'two sections with one anchor': (('skills', 'progetti'), 'sections.skills'),
+    'the anchor of the skip link': (('contact', 'content'), 'the templates'),
+    'the anchor of the top': (('education', 'top'), 'the templates'),
+}
+
+
+@pytest.mark.parametrize('case', list(ANCHORS_REFUSED))
+def test_build_refuses_repeated_anchors(case):
+    (section, anchor), where = ANCHORS_REFUSED[case]
+    content = copy.deepcopy(build.load_content())
+    content['it']['sections'][section]['id'] = anchor
+    with pytest.raises(texts.ContentError) as error:
+        texts.check(content)
+    assert where in str(error.value) and 'it.toml' in str(error.value), 'message without the file or the section: %s' % error.value
 
 
 # ---------- articles: each file's header ----------
@@ -123,6 +284,21 @@ REFUSED = {
     'markup in title': ('an-article.md', GOOD_HEADER.replace('"A title"', '"A [title](https://example.org/)"') + 'Text.\n', 'title'),
     'empty body': ('an-article.md', GOOD_HEADER, 'empty'),
     'cv as text': ('an-article.md', GOOD_HEADER.replace('date = 2026-08-24', 'date = 2026-08-24\ncv = "yes"') + 'Text.\n', 'cv'),
+    # the refusals that had no test before ADR 16
+    'not a markdown file': ('notes.txt', GOOD_HEADER + 'Text.\n', '.md'),
+    'header never closed': ('an-article.md', GOOD_HEADER[:-4] + 'Text.\n', 'closes the header'),
+    'invalid TOML': ('an-article.md', GOOD_HEADER.replace('date = 2026-08-24', 'date = 2026-08-24 x') + 'Text.\n', 'TOML'),
+    'empty title': ('an-article.md', GOOD_HEADER.replace('"A title"', '"  "') + 'Text.\n', 'title'),
+    'updated before date': ('an-article.md', GOOD_HEADER.replace('date = 2026-08-24', 'date = 2026-08-24\nupdated = 2026-08-23') + 'Text.\n',
+                            'updated'),
+    'updated in the future': ('an-article.md', GOOD_HEADER.replace('date = 2026-08-24', 'date = 2026-08-24\nupdated = 2026-11-28') + 'Text.\n',
+                              'future'),
+    'linkedin not an article': ('an-article.md', GOOD_HEADER.replace('date = 2026-08-24', 'date = 2026-08-24\nlinkedin = "https://example.org/"')
+                                + 'Text.\n', 'linkedin'),
+    'summary not a table': ('an-article.md', GOOD_HEADER.split('[summary]')[0] + 'summary = "Summary."\n+++\nText.\n', 'summary'),
+    'summary in another language': ('an-article.md', GOOD_HEADER.replace('it = "Riassunto."', 'it = "Riassunto."\nfr = "Résumé."') + 'Text.\n',
+                                    'summary.fr'),
+    'not a language tag': ('an-article.md', GOOD_HEADER + '[x]{lang=Latin}\n', 'lang'),
 }
 
 
@@ -132,6 +308,12 @@ def test_build_refuses_a_bad_article(tmp_path, case):
     with pytest.raises(articles.ArticleError) as error:
         load_one(tmp_path, text, name)
     assert name in str(error.value) and field in str(error.value), 'message without the file or the field: %s' % error.value
+
+
+def test_build_refuses_a_folder_without_articles(tmp_path):
+    with pytest.raises(articles.ArticleError) as error:
+        articles.load(str(tmp_path), TODAY)
+    assert 'no article' in str(error.value)
 
 
 def test_build_refuses_more_than_two_articles_in_the_cv(tmp_path):

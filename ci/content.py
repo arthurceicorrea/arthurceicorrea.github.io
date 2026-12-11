@@ -1,0 +1,142 @@
+"""The site's texts: reads src/content/<language>.toml and checks them, and checks the addresses and
+the anchors of the pages built from them (ADR 16, ADR 18).
+
+Used by ci/build.py. Every problem raises ContentError, with a message that names the file and the
+key, or the address; the build stops with it and publishes nothing. Nothing is repaired.
+
+- Parity between the languages (missing): every key in pt.toml exists in the other three, with a
+  value of the same type, also inside the items of lists, and the lists have the same length.
+  Extra keys in another language are allowed (for example, a note that only one language has).
+- No empty text (empty): a text made only of spaces is refused in every language, pt.toml
+  included, except those in EMPTY_ALLOWED, which are empty on purpose.
+- The translated addresses ([<table>] path) are lowercase letters without accents, digits and hyphens.
+- One page per address (unique_addresses), and one section per anchor in each language
+  (unique_anchors), the anchors the templates write themselves included.
+"""
+import os
+import re
+import tomllib
+
+# The languages, pt.toml first: it is the reference of the parity check.
+CODES = ('pt', 'en', 'es', 'it')
+REFERENCE = 'pt'
+# Texts that are empty on purpose: (language, key). On the English list and home page, the sentence
+# saying the articles are written in English does not show.
+EMPTY_ALLOWED = {('en', 'articles.written_in')}
+# Anchors the templates write themselves, outside the [sections] tables: the "Skip to content"
+# link's target and the top of the page.
+FIXED_ANCHORS = {'content', 'top'}
+ADDRESS = re.compile(r'[a-z0-9]+(-[a-z0-9]+)*')
+
+
+class ContentError(Exception):
+    """A problem in the texts or in the addresses; the message names the file and the key."""
+
+
+def kind(value):
+    """The kind of a TOML value, as the messages name it."""
+    if isinstance(value, dict):
+        return 'a table'
+    if isinstance(value, list):
+        return 'a list'
+    if isinstance(value, str):
+        return 'a text'
+    if isinstance(value, bool):  # before int: in Python, a bool is also an int
+        return 'true or false'
+    if isinstance(value, (int, float)):
+        return 'a number'
+    return 'a date'
+
+
+def missing(reference, other, path=''):
+    """What is missing from other, compared with reference (pt.toml): keys, list items, and values of
+    another kind (a text where pt.toml has a list, for example). Extra keys in other are allowed."""
+    if kind(reference) != kind(other):
+        return ['%s should be %s, as in pt.toml, and is %s' % (path, kind(reference), kind(other))]
+    if isinstance(reference, dict):
+        found = []
+        for key, value in reference.items():
+            where = path + '.' + key if path else key
+            found += missing(value, other[key], where) if key in other else ['missing %s' % where]
+        return found
+    if isinstance(reference, list):
+        if len(other) != len(reference):
+            return ['%s has %d items in pt.toml and %d here' % (path, len(reference), len(other))]
+        return [problem for i, (a, b) in enumerate(zip(reference, other, strict=True)) for problem in missing(a, b, '%s[%d]' % (path, i + 1))]
+    return []
+
+
+def empty(value, path=''):
+    """The keys whose text is empty or only spaces, also inside tables and lists."""
+    if isinstance(value, dict):
+        return [found for key, v in value.items() for found in empty(v, path + '.' + key if path else key)]
+    if isinstance(value, list):
+        return [found for i, v in enumerate(value) for found in empty(v, '%s[%d]' % (path, i + 1))]
+    return [path] if isinstance(value, str) and not value.strip() else []
+
+
+def check(content):
+    """Refuses texts missing in a language, of another kind, or empty, and repeated anchors."""
+    problems = ['src/content/%s.toml: %s' % (code, problem)
+                for code in CODES if code != REFERENCE for problem in missing(content[REFERENCE], content[code])]
+    problems += ['src/content/%s.toml: %s is empty' % (code, key)
+                 for code in CODES for key in empty(content[code]) if (code, key) not in EMPTY_ALLOWED]
+    if problems:
+        raise ContentError('Texts with a problem (every key in pt.toml must exist in the other languages, '
+                           'with a value of the same kind, and no text may be empty):\n  ' + '\n  '.join(problems))
+    unique_anchors(content)
+
+
+def load(folder):
+    """The texts of the four languages, by code, already checked."""
+    content = {}
+    for code in CODES:
+        with open(os.path.join(folder, code + '.toml'), 'rb') as f:
+            try:
+                content[code] = tomllib.load(f)
+            except tomllib.TOMLDecodeError as error:
+                raise ContentError('src/content/%s.toml is not valid TOML: %s' % (code, error)) from None
+    check(content)
+    return content
+
+
+def translated_address(content, table):
+    """A translated address: each language defines it in [<table>] path, for example /pt/privacidade/."""
+    paths = {}
+    for code in CODES:
+        name = content[code][table]['path']
+        if not ADDRESS.fullmatch(name):
+            raise ContentError('src/content/%s.toml: [%s] path = %r: use only lowercase letters without accents, digits and hyphens'
+                               % (code, table, name))
+        paths[code] = '%s/%s/' % (code, name)
+    return paths
+
+
+def unique_addresses(pages):
+    """Refuses two pages at one address. pages: {page name: [address, ...]}, the addresses after the domain."""
+    owners = {}
+    for name, addresses in pages.items():
+        for address in addresses:
+            owners.setdefault(address, []).append(name)
+    repeated = ['/%s: %s' % (address, ', '.join(names)) for address, names in owners.items() if len(names) > 1]
+    if repeated:
+        raise ContentError('Two pages at one address (check the [<table>] path keys in src/content/ and the '
+                           'articles\' slugs):\n  ' + '\n  '.join(repeated))
+
+
+def unique_anchors(content):
+    """Refuses two sections with one anchor ([sections.<name>] id) in a language, or a section with
+    an anchor the templates already use."""
+    problems = []
+    for code in CODES:
+        seen = {anchor: 'the templates' for anchor in FIXED_ANCHORS}
+        for name, section in content[code]['sections'].items():
+            anchor = section.get('id')
+            if anchor is None:
+                continue
+            if anchor in seen:
+                problems.append('src/content/%s.toml: [sections.%s] id = %r, already the anchor of %s'
+                                % (code, name, anchor, seen[anchor]))
+            seen.setdefault(anchor, '[sections.%s]' % name)
+    if problems:
+        raise ContentError('Two sections with one anchor:\n  ' + '\n  '.join(problems))
