@@ -1,6 +1,6 @@
 # 11. Articles in Markdown, in English, built by the same script
 
-- Status: accepted
+- Status: accepted; superseded in part by [ADR 17](0017-articles-and-research-written-in-obsidian.md) (the header, the slug, images) and [ADR 18](0018-the-build-split-into-modules.md) (the trigger of about 800 lines)
 - Date: 2026-11-27; context corrected the same day (the first article); amended the same day (the language of a passage, and the essay leaving LinkedIn; then, at stage 14, the article page's navigation)
 - Extends: [ADR 5](0005-jinja2-and-toml-instead-of-a-site-generator.md)
 

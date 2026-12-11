@@ -24,13 +24,12 @@ Ideas not yet triaged, one per line: date, idea, origin.
 
 - 2026-12-03: say on each article page and in the feed (Atom `<rights>`) that the article is under CC BY 4.0, since the licence now covers the articles. From stage A, item 6.
 - 2026-12-03: drop the W3C validator's filter for `interpolate-size` and `allow-discrete` from the pipeline, the `Makefile` and `make.ps1`; vnu 26.11.28 no longer reports them. From stage A, noticed while running the validator on Windows.
-- 2026-12-10: under [ADR 15](adr/0015-english-throughout-the-repository.md), stage C's planned front-matter field `publicar` would be named `publish`; it is not built yet, but Obsidian notes may already use it. From stage F.
 - 2026-12-10: in `infra/README.md`, load the credentials for `terraform plan` and `apply` with `op read` from 1Password instead of pasting them into `Read-Host`. From the credential rotation, where the local checks already did so.
 - 2026-12-11: an SSH key kept in 1Password (its SSH agent) for git over SSH and for signing commits, instead of HTTPS with an OAuth token. From the credential rotation, suggested by 1Password when adding a key on GitHub.
 
 ## Queue
 
-In progress: none. Next: B.
+In progress: B.
 
 Stages A to D come from the project review of 2026-12-01, which recommended reforming the current base rather than starting over, and follow Arthur's priorities: first what unblocks the ideas, then publishing from Obsidian, then projects from GitHub. Stage E gathers stages 16 to 20 of the previous plan and the aesthetic adjustments; it can be done after A, in any order, interleaved with the others.
 
@@ -45,17 +44,41 @@ Stages A to D come from the project review of 2026-12-01, which recommended refo
 
 **Exit criterion:** a list of deliberately planted defects, written in the stage itself, is caught in full by the tests. At a minimum it includes: a parity check that never reports anything missing; the home page with two articles instead of three; a project without its summary; a project without Arthur's role; Italian dates in the English format; the page without the "Skip to content" link; focus without an outline; the portfolio showing only two projects.
 
+**The planted defects**, written when the stage was opened, on 2026-12-11 ([ADR 16](adr/0016-content-that-comes-from-outside.md)). Each is one small edit that must make at least one test fail. The first eight are the minimum above; the other nine prove the rules this stage adds.
+
+| # | Defect | The edit |
+|---|---|---|
+| 1 | The parity check never reports anything missing | `missing()` returns an empty list |
+| 2 | The home page with two articles instead of three | `HOME_ARTICLES = 2` |
+| 3 | A project without its summary | the summary taken out of `src/page.html` |
+| 4 | A project without Arthur's role | the role taken out of `src/page.html` |
+| 5 | Italian dates in the English format | `format = "{month} {day}, {year}"` in `it.toml` |
+| 6 | The page without the "Skip to content" link | the link taken out of `src/layout.html` |
+| 7 | Focus without an outline | `outline: none` in `:focus-visible` |
+| 8 | The portfolio showing only two projects | the projects' loop cut at two |
+| 9 | An empty text in one language | a text set to `""` in `it.toml` |
+| 10 | A wrong type in one language | a list written as text in `it.toml` |
+| 11 | A phone number in an article, in a format the old check missed | international, landline, separated by spaces |
+| 12 | A phone number outside the page's text | in a description in the `<head>`, and a `tel:` link |
+| 13 | A published address removed | an article and its line in `tests/published.txt` deleted together |
+| 14 | Two pages at one address | `[privacy] path = "articoli"` in `it.toml` |
+| 15 | Two sections with one anchor | the skills section's `id` set to the projects' |
+| 16 | The "Skip to content" link to a target that does not exist | `href="#main"` |
+| 17 | An education entry missing from the page | the education loop cut at one |
+
+`ci/defects.py` keeps this table as code and plants the defects one at a time, in a temporary copy, reporting each as caught or missed. It runs by hand, not in the pipeline, since each defect needs a full build; a fast test in every pull request checks that each defect can still be planted, so a template change that would make one silently inapplicable fails in the pull request that made it.
+
 ### C. Articles and research from Obsidian
 
 **Goal:** Arthur writes in Obsidian and publishes with one command and one pull request, without creating files in the repository by hand. Research goes into the same collection as the articles, under the same rules.
 
 **What changes**
-1. Articles as a collection: a YAML header, the way Obsidian writes it; `slug` as a field, no longer the file name; the fields `kind` (article or research), `category`, `tags` and `publicar`; the build split by responsibility as it grows.
+1. Articles as a collection: a YAML header, the way Obsidian writes it; `slug` as a field, no longer the file name; the fields `kind` (article or research), `category`, `tags` and `publish` ([ADR 17](adr/0017-articles-and-research-written-in-obsidian.md)); the build split by responsibility as it grows.
 2. The body: footnotes, code highlighting and images with mandatory alternative text; *wikilinks* converted into links, and the rest of Obsidian's own syntax refused with file and line; the body tests adjusted for this; the two current articles migrated without changing address.
 3. The body components (tables, figures, notes, code) and the category label, within the tokens and the typographic rule of [ADR 9](adr/0009-cinzel-only-where-the-page-is-an-inscription.md); the recipe for the fonts, which today are subsets with no record of how they were made.
-4. The importer, `ci/obsidian.py`, which reads only one publishing folder, ignores every note without `publicar: true`, runs the text through the personal-data detector and opens the pull request; in `CLAUDE.md`, a section on the summaries and translations done while writing.
+4. The importer, `ci/obsidian.py`, which reads only one publishing folder, ignores every note without `publish: true`, runs the text through the personal-data detector and opens the pull request; in `CLAUDE.md`, a section on the summaries and translations done while writing.
 
-**Exit criterion:** a text written in Obsidian goes live only through the command and the pull request, with no file created by hand; and a test proves that a note without `publicar: true`, in the same folder, stays out.
+**Exit criterion:** a text written in Obsidian goes live only through the command and the pull request, with no file created by hand; and a test proves that a note without `publish: true`, in the same folder, stays out.
 
 ### D. Projects from GitHub
 

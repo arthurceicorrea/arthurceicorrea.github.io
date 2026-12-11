@@ -1,0 +1,59 @@
+# 17. Articles and research written in Obsidian
+
+- Status: accepted
+- Date: 2026-12-11
+- Supersedes, in part: [ADR 11](0011-articles-in-markdown-in-english-built-by-the-same-script.md) (the TOML header, the file name as the address, and images refused)
+- Related: [ADR 12](0012-proportionality-nothing-heavier-without-a-concrete-trigger.md), [ADR 15](0015-english-throughout-the-repository.md), [ADR 16](0016-content-that-comes-from-outside.md)
+
+## Context
+
+[ADR 11](0011-articles-in-markdown-in-english-built-by-the-same-script.md) made each article a Markdown file in the repository, `src/articles/<slug>.md`, whose name is its address, with a TOML header between `+++` lines. The owner writes in Obsidian, which stores notes as Markdown with a YAML header between `---` lines (its "properties"), names each file after the note's title, and has syntax of its own: links between notes (`[[note]]`), embeds (`![[note]]`), callouts (`> [!note]`), highlights (`==text==`), comments (`%%text%%`) and block references (`^id`).
+
+Stage C of the [roadmap](../ROADMAP.md) has the owner publish from Obsidian with one command and one pull request, without creating files in the repository by hand, and puts research in the same collection as the articles. That changes four things ADR 11 decided: the header's format, where the address comes from, what the body may contain, and how a text enters the repository. [ADR 16](0016-content-that-comes-from-outside.md) says how imported content is treated; this record says what an article is from now on.
+
+## Decision
+
+**The header is YAML, as Obsidian writes it**, between `---` lines, read with PyYAML's safe loader (pinned, added in stage C): no YAML tags, no objects, only text, numbers, dates, booleans, lists and tables. The build checks the type of each field, so YAML's surprises (an unquoted `no` read as false, a date read as a date) are refused with a message, not published. The fields, in English ([ADR 15](0015-english-throughout-the-repository.md)):
+
+| Field | Required | What it is |
+|---|---|---|
+| `title` | yes | the title, in English, with the language of passages marked as before |
+| `slug` | yes | the address, `/en/articles/<slug>/`; lowercase letters, digits and hyphens |
+| `date`, `updated` | `date` yes | publication and revision dates, as before |
+| `kind` | yes | `article` or `research` |
+| `category` | yes | one category, from a list kept in the repository |
+| `tags` | no | a list of tags |
+| `summary` | yes | a table with the summary in `en`, `pt`, `es` and `it`, as before |
+| `publish` | yes | `true` for the note to be imported; any note without it stays out |
+| `cv`, `linkedin` | no | as before |
+
+**The slug is a field, no longer the file name.** The file in the vault keeps its title as its name. The slug must be unique across the collection, articles and research alike, which share one address space, `/en/articles/<slug>/`; the build refuses two notes with the same slug ([ADR 16](0016-content-that-comes-from-outside.md)). A published slug still never changes, and `tests/published.txt` only grows. The two current articles keep their addresses: their slug is their current file name.
+
+**The body is CommonMark, as before, with what research needs**, each piece from a pinned plugin or library, rendered by the build, with no JavaScript on the page:
+
+- footnotes, from the footnote plugin of mdit-py-plugins, already pinned;
+- code highlighted at build time, with classes styled in the site's CSS (no `style=` attribute, [ADR 2](0002-content-security-policy-in-a-meta-tag-with-self.md));
+- images, served by the site itself, with alternative text required; the build refuses an image without it, or one that is not in the repository ([ADR 4](0004-no-third-party-resources-and-no-analytics.md));
+- links between notes, `[[note]]` and `[[note|text]]`, converted into links to the article with that note's slug. A link to a note that is not published is refused, since it would lead nowhere.
+
+**The rest of Obsidian's syntax is refused, with the file and the line**: embeds, callouts, highlights, comments, block references and tags written in the body. Refusing is safer than passing it through as text: a comment (`%%…%%`) is usually something its author meant to keep private.
+
+**A note enters the repository only through the importer**, `ci/obsidian.py`, run on the owner's machine. It reads one publishing folder of the vault and nothing else, ignores every note without `publish: true`, runs the personal-data detector on what it copies, writes the files into `src/articles/` and opens a pull request. The pull request and the **Validate** check stay the only way to the site ([ADR 6](0006-one-pull-request-per-change-with-required-pipeline.md)).
+
+**What ADR 11 decided and this record does not touch still holds:** Markdown rendered by markdown-it-py with raw HTML escaped, the language of passages as the only markup in the title, articles in English with their summaries in four languages, the article page and the lists, the Atom feed and its `tag:` identifiers.
+
+## Alternatives considered
+
+- **Keep TOML, and convert in the importer.** The build would not change, but the note in Obsidian and the file in the repository would be two formats of the same text, and fixing a typo in the repository would mean converting back.
+- **A YAML subset parsed by hand.** No new package, but YAML is larger than it looks (quoting, multi-line text, lists in two styles), and a hand-written parser would fail where Obsidian writes something valid.
+- **`publicar`, the name the roadmap first used.** Notes may already carry it, but every other name in the repository is in English ([ADR 15](0015-english-throughout-the-repository.md)); a note is renamed once.
+- **Separate addresses for research**, such as `/en/research/<slug>/`. A second list, a second address space and its tests, for a distinction the `kind` field already shows on the page. It can come later, with its own record, if research grows apart from articles.
+- **Obsidian Publish.** Already weighed in [ADR 12](0012-proportionality-nothing-heavier-without-a-concrete-trigger.md): it would not keep the domain, the visual identity and the security policy together.
+
+## Consequences
+
+- Writing is done in Obsidian; the repository receives files only from the importer, and a note stays private until its header says `publish: true`.
+- One package is added in stage C (PyYAML), and possibly one for highlighting, both pinned. The image processing that ADR 11 named as a reason to revisit the choice of a generator does not happen: images are copied as they are, and only their presence and alternative text are checked.
+- The two current articles are migrated to the YAML header in stage C, without changing address; the tests in `tests/published.txt` prove it.
+- A note that uses Obsidian syntax the site does not render is refused, and the owner rewrites that passage; the list of what is refused is in the importer and in the build, with a test for each.
+- Revisit this record when a text is to be translated (ADR 11's condition still holds), or when research needs a page of its own.
