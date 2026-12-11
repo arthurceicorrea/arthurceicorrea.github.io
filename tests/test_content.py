@@ -15,7 +15,8 @@ refuses, with a message that names the file and the field, each problem it must 
 than two articles marked for the CV), and that the page of an article
 also published on LinkedIn carries the line "Originally published on LinkedIn". Finally, that a
 quotation opening the text becomes the epigraph, with its source, and that the reading time is the
-number of words divided by 230, rounded up.
+number of words divided by 230, rounded up. And that each planted defect of ci/defects.py can still be planted:
+its texts occur exactly once in their files, and the tests that must catch it exist.
 
 Usage: python -m pytest tests/test_content.py
 """
@@ -426,3 +427,22 @@ def test_published_list_only_grows():
     before = [line.strip() for line in on_main.splitlines() if line.strip() and not line.startswith('#')]
     gone = [address for address in before if address not in helpers.published()]
     assert not gone, 'tests/published.txt lost addresses that are published on main: %s; a published address never disappears' % gone
+
+
+# ---------- the planted defects can still be planted (ci/defects.py) ----------
+
+import defects  # noqa: E402 -- ci/ is on the path above
+
+
+@pytest.mark.parametrize('row', defects.DEFECTS, ids=lambda row: row.number)
+def test_planted_defect_can_still_be_planted(row):
+    """Each row of ci/defects.py: every edit's text occurs exactly once in its file, so a change that would make
+    the defect silently inapplicable fails here, in the pull request that made it; and its tests exist."""
+    problems = defects.plant_problems(row, helpers.REPO)
+    for test in row.tests:
+        name, _, function = test.partition('::')
+        if not os.path.isfile(os.path.join(helpers.REPO, name)):
+            problems.append('%s does not exist' % name)
+        elif function and not re.search(r'^def %s\(' % re.escape(function), open(os.path.join(helpers.REPO, name), encoding='utf-8').read(), flags=re.M):
+            problems.append('%s has no test %s' % (name, function))
+    assert not problems, 'ci/defects.py, defect %s (%s): %s' % (row.number, row.title, '; '.join(problems))
