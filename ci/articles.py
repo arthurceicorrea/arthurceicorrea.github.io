@@ -43,7 +43,8 @@ The build stops, with a message that names the file and the field, if: the file 
 follow the slug rule; title, date or one of the four summaries is missing; a summary is empty;
 the date is invalid or in the future; there is an unknown field; the body has a level-1 heading
 (the title comes from the header), an image (outside this stage), a link that is not https, or a
-passage marked with any attribute besides lang; or if more than two articles have cv = true.
+passage marked with any attribute besides lang; if more than two articles have cv = true; or if the
+folder has no article, since the home page shows the newest one.
 """
 import datetime
 import math
@@ -260,6 +261,8 @@ def load(folder, today):
             slug=slug, title=title, title_html=title_html, date=date, updated=updated, modified=updated or date, linkedin=linkedin, cv=cv,
             summary=summary, path=FOLDER + slug + '/', lang='en', html=Markup(html), epigraph=quote, text=text,  # noqa: S704 -- rendered by markdown-it, escaped
             words=count, minutes=reading_minutes(count)))
+    if not found:
+        raise ArticleError('src/articles/: no article; the home page shows the newest one')
     marked = [a.slug for a in found if a.cv]
     if len(marked) > CV_MAX:
         raise ArticleError('src/articles/: %d articles with cv = true (%s); the CV takes %d at most'
