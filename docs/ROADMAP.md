@@ -30,44 +30,9 @@ Ideas not yet triaged, one per line: date, idea, origin.
 
 ## Queue
 
-In progress: B.
+In progress: none; the next stage is Arthur's choice at triage.
 
 Stages A to D come from the project review of 2026-12-01, which recommended reforming the current base rather than starting over, and follow Arthur's priorities: first what unblocks the ideas, then publishing from Obsidian, then projects from GitHub. Stage E gathers stages 16 to 20 of the previous plan and the aesthetic adjustments; it can be done after A, in any order, interleaved with the others.
-
-### B. A safety net for content not written by hand
-
-**Goal:** before the site takes in texts and data by import, the tests catch what today only human review catches.
-
-**What changes**
-1. Build and content rules: a broader personal-data detector (phone numbers in more formats), applied to the whole HTML and to the feed; `tests/published.txt` may only grow relative to the one on `main`; a test for each build refusal that has none today; address and identifier collisions refused by the build itself; the parity check between languages refuses empty text and a wrong type.
-2. Tests: negative cases for the parity check (an item that disappears in one language must be caught); the portfolio content (projects, education, skills, dates written out) checked on the page, not only in the CV; visible focus and the "Skip to content" link tested; a test site with forged content, to exercise the rules that depend on the amount of content, such as the limit of three articles on the home page.
-3. The ADRs before the code: content that comes from outside (the security model stops assuming that Arthur writes everything); the revision of [ADR 11](adr/0011-articles-in-markdown-in-english-built-by-the-same-script.md) for the Obsidian workflow; the build split into modules, in place of ADR 11's 800-line trigger.
-
-**Exit criterion:** a list of deliberately planted defects, written in the stage itself, is caught in full by the tests. At a minimum it includes: a parity check that never reports anything missing; the home page with two articles instead of three; a project without its summary; a project without Arthur's role; Italian dates in the English format; the page without the "Skip to content" link; focus without an outline; the portfolio showing only two projects.
-
-**The planted defects**, written when the stage was opened, on 2026-12-11 ([ADR 16](adr/0016-content-that-comes-from-outside.md)). Each is one small edit that must make at least one test fail. The first eight are the minimum above; the other nine prove the rules this stage adds.
-
-| # | Defect | The edit |
-|---|---|---|
-| 1 | The parity check never reports anything missing | `missing()` returns an empty list |
-| 2 | The home page with two articles instead of three | `HOME_ARTICLES = 2` |
-| 3 | A project without its summary | the summary taken out of `src/page.html` |
-| 4 | A project without Arthur's role | the role taken out of `src/page.html` |
-| 5 | Italian dates in the English format | `format = "{month} {day}, {year}"` in `it.toml` |
-| 6 | The page without the "Skip to content" link | the link taken out of `src/layout.html` |
-| 7 | Focus without an outline | `outline: none` in `:focus-visible` |
-| 8 | The portfolio showing only two projects | the projects' loop cut at two |
-| 9 | An empty text in one language | a text set to `""` in `it.toml` |
-| 10 | A wrong type in one language | a list written as text in `it.toml` |
-| 11 | A phone number in an article, in a format the old check missed | international, landline, separated by spaces |
-| 12 | A phone number outside the page's text | in a description in the `<head>`, and a `tel:` link |
-| 13 | A published address removed | an article and its line in `tests/published.txt` deleted together |
-| 14 | Two pages at one address | `[privacy] path = "articoli"` in `it.toml` |
-| 15 | Two sections with one anchor | the skills section's `id` set to the projects' |
-| 16 | The "Skip to content" link to a target that does not exist | `href="#main"` |
-| 17 | An education entry missing from the page | the education loop cut at one |
-
-`ci/defects.py` keeps this table as code and plants the defects one at a time, in a temporary copy, reporting each as caught or missed. It runs by hand, not in the pipeline, since each defect needs a full build; a fast test in every pull request checks that each defect can still be planted, so a template change that would make one silently inapplicable fails in the pull request that made it.
 
 ### C. Articles and research from Obsidian
 
@@ -132,3 +97,4 @@ Ideas turned down at triage, one per line: date, idea, reason. None so far.
 - Stages 0 to 15: the site's redesign, from 2026-11-16 to 2026-11-30, recorded in [`PLAN.md`](PLAN.md).
 - Stage A, a working base, on 2026-12-03: the Dependabot updates (#35, #36); development on Windows (`.gitattributes`, `make.ps1`, Lighthouse only in the pipeline, the sitemap test fixed); the pipeline on Python 3.14 and Node 26; tokens off the disk, separate concurrency groups, each secret in its own step, the Terraform plan with credentials only on `main` ([ADR 14](adr/0014-terraform-plan-with-credentials-only-on-main.md)) and a dependency audit; Ruff; and the licences, MIT for the code and CC BY 4.0 for the articles (#43). Exit criterion met: `make.ps1` setup, lint, build and test pass on Arthur's Windows machine, with Java 17 or later given by `-Java`.
 - Stage F, English throughout the repository, on 2026-12-10 (#51): everything in the repository in English but the site's content in Portuguese, Spanish and Italian ([ADR 15](adr/0015-english-throughout-the-repository.md)), including the job and workflow names, the `content` and `top` ids, the Terraform names and `PLAN.md`; the ruleset now requires **Validate**. Exit criterion met: the search for Portuguese finds only content and proper names, `_site/` differs only in the comments that reach the assets and the renamed ids, and the tests pass.
+- Stage B, a safety net for content not written by hand, on 2026-12-11 (#54, #55, #56, #57, #58): ADRs 16, 17 and 18 (content from outside as untrusted input, articles written in Obsidian, the build split into modules); `ci/content.py`, whose parity check refuses empty texts and wrong types, and which refuses two pages at one address and two sections with one anchor, each refusal tested; a phone detector with more formats over every published file, and `tests/published.txt` that may only grow compared with `main`'s; the portfolio, the dates written out per language, the "Skip to content" link and visible focus checked on the page and in the browser; the build taking its folders as arguments, and a site with four forged articles (`tests/test_forged.py`). Exit criterion met: the 17 planted defects written in the stage, kept as code in `ci/defects.py` (20 rows, defects 11 and 12 split by format and place), are all caught by the tests, as the run pasted in #58 shows; a test in every pull request checks that each can still be planted.
