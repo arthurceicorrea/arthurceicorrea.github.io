@@ -72,7 +72,7 @@ jobs:
         run: git fetch --no-tags --depth=1 origin main
 
       - name: Static validation (CSP, HTML, links, languages, structured data, privacy)
-        run: python -m pytest tests/test_content.py tests/test_static.py
+        run: python -m pytest tests/test_content.py tests/test_static.py tests/test_forged.py
 
       - name: The W3C's official HTML validator (Nu Html Checker)
         # The validator does not know interpolate-size and transition-behavior (allow-discrete) yet, recent CSS

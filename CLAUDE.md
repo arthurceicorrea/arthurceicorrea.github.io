@@ -16,7 +16,7 @@ A static site in four languages (pt-BR, en, es, it), published to GitHub Pages o
 - Install: `make setup` (the dependencies in `ci/requirements.txt` and, with `npm ci`, those in `ci/package-lock.json`)
 - Check the code style: `make lint` (Ruff on `ci/` and `tests/`, with the rules in `ci/ruff.toml`; Stylelint, ESLint and Prettier on `src/css/` and `src/js/`). To fix the formatting: `ci/node_modules/.bin/prettier --write "src/css/**/*.css" "src/js/**/*.js"`.
 - Build: `make build` (runs `python ci/build.py` and generates `_site/`)
-- Test: `make test`, after `make build`. In the workflow's order, it runs pytest on `tests/test_content.py` and `tests/test_static.py`, the W3C validator (needs Java), and pytest on `tests/test_browser.py` and `tests/test_a11y.py`. Lighthouse only runs in the pipeline.
+- Test: `make test`, after `make build`. In the workflow's order, it runs pytest on `tests/test_content.py`, `tests/test_static.py` and `tests/test_forged.py`, the W3C validator (needs Java), and pytest on `tests/test_browser.py` and `tests/test_a11y.py`. Lighthouse only runs in the pipeline.
 - A single test: `python -m pytest -k name` (for example, `-k csp`).
 - View the site: `make serve` (at http://localhost:8000/)
 - Where only `python3` exists, add `PYTHON=python3` to the command.
