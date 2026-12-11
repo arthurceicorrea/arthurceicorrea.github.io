@@ -1,7 +1,7 @@
-"""The planted defects of stage B (docs/ROADMAP.md, ADR 16): each one planted alone, to see the tests catch it.
+"""The planted defects of stage B (ADR 16): each one planted alone, to see the tests catch it.
 
-DEFECTS is the roadmap's table as code. Each row is one small, deliberate defect: the edits that plant it
-(a file, a text that must occur in it exactly once, and what replaces it; or a file deleted), whether
+DEFECTS is the table written in stage B of docs/ROADMAP.md, kept here as code once the stage was done
+(#58). Each row is one small, deliberate defect: the edits that plant it (a file, a text that must occur in it exactly once, and what replaces it; or a file deleted), whether
 the site must be built before the tests run, and the tests that must catch it. For each row, in turn,
 this script makes a temporary git worktree of HEAD, plants the defect there, builds the site if the row
 asks for it (without the CVs), runs the row's tests and reports:

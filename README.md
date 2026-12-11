@@ -158,7 +158,7 @@ python -m pytest --collect-only -q                # list the tests without runni
 python -m pytest --site OTHER_FOLDER              # test another build instead of _site/
 ```
 
-**The planted defects.** `python ci/defects.py` plants each defect of stage B's table ([`docs/ROADMAP.md`](docs/ROADMAP.md)) alone, in a temporary git worktree of `HEAD`, builds the site if needed, runs the tests that must catch it and reports each as caught, missed or could not plant. It runs by hand, since it takes some minutes; `tests/test_content.py` checks on every pull request that each defect can still be planted.
+**The planted defects.** `python ci/defects.py` plants each defect of the table written in stage B of the [roadmap](docs/ROADMAP.md), now kept in the script itself, alone, in a temporary git worktree of `HEAD`, builds the site if needed, runs the tests that must catch it and reports each as caught, missed or could not plant. It runs by hand, since it takes some minutes; `tests/test_content.py` checks on every pull request that each defect can still be planted.
 
 When a test fails, pytest prints a block per failure, starting with the test name, and at the end a `short test summary info` with one line per failure: `FAILED <file>::<test>[<item>] - <message>`. The message, in Portuguese, says what is wrong and where, for example `pt/index.html, linha 130: link externo precisa de target="_blank" rel="noopener noreferrer" (...)`. To run only that test again, copy its name after `python -m pytest`.
 
