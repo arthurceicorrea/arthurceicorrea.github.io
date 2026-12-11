@@ -67,6 +67,10 @@ jobs:
       - name: Build the site (the home page and a page per language)
         run: python ci/build.py
 
+      - name: Fetch main (the published addresses only grow, compared with main's list)
+        # The checkout brings only the commit under test; the tests compare tests/published.txt with main's (ADR 16).
+        run: git fetch --no-tags --depth=1 origin main
+
       - name: Static validation (CSP, HTML, links, languages, structured data, privacy)
         run: python -m pytest tests/test_content.py tests/test_static.py
 
