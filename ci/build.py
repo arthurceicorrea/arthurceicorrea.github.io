@@ -43,8 +43,12 @@ The build is split into modules, one per responsibility (ADR 18): ci/content.py 
 parity, the addresses and anchors), ci/articles.py (the articles and the feed), and this script, which
 still holds the rest and calls them in order. A part leaves this script when a stage changes it.
 
-Usage: python ci/build.py   (from the repository root; creates or recreates _site/)
+Usage: python ci/build.py [--content FOLDER] [--articles FOLDER] [--out FOLDER] [--no-cv]
+  (from the repository root; creates or recreates the output folder, by default _site/). The folders
+  default to the repository's: src/content/, src/articles/ and _site/. --no-cv skips printing the CVs,
+  and with them Chrome; the tests use these to build a site with forged content (ADR 18).
 """
+import argparse
 import datetime
 import functools
 import http.server
@@ -126,18 +130,18 @@ def time_tag(day, edition):
     return Markup('<time datetime="%s">%s</time>') % (day.isoformat(), long_date(day, edition))
 
 
-def load_content():
-    """The texts of the four languages, checked by ci/content.py."""
-    return texts.load(os.path.join(SRC, 'content'))
+def load_content(folder=None):
+    """The texts of the four languages, checked by ci/content.py; by default, those in src/content/."""
+    return texts.load(folder or os.path.join(SRC, 'content'))
 
 
 def edition(code, content):
     return namespace(dict(content[code], code=code, tag=TAGS[code]))
 
 
-def render(env, template, path, folder=OUT, **context):
+def render(env, template, path, folder=None, **context):
     text = env.get_template(template).render(**context)
-    target = os.path.join(folder, path)
+    target = os.path.join(folder or OUT, path)
     os.makedirs(os.path.dirname(target), exist_ok=True)
     with open(target, 'w', encoding='utf-8', newline='\n') as f:
         f.write(text)
@@ -361,11 +365,23 @@ def cvs(content, posts, table):
             server.shutdown()
 
 
-def main():
+def arguments(argv=None):
+    parser = argparse.ArgumentParser(description='Builds the published folder from the repository.')
+    parser.add_argument('--content', default=os.path.join(SRC, 'content'), help='the language files (default: src/content)')
+    parser.add_argument('--articles', default=os.path.join(SRC, 'articles'), help='the articles (default: src/articles)')
+    parser.add_argument('--out', default=OUT, help='where the site is written (default: _site)')
+    parser.add_argument('--no-cv', dest='cv', action='store_false', help='skip printing the CVs, and Chrome')
+    return parser.parse_args(argv)
+
+
+def main(argv=None):
+    global OUT  # the output folder, read by the functions that write the site
+    options = arguments(argv)
+    OUT = os.path.abspath(options.out)
     try:
-        content = load_content()
+        content = load_content(options.content)
         # today in São Paulo's time zone: an article dated today in Brazil is not refused as future
-        posts = articles.load(os.path.join(SRC, 'articles'), datetime.datetime.now(articles.ZONE).date())
+        posts = articles.load(options.articles, datetime.datetime.now(articles.ZONE).date())
         table = page_table(content, posts)
     except texts.ContentError as error:
         sys.exit(str(error))
@@ -383,13 +399,14 @@ def main():
     with open(os.path.join(OUT, 'version.txt'), 'w', encoding='utf-8', newline='\n') as f:
         f.write(version + '\n')
     pages(content, day, table, posts)
-    cvs(content, posts, table)
+    if options.cv:
+        cvs(content, posts, table)
     sitemap(table, posts)
     with open(os.path.join(OUT, 'feed.xml'), 'w', encoding='utf-8', newline='\n') as f:
         f.write(articles.feed(posts, BASE, content[DEFAULT]['articles']['feed_title']))
     count = sum(len(files) for _, _, files in os.walk(OUT))
-    print('Site built in _site/: %d files, with the pages %s; version %s, updated on %s.' % (
-        count, ', '.join('/' + entry.paths[code] for entry in table.values() for code in entry.built), version[:7], day.isoformat()))
+    print('Site built in %s: %d files, with the pages %s; version %s, updated on %s.' % (
+        OUT, count, ', '.join('/' + entry.paths[code] for entry in table.values() for code in entry.built), version[:7], day.isoformat()))
 
 
 if __name__ == '__main__':

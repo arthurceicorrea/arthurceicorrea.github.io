@@ -1,0 +1,209 @@
+"""The planted defects of stage B (ADR 16): each one planted alone, to see the tests catch it.
+
+DEFECTS is the table written in stage B of docs/ROADMAP.md, kept here as code once the stage was done
+(#58). Each row is one small, deliberate defect: the edits that plant it (a file, a text that must occur in it exactly once, and what replaces it; or a file deleted), whether
+the site must be built before the tests run, and the tests that must catch it. For each row, in turn,
+this script makes a temporary git worktree of HEAD, plants the defect there, builds the site if the row
+asks for it (without the CVs), runs the row's tests and reports:
+
+  caught          at least one of the row's tests failed;
+  missed          they all passed: the defect would reach production;
+  could not plant an edit's text is not in its file exactly once, or the file is missing;
+  error           the build or pytest stopped for another reason (the message says which).
+
+Before the rows, it runs every row's tests once on HEAD as it is, with nothing planted: they must pass,
+or a "caught" would mean nothing. It plants on HEAD, not on the working folder: commit first.
+
+It runs by hand, not in the pipeline, since each row needs a worktree and most need a build (some
+minutes in all). tests/test_content.py checks on every pull request that each row can still be planted,
+so a change that would make a row silently inapplicable fails in the pull request that made it.
+
+Usage: python ci/defects.py [NUMBER ...]   (from the repository root; with numbers, only those rows)
+"""
+import os
+import subprocess
+import sys
+import tempfile
+import types
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DELETE = None  # an edit whose old and new texts are DELETE deletes the file
+
+# The tests, by file and function: every parameter of a function runs.
+STATIC = 'tests/test_static.py::'
+CONTENT = 'tests/test_content.py::'
+BROWSER = 'tests/test_browser.py::'
+PORTFOLIO_PROJECTS = STATIC + 'test_portfolio_shows_every_project_with_every_field'
+PHONE_TEST = STATIC + 'test_no_phone_number_in_published_file'
+ARTICLE = 'src/articles/built-like-a-production-system.md'
+ARTICLE_SENTENCE = 'The first version went live on November 16, 2026, hosted on GitHub Pages.'
+SKIP_LINK = ('<a class="skip" href="#content">\n{% for e in editions %}\n  <span class="t" lang="{{ e.tag }}">{{ e.ui.skip }}</span>\n'
+             '{% endfor %}\n</a>\n')
+
+
+def defect(number, title, edits, tests, build=True):
+    return types.SimpleNamespace(number=number, title=title, edits=edits, tests=tests, build=build)
+
+
+DEFECTS = [
+    defect('1', 'The parity check never reports anything missing',
+           [('ci/content.py', '    if kind(reference) != kind(other):\n', '    return []\n    if kind(reference) != kind(other):\n')],
+           [CONTENT + 'test_parity_check_reports'], build=False),
+    defect('2', 'The home page with two articles instead of three',
+           [('ci/build.py', 'HOME_ARTICLES = 3\n', 'HOME_ARTICLES = 2\n')],
+           ['tests/test_forged.py'], build=False),
+    defect('3', 'A project without its summary',
+           [('src/page.html', '        <p>{{ p.summary }}</p>\n', '')],
+           [PORTFOLIO_PROJECTS]),
+    defect('4', "A project without Arthur's role",
+           [('src/page.html', '            <dt>{{ e.ui.role }}</dt>\n            <dd>{{ p.role }}</dd>\n', '')],
+           [PORTFOLIO_PROJECTS]),
+    defect('5', 'Italian dates in the English format',
+           [('src/content/it.toml', 'format = "{day} {month} {year}"', 'format = "{month} {day}, {year}"')],
+           [STATIC + 'test_every_date_is_written_out_in_the_page_language', STATIC + 'test_list_shows_a_known_date_in_its_language']),
+    defect('6', 'The page without the "Skip to content" link',
+           [('src/layout.html', SKIP_LINK, '')],
+           [STATIC + 'test_skip_link_is_the_first_link_and_leads_to_the_content', BROWSER + 'test_first_tab_focuses_the_visible_skip_link',
+            BROWSER + 'test_enter_on_the_skip_link_moves_focus_to_the_content']),
+    defect('7', 'Focus without an outline',
+           [('src/css/base.css', '    outline: 2px solid var(--gold-hi);\n    outline-offset: 3px;\n', '    outline: none;\n')],
+           [BROWSER + 'test_every_focused_element_has_a_visible_outline']),
+    defect('8', 'The portfolio showing only two projects',
+           [('src/page.html', '{% for p in e.projects %}', '{% for p in e.projects[:2] %}')],
+           [PORTFOLIO_PROJECTS]),
+    defect('9', 'An empty text in one language',
+           [('src/content/it.toml', 'text = "Tirocinio o posizione junior in DevOps, IA applicata e sicurezza"', 'text = ""')],
+           [CONTENT + 'test_no_text_is_empty', CONTENT + 'test_build_accepts_the_texts'], build=False),
+    defect('10', 'A wrong type in one language',
+           [('src/content/it.toml', 'craft = ["DevOps", "IA applicata", "Sicurezza"]', 'craft = "DevOps"')],
+           [CONTENT + 'test_texts_are_complete', CONTENT + 'test_build_accepts_the_texts'], build=False),
+    defect('11a', 'A phone number in an article: international, separated by spaces',
+           [(ARTICLE, ARTICLE_SENTENCE, ARTICLE_SENTENCE + ' Call +55 11 91234 5678.')],
+           [PHONE_TEST]),
+    defect('11b', 'A phone number in an article: a landline with the area code in parentheses',
+           [(ARTICLE, ARTICLE_SENTENCE, ARTICLE_SENTENCE + ' Call (11) 3123-4567.')],
+           [PHONE_TEST]),
+    defect('11c', 'A phone number in an article: another country',
+           [(ARTICLE, ARTICLE_SENTENCE, ARTICLE_SENTENCE + ' Call +1 415 555 0100.')],
+           [PHONE_TEST]),
+    defect('12a', "A phone number outside the page's text: in the description in the <head>",
+           [('src/content/it.toml', 'Progetti, competenze e curriculum."', 'Progetti, competenze e curriculum. Tel. 11 91234-5678."')],
+           [PHONE_TEST]),
+    defect('12b', "A phone number outside the page's text: a tel: link",
+           [('src/page.html', '<dd>{{ mail(e) }}</dd>', '<dd>{{ mail(e) }} <a href="tel:+551131234567">{{ e.contact.email }}</a></dd>')],
+           [PHONE_TEST]),
+    defect('13', 'A published address removed',
+           [('src/articles/from-purism-to-prudence.md', DELETE, DELETE),
+            ('tests/published.txt', '/en/articles/from-purism-to-prudence/\n', '')],
+           [CONTENT + 'test_published_list_only_grows'], build=False),
+    defect('14', 'Two pages at one address',
+           [('src/content/it.toml', 'path = "privacy"', 'path = "articoli"')],
+           [CONTENT + 'test_build_accepts_the_page_table'], build=False),
+    defect('15', 'Two sections with one anchor',
+           [('src/content/it.toml', '[sections.skills]\nid = "competenze"', '[sections.skills]\nid = "progetti"')],
+           [CONTENT + 'test_build_accepts_the_texts'], build=False),
+    defect('16', 'The "Skip to content" link to a target that does not exist',
+           [('src/layout.html', '<a class="skip" href="#content">', '<a class="skip" href="#main">')],
+           [STATIC + 'test_skip_link_is_the_first_link_and_leads_to_the_content']),
+    defect('17', 'An education entry missing from the page',
+           [('src/page.html', '{% for entry in e.education %}', '{% for entry in e.education[:1] %}')],
+           [STATIC + 'test_portfolio_shows_every_education_entry']),
+]
+
+
+def read(folder, name):
+    with open(os.path.join(folder, name), encoding='utf-8', newline='') as f:
+        return f.read()
+
+
+def plant_problems(row, folder=ROOT):
+    """Why a row cannot be planted in folder: each edit's file must exist and its old text occur there exactly once."""
+    problems = []
+    for name, old, _new in row.edits:
+        if not os.path.isfile(os.path.join(folder, name)):
+            problems.append('%s does not exist' % name)
+        elif old is not DELETE and read(folder, name).count(old) != 1:
+            problems.append('%s has the text %r %d times, not once' % (name, old[:60], read(folder, name).count(old)))
+    return problems
+
+
+def plant(row, folder):
+    for name, old, new in row.edits:
+        target = os.path.join(folder, name)
+        if old is DELETE:
+            os.remove(target)
+            continue
+        text = read(folder, name).replace(old, new)
+        with open(target, 'w', encoding='utf-8', newline='') as f:
+            f.write(text)
+
+
+def run(command, folder):
+    return subprocess.run(command, cwd=folder, capture_output=True, text=True, encoding='utf-8', errors='replace',  # noqa: S603 -- fixed commands
+                          stdin=subprocess.DEVNULL)
+
+
+def worktree():
+    folder = tempfile.mkdtemp(prefix='defect-')
+    os.rmdir(folder)  # git creates it
+    made = run(['git', 'worktree', 'add', '--detach', '--quiet', folder, 'HEAD'], ROOT)
+    if made.returncode:
+        sys.exit('Could not make a git worktree: %s' % made.stderr.strip())
+    return folder
+
+
+def remove(folder):
+    run(['git', 'worktree', 'remove', '--force', folder], ROOT)
+
+
+def check(row, folder, build, tests):
+    """Builds if asked and runs the tests: (status, detail)."""
+    if build:
+        built = run([sys.executable, 'ci/build.py', '--no-cv'], folder)
+        if built.returncode:
+            return 'error', 'the build stopped: %s' % (built.stderr.strip().splitlines() or ['?'])[-1]
+    ran = run([sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider', *tests], folder)
+    failed = [line.split(' ', 1)[1].split(' - ')[0] for line in ran.stdout.splitlines() if line.startswith(('FAILED ', 'ERROR '))]
+    last = (ran.stdout.strip().splitlines() or ['?'])[-1]
+    if ran.returncode == 0:
+        return 'passed', last
+    if ran.returncode == 1:
+        return 'failed', '%d failed, e.g. %s' % (len(failed), failed[0] if failed else last)
+    return 'error', 'pytest stopped (%d): %s' % (ran.returncode, last)
+
+
+def main(argv):
+    rows = [row for row in DEFECTS if not argv or row.number in argv]
+    if run(['git', 'status', '--porcelain'], ROOT).stdout.strip():
+        print('Note: the working folder has changes that are not committed; the defects are planted on HEAD without them.\n')
+    folder = worktree()
+    try:
+        tests = list(dict.fromkeys(test for row in rows for test in row.tests))
+        status, detail = check(None, folder, True, tests)
+    finally:
+        remove(folder)
+    print('Nothing planted (HEAD as it is): the tests %s. %s\n' % (status, detail))
+    if status != 'passed':
+        sys.exit('The tests must pass with nothing planted before a defect can be said to be caught.')
+    results = []
+    for row in rows:
+        problems = plant_problems(row)
+        if problems:
+            result, detail = 'could not plant', '; '.join(problems)
+        else:
+            folder = worktree()
+            try:
+                plant(row, folder)
+                status, detail = check(row, folder, row.build, row.tests)
+            finally:
+                remove(folder)
+            result = {'failed': 'caught', 'passed': 'missed'}.get(status, 'error')
+        results.append(result)
+        print('%-4s %-15s %s\n     %s' % (row.number, result, row.title, detail), flush=True)
+    caught = results.count('caught')
+    print('\n%d of %d defects caught.' % (caught, len(rows)))
+    return 0 if caught == len(rows) else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

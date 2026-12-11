@@ -88,7 +88,7 @@ try {
         }
         'test' {
             Assert-JavaVersion
-            Invoke-Tool $Python -m pytest tests/test_content.py tests/test_static.py
+            Invoke-Tool $Python -m pytest tests/test_content.py tests/test_static.py tests/test_forged.py
             Invoke-Tool $Java -jar $Vnu --errors-only --format gnu --skip-non-html --filterpattern $VnuFilter $Site
             Invoke-Tool $Python -m pytest tests/test_browser.py
             Invoke-Tool $Python -m pytest tests/test_a11y.py
