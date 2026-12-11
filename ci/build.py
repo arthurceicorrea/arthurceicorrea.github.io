@@ -1,7 +1,8 @@
 """Builds the published folder (_site) from the repository.
 
-- Reads the texts from src/content/<language>.toml and stops, with a message, if a text is
-  missing: every key in pt.toml must exist in the other three languages.
+- Reads the texts from src/content/<language>.toml (ci/content.py) and stops, with a message, if a
+  text is missing, of another kind or empty, or if two pages or two sections would share an address
+  or an anchor.
 - Builds each page from a template (Jinja2) that extends src/layout.html, which holds the
   <head>, the language switcher and the footer, shared by all of them. The pages are in a
   single table, PAGES: each entry gives the template and the address of each language, and
@@ -38,6 +39,10 @@
 - Fills in the footer the date of the last update (that of the last commit) and the year, and
   writes version.txt with the published commit, which the monitoring checks on the live site.
 
+The build is split into modules, one per responsibility (ADR 18): ci/content.py (the texts, their
+parity, the addresses and anchors), ci/articles.py (the articles and the feed), and this script, which
+still holds the rest and calls them in order. A part leaves this script when a stage changes it.
+
 Usage: python ci/build.py   (from the repository root; creates or recreates _site/)
 """
 import datetime
@@ -50,13 +55,13 @@ import subprocess
 import sys
 import tempfile
 import threading
-import tomllib
 import types
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from markupsafe import Markup
 
 import articles
+import content as texts
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, '_site')
@@ -121,34 +126,9 @@ def time_tag(day, edition):
     return Markup('<time datetime="%s">%s</time>') % (day.isoformat(), long_date(day, edition))
 
 
-def missing(reference, other, path=''):
-    """Keys of reference (pt.toml) missing from other, also inside the items of lists.
-    Extra keys in other are allowed (for example, a note that only one language has)."""
-    if isinstance(reference, dict):
-        if not isinstance(other, dict):
-            return ['%s should be a table' % path]
-        found = []
-        for key, value in reference.items():
-            where = path + '.' + key if path else key
-            found += missing(value, other[key], where) if key in other else ['missing %s' % where]
-        return found
-    if isinstance(reference, list):
-        if not isinstance(other, list) or len(other) != len(reference):
-            return ['%s has %d items in pt.toml and %s here' % (path, len(reference), len(other) if isinstance(other, list) else 'none')]
-        return [problem for i, (a, b) in enumerate(zip(reference, other, strict=True)) for problem in missing(a, b, '%s[%d]' % (path, i + 1))]
-    return []
-
-
 def load_content():
-    content = {}
-    for code in TAGS:
-        with open(os.path.join(SRC, 'content', code + '.toml'), 'rb') as f:
-            content[code] = tomllib.load(f)
-    problems = ['src/content/%s.toml: %s' % (code, problem)
-                for code in TAGS if code != 'pt' for problem in missing(content['pt'], content[code])]
-    if problems:
-        sys.exit('Missing texts (every key in pt.toml must exist in the other languages):\n  ' + '\n  '.join(problems))
-    return content
+    """The texts of the four languages, checked by ci/content.py."""
+    return texts.load(os.path.join(SRC, 'content'))
 
 
 def edition(code, content):
@@ -168,18 +148,6 @@ def same_address(path):
     return {code: '%s/%s' % (code, path) for code in TAGS}
 
 
-def translated_address(content, table):
-    """A translated address: each language defines it in [<table>] path, for example /pt/privacidade/.
-    Stops, with a message, if the address is not lowercase without accents, and hyphens."""
-    paths = {}
-    for code in TAGS:
-        name = content[code][table]['path']
-        if not re.fullmatch(r'[a-z0-9]+(-[a-z0-9]+)*', name):
-            sys.exit('src/content/%s.toml: [%s] path = %r: use only lowercase letters without accents, digits and hyphens' % (code, table, name))
-        paths[code] = '%s/%s/' % (code, name)
-    return paths
-
-
 def page_table(content, posts):
     """The single table of the pages with content. Each entry is a page in the four languages, one
     edition per language, and gives:
@@ -195,12 +163,13 @@ def page_table(content, posts):
     An article is an entry of its own, in English only (built), with no versions in other languages
     (versions=False): paths says, for the other languages, where the switcher leads (the language's
     list); text holds the article's own title and description, and post, the article.
-    From it come the build, the canonical address, the language versions (hreflang) and the sitemap."""
+    From it come the build, the canonical address, the language versions (hreflang) and the sitemap.
+    Raises texts.ContentError if two pages would share an address."""
     page = functools.partial(types.SimpleNamespace, built=tuple(TAGS), versions=True, post=None)
-    lists = translated_address(content, 'articles')
+    lists = texts.translated_address(content, 'articles')
     if lists[DEFAULT] != articles.FOLDER:
-        sys.exit('src/content/%s.toml: [articles] path should lead to /%s, where ci/articles.py publishes the articles'
-                 % (DEFAULT, articles.FOLDER))
+        raise texts.ContentError('src/content/%s.toml: [articles] path should lead to /%s, where ci/articles.py publishes the articles'
+                                 % (DEFAULT, articles.FOLDER))
     table = {
         # the portfolio: the home page and /pt/, /en/, /es/, /it/
         'portfolio': page(template='page.html', paths=same_address(''), text='meta', image=None, alt='meta', home=True),
@@ -208,7 +177,7 @@ def page_table(content, posts):
         'gratiarum': page(template='gratiarum.html', paths=same_address(GRATIARUM), text='gratiarum',
                           image=GRATIARUM_IMAGE, alt='gratiarum', home=False),
         # the privacy page: the address translated, defined in each language file; the preview is the portfolio's
-        'privacy': page(template='privacy.html', paths=translated_address(content, 'privacy'), text='privacy',
+        'privacy': page(template='privacy.html', paths=texts.translated_address(content, 'privacy'), text='privacy',
                         image=None, alt='meta', home=False),
         # the article lists: the address translated; the preview is the portfolio's
         'articles': page(template='articles.html', paths=lists, text='articles', image=None, alt='meta', home=False),
@@ -219,6 +188,7 @@ def page_table(content, posts):
             template='article.html', paths=dict(lists, **{DEFAULT: post.path}), built=(DEFAULT,), versions=False,
             text={'title': '%s — Arthur Cei Corrêa' % post.title, 'description': post.summary[DEFAULT]},
             image=None, alt='meta', home=False, post=post)
+    texts.unique_addresses({name: [entry.paths[code] for code in entry.built] for name, entry in table.items()})
     return table
 
 
@@ -392,14 +362,15 @@ def cvs(content, posts, table):
 
 
 def main():
-    content = load_content()
     try:
+        content = load_content()
         # today in São Paulo's time zone: an article dated today in Brazil is not refused as future
         posts = articles.load(os.path.join(SRC, 'articles'), datetime.datetime.now(articles.ZONE).date())
+        table = page_table(content, posts)
+    except texts.ContentError as error:
+        sys.exit(str(error))
     except articles.ArticleError as error:
         sys.exit('Article with a problem: %s' % error)
-    if not posts:
-        sys.exit('src/articles/ has no article; the home page shows the newest one')
     if os.path.isdir(OUT):
         shutil.rmtree(OUT)
     os.makedirs(OUT)
@@ -411,7 +382,6 @@ def main():
     version = os.environ.get('GITHUB_SHA') or git('rev-parse', 'HEAD') or 'local'
     with open(os.path.join(OUT, 'version.txt'), 'w', encoding='utf-8', newline='\n') as f:
         f.write(version + '\n')
-    table = page_table(content, posts)
     pages(content, day, table, posts)
     cvs(content, posts, table)
     sitemap(table, posts)
