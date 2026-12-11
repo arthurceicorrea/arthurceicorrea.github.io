@@ -25,7 +25,11 @@ identical in the four languages. Every page in sitemap.xml is in the tests' list
 robots.txt, sitemap.xml, the published version, the bold font (EB Garamond semibold), no phone number in any
 published file (the whole HTML of the pages, the feed, the contact card and the other text files) or in the CVs (ADR 16), and the generated CVs: all four exist, carry the page's texts in their language
 (summary, education and experience, projects, skills, languages and the essay's summary), fit in
-two pages and number the pages in the CV's language.
+two pages and number the pages in the CV's language. The portfolio's own content, read here again from
+each language file: every project field, education entry, skill group, language and glance item on its
+language's page, with the exact number of entries; every date written out in the page's language, with
+the months and the order written in this file; and the "Skip to content" link, first on every page with
+content, leading to <main id="content">.
 
 Tests that apply to several pages, links or files run once for each; the item appears in brackets
 in the test's name, for example test_local_file_exists[pt/index.html:142:/cv/...].
@@ -295,11 +299,6 @@ def test_listed_articles_are_by_the_author(name):
 def test_home_page_is_english_and_marked_to_redirect():
     assert '<html lang="en" data-home>' in page('index.html').raw, \
         'index.html: the home page must start with <html lang="en" data-home>, which the language script uses to redirect'
-
-
-def test_skip_link_target_exists():
-    body = page('index.html').body
-    assert '#content' not in body or ' id="content"' in body, 'index.html: the "Skip to content" link points to #content, which does not exist'
 
 
 @pytest.mark.parametrize('code', list(CODES))
@@ -1513,3 +1512,159 @@ def test_home_section_says_articles_are_in_english(name):
         assert not any(sentence in text for sentence in WRITTEN_IN.values()), '%s: the English section does not say the articles are in English' % name
     else:
         assert WRITTEN_IN[code] in text, '%s: the sentence "%s" is missing from the section' % (name, WRITTEN_IN[code])
+
+
+# ---------- the portfolio on the page (ADR 16) ----------
+# Each language file, read here again and not by the build, must be on the portfolio page of its
+# language entry by entry, field by field and with the exact number of entries. A template that
+# drops a field or cuts a loop short fails here, not only in the CV.
+
+PORTFOLIO_PAGES = {'index.html': 'en', **{name: code for name, (code, tag) in LANGUAGE_PAGES.items()}}
+on_each_portfolio = pytest.mark.parametrize('name, code', list(PORTFOLIO_PAGES.items()))
+
+
+@functools.lru_cache(maxsize=None)
+def language_file(code):
+    import tomllib
+    with open(os.path.join(helpers.REPO, 'src', 'content', code + '.toml'), 'rb') as f:
+        return tomllib.load(f)
+
+
+@functools.lru_cache(maxsize=None)
+def unescaped_body(name):
+    return html.unescape(page(name).body)
+
+
+def portfolio_section(name, code, key):
+    """The HTML of a section of the portfolio, found by its id in the language file, or by its title
+    for the one that has no id (the languages); '' if it is not there."""
+    section = language_file(code)['sections'][key]
+    if 'id' in section:
+        pattern = r'<section class="sec" id="%s">(.*?)</section>' % re.escape(section['id'])
+    else:
+        pattern = r'<section class="sec">\s*<h2>%s</h2>(.*?)</section>' % re.escape(section['title'])
+    found = re.search(pattern, unescaped_body(name), flags=re.S)
+    return found.group(1) if found else ''
+
+
+def entries(section):
+    return re.findall(r'<article class="entry">(.*?)</article>', section, flags=re.S)
+
+
+def pairs(html_text):
+    """The (term, description) pairs of the description lists in a piece of HTML, in order."""
+    return [(dt.strip(), dd.strip()) for dt, dd in re.findall(r'<dt>(.*?)</dt>\s*<dd>(.*?)</dd>', html_text, flags=re.S)]
+
+
+def link_or_text(dd):
+    """A description that is a link stands for its address; any other, for its text."""
+    found = re.match(r'<a href="([^"]+)"', dd)
+    return found.group(1) if found else dd
+
+
+@on_each_portfolio
+def test_portfolio_shows_every_project_with_every_field(name, code):
+    c = language_file(code)
+    found = entries(portfolio_section(name, code, 'projects'))
+    assert len(found) == len(c['projects']), \
+        '%s: the page shows %d projects; %s.toml has %d' % (name, len(found), code, len(c['projects']))
+    ui = c['ui']
+    problems = []
+    for i, (p, entry) in enumerate(zip(c['projects'], found, strict=True), 1):
+        for field, piece in (('title', '<h3>%s</h3>' % p['title']), ('meta', '<p class="meta">%s</p>' % p['meta']),
+                             ('summary', '<p>%s</p>' % p['summary'])):
+            if piece not in entry:
+                problems.append('projects[%d].%s' % (i, field))
+        expected = [(ui['stack'], p['stack']), (ui['repository'], p.get('repo') or p['repo_note']),
+                    (ui['problem'], p['problem']), (ui['role'], p['role'])]
+        shown = [(dt, link_or_text(dd)) for dt, dd in pairs(entry)]
+        if shown != expected:
+            problems.append('projects[%d]: stack, repository, problem and role %s, expected %s' % (i, shown, expected))
+    assert not problems, '%s: missing or wrong on the page: %s' % (name, problems)
+
+
+@on_each_portfolio
+def test_portfolio_shows_every_education_entry(name, code):
+    education = language_file(code)['education']
+    found = entries(portfolio_section(name, code, 'education'))
+    assert len(found) == len(education), \
+        '%s: the page shows %d education entries; %s.toml has %d' % (name, len(found), code, len(education))
+    problems = ['education[%d].%s' % (i, field) for i, (e, entry) in enumerate(zip(education, found, strict=True), 1)
+                for field, piece in (('title', '<h3>%s</h3>' % e['title']), ('meta', '<p class="meta">%s</p>' % e['meta']),
+                                     ('text', '<p>%s</p>' % e['text']))
+                if piece not in entry]
+    assert not problems, '%s: missing or wrong on the page: %s' % (name, problems)
+
+
+@on_each_portfolio
+def test_portfolio_shows_every_skill_group(name, code):
+    expected = [(g['name'], g['items']) for g in language_file(code)['skills']['groups']]
+    shown = pairs(portfolio_section(name, code, 'skills'))
+    assert shown == expected, '%s: the skill groups on the page are %s; %s.toml has %s' % (name, shown, code, expected)
+
+
+@on_each_portfolio
+def test_portfolio_shows_every_language(name, code):
+    expected = [(item['name'], item['level']) for item in language_file(code)['languages']['items']]
+    shown = pairs(portfolio_section(name, code, 'languages'))
+    assert shown == expected, '%s: the languages on the page are %s; %s.toml has %s' % (name, shown, code, expected)
+
+
+@on_each_portfolio
+def test_portfolio_shows_every_glance_item(name, code):
+    expected = [(g['term'], g['text']) for g in language_file(code)['intro']['glance']]
+    found = re.search(r'<dl class="facts pair glance">(.*?)</dl>', unescaped_body(name), flags=re.S)
+    shown = pairs(found.group(1)) if found else []
+    assert shown == expected, '%s: the glance on the page is %s; %s.toml has %s' % (name, shown, code, expected)
+
+
+# ---------- dates written out ----------
+# The months and the order of each language are written here, not read from the language files, so a
+# wrong format in one file (an Italian date in the English order) fails.
+
+MONTHS = {
+    'pt': ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'],
+    'en': ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+    'es': ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'],
+    'it': ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'],
+}
+DATE_ORDER = {'pt': '{day} de {month} de {year}', 'en': '{month} {day}, {year}', 'es': '{day} de {month} de {year}', 'it': '{day} {month} {year}'}
+# The publication date of "From Purism to Prudence", 2026-08-24, as each list must show it.
+AUGUST_24 = {'pt': '24 de agosto de 2026', 'en': 'August 24, 2026', 'es': '24 de agosto de 2026', 'it': '24 agosto 2026'}
+
+
+def written_out(day, code):
+    return DATE_ORDER[code].format(day=day.day, month=MONTHS[code][day.month - 1], year=day.year)
+
+
+@pytest.mark.parametrize('code', list(CODES))
+def test_written_out_matches_the_samples(code):
+    assert written_out(datetime.date(2026, 8, 24), code) == AUGUST_24[code]
+
+
+@pytest.mark.parametrize('name', [n for n, tag in PAGES.items() if tag])
+def test_every_date_is_written_out_in_the_page_language(name):
+    code = TAG_CODES[PAGES[name]]
+    stamps = re.findall(r'<time datetime="(\d{4}-\d{2}-\d{2})">([^<]*)</time>', page(name).raw)
+    wrong = [(day, text) for day, text in stamps if text != written_out(datetime.date.fromisoformat(day), code)]
+    assert stamps and not wrong, '%s: dates not written out in %s: %s' % (name, code, wrong or 'no <time> at all')
+
+
+@pytest.mark.parametrize('name', list(LIST_PAGES))
+def test_list_shows_a_known_date_in_its_language(name):
+    code = TAG_CODES[PAGES[name]]
+    expected = '<time datetime="2026-08-24">%s</time>' % AUGUST_24[code]
+    assert expected in page(name).raw, '%s: %s is missing' % (name, expected)
+
+
+# ---------- the "Skip to content" link ----------
+
+
+@pytest.mark.parametrize('name', [n for n, tag in PAGES.items() if tag])
+def test_skip_link_is_the_first_link_and_leads_to_the_content(name):
+    links = [a for tag, a, line in page(name).tags if tag == 'a']
+    first = links[0] if links else {}
+    assert first.get('class') == 'skip' and first.get('href') == '#content', \
+        '%s: the first link should be the "Skip to content" link, <a class="skip" href="#content">; it is %s' % (name, first)
+    targets = [tag for tag, a, line in page(name).tags if a.get('id') == 'content']
+    assert targets == ['main'], '%s: the link should lead to the <main id="content">; elements with that id: %s' % (name, targets)
