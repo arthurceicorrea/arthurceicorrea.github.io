@@ -17,14 +17,16 @@ Not managed here, done by hand: buying the domain, DNSSEC (DNS → Settings), th
 
 ## Credentials
 
-Two of each, so the pipeline can only read ([ADR 10](../docs/adr/0010-cloudflare-in-front-of-github-pages-managed-by-terraform.md)):
+Two of each, so the pipeline can only read ([ADR 10](../docs/adr/0010-cloudflare-in-front-of-github-pages-managed-by-terraform.md)). All four are kept in 1Password, in the vault `arthurceicorrea.dev`, one item per credential, named after it:
 
 | Used by | Cloudflare token (`CLOUDFLARE_API_TOKEN`) | R2 key for the state (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`) |
 |---|---|---|
-| the pipeline, `terraform plan` | `terraform-ci-read`: six permissions, Read, this zone only; repository secret `CLOUDFLARE_API_TOKEN` | `tfstate-ci-read`: Object Read only, this bucket only; secrets `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` |
-| Arthur, `terraform apply` | `terraform-arthur-edit`: the same six, Edit; only in his password manager | `tfstate-arthur-write`: Object Read & Write, this bucket only; only in his password manager |
+| the pipeline, `terraform plan` | `terraform-ci-read`: account token; six permissions, Read, this zone only; expires after a year; repository secret `CLOUDFLARE_API_TOKEN` | `tfstate-ci-read`: account token; Object Read only, this bucket only; expires after a year; secrets `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` |
+| Arthur, `terraform apply` | `terraform-arthur-edit`: user token; the same six, Edit; expires after 90 days; only in 1Password | `tfstate-arthur-write`: user token; Object Read & Write, this bucket only; expires after 90 days; only in 1Password |
 
-The six permissions, all on the zone `arthurceicorrea.dev`: Zone, DNS, Zone Settings, Zone Transform Rules, Dynamic URL Redirects, Bot Management.
+The six permissions, all on the zone `arthurceicorrea.dev`, as the dashboard names them: Zone, DNS, Zone Settings, Transform Rules, Single Redirect (formerly Dynamic URL Redirects), Bot Management. No client IP filtering.
+
+Each 1Password item is an API Credential. A Cloudflare token goes in the field `credential`; an R2 key's Access Key ID goes in `username` and its Secret Access Key in `credential`. The R2 token's own value (`cfut…`) is not kept. So the references are `op://arthurceicorrea.dev/terraform-ci-read/credential`, `op://arthurceicorrea.dev/tfstate-ci-read/username`, and so on. The expiry date goes in the item's expiry field, so 1Password warns before it.
 
 Never write a token or key to a file in this folder. Set them as environment variables for the session only.
 
@@ -79,6 +81,15 @@ If the plan on your machine differs from the one in the run on `main`, stop: som
 
 Then a last pull request changes the site's address everywhere in the repository and makes the live check verify the headers.
 
-## Renewing a token
+## Renewing a credential
 
-`terraform-ci-read` expires a year after it was created (around 2027-11-25), `terraform-arthur-edit` after 90 days. Create a new one with the same six permissions on the same zone, replace the repository secret (for the pipeline's token) or your password manager entry (for yours), and delete the old token.
+Each R2 key expires with the Cloudflare token beside it in the table: the pipeline's two a year after they were created (the current ones on 2027-12-10), Arthur's after 90 days (the current ones around 2027-03-10). All four were last replaced on 2026-12-10.
+
+Replace one credential at a time, so the pipeline never breaks:
+
+1. In the dashboard, rename the old one to `<name>-retiring`, changing nothing else, so the old and the new can be told apart.
+2. Create the new one with the old one's name and the same kind (account or user), permissions, resource and expiry as in the table.
+3. Save it in 1Password, as above, before closing the page that shows the value: Cloudflare shows it only once.
+4. Put it where it is used. For the pipeline, from your own terminal: `op read --no-newline "op://arthurceicorrea.dev/terraform-ci-read/credential" | gh secret set CLOUDFLARE_API_TOKEN`; for its R2 key, `username` into `R2_ACCESS_KEY_ID` and `credential` into `R2_SECRET_ACCESS_KEY`, one right after the other. For yours, nothing changes: you paste them from 1Password when you apply.
+5. Check it without seeing it. For the pipeline, run the **Infrastructure** workflow on `main` by hand (Actions → Infrastructure → Run workflow): `terraform init` must configure the backend, and the plan must be the same as in the last run, which shows the credential reads the state and the zone. For yours, run `terraform plan` on your machine, as above, without applying.
+6. Delete `<name>-retiring`. This cannot be undone.
