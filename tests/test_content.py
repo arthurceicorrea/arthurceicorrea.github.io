@@ -202,3 +202,45 @@ def test_article_published_on_linkedin_says_so(tmp_path):
         post=entry.post, **build.shared_context(content, TODAY, table, posts))
     line = 'Originally published on <a href="%s" target="_blank" rel="noopener noreferrer">LinkedIn' % url
     assert line in html and '"sameAs": "%s"' % url in html and 'on <time datetime="2026-08-24">August 24, 2026</time>.' in html
+
+
+# ---------- the personal-data detector (ADR 16) ----------
+
+# Phone numbers the detector must catch, in the formats in use in Brazil and in the international format.
+PHONES = [
+    '+55 11 91234-5678', '+55 (11) 91234-5678', '+5511912345678', '+55 11 3123 4567', '+1 415 555 0100', '+1 (415) 555-0100',
+    '+39 06 1234 5678', '(11) 91234-5678', '(11)91234-5678', '(11) 3123-4567', '11 91234-5678', '11 3123 4567', '11.91234.5678',
+    '91234-5678', '9 1234-5678', '912345678', '<a href="tel:+5511912345678">call</a>', 'TEL:+55',
+]
+# What the site does write and the detector must leave alone: dates, times, versions, references, commits.
+NOT_PHONES = [
+    '2026-08-24', '2026-11-25T00:00:00-03:00', '<time datetime="2026-08-24">24 agosto 2026</time>', 'February 2023 to December 2027',
+    '2023-2027', 'UTC−3', 'Page 1 of 2', 'Jas 1:17', 'Prov 19:14', 'SCG III, 123', 'markdown-it-py 4.3.0', '1766 words, 8 min read',
+    '38894b2', 'b871fe8a5d9c0e1f2a3b4c5d6e7f8091a2b3c4d5', 'tag:arthurceicorrea.dev,2026-11-25:articles', '2nd place, 2025', 'C++ and C#',
+]
+
+
+@pytest.mark.parametrize('text', PHONES)
+def test_detector_finds_the_phone_number(text):
+    assert helpers.phones(text), 'the detector missed a phone number: %r' % text
+
+
+@pytest.mark.parametrize('text', NOT_PHONES)
+def test_detector_leaves_other_numbers_alone(text):
+    assert not helpers.phones(text), 'the detector took %r for a phone number' % helpers.phones(text)
+
+
+# ---------- published addresses only grow (ADR 16) ----------
+
+def test_published_list_only_grows():
+    """Every address in tests/published.txt on main is still in it: a published article is never removed, even with
+    its line. The pipeline fetches main for this; on a machine, git fetch origin main brings it up to date."""
+    import subprocess
+    try:
+        on_main = subprocess.run(['git', 'show', 'origin/main:tests/published.txt'], cwd=helpers.REPO,  # noqa: S607 -- git, with fixed arguments
+                                 stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', check=True).stdout
+    except (OSError, subprocess.CalledProcessError) as error:
+        pytest.fail('could not read tests/published.txt on origin/main (run git fetch origin main): %s' % getattr(error, 'stderr', error))
+    before = [line.strip() for line in on_main.splitlines() if line.strip() and not line.startswith('#')]
+    gone = [address for address in before if address not in helpers.published()]
+    assert not gone, 'tests/published.txt lost addresses that are published on main: %s; a published address never disappears' % gone
