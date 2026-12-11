@@ -22,8 +22,8 @@ with the trail in the list's language, each article, the summary in the list's l
 sentence about English; the feed; the links in the body of the articles (https only, in the same tab, nothing loaded);
 and, on the home page, the newest article. The Latin: every passage marked with lang="la" and
 identical in the four languages. Every page in sitemap.xml is in the tests' list (PAGES). Finally,
-robots.txt, sitemap.xml, the published version, the bold font (EB Garamond semibold), no phone number in the pages, the CVs and the
-contact card, and the generated CVs: all four exist, carry the page's texts in their language
+robots.txt, sitemap.xml, the published version, the bold font (EB Garamond semibold), no phone number in any
+published file (the whole HTML of the pages, the feed, the contact card and the other text files) or in the CVs (ADR 16), and the generated CVs: all four exist, carry the page's texts in their language
 (summary, education and experience, projects, skills, languages and the essay's summary), fit in
 two pages and number the pages in the CV's language.
 
@@ -45,7 +45,7 @@ import pytest
 
 import helpers
 from helpers import (ALLOWED_EXTERNAL, ARTICLE_LISTS, ARTICLE_PAGES, CODES, GRATIARUM, GRATIARUM_PAGES, LANGUAGE_PAGES, LANGS,
-                     LIST_PAGES, LOCALES, PAGES, PHONE, POLICY, PRIVACY, PRIVACY_PAGES, RESOURCE_TAGS, VOID, page)
+                     LIST_PAGES, LOCALES, PAGES, POLICY, PRIVACY, PRIVACY_PAGES, RESOURCE_TAGS, VOID, page)
 
 helpers.require_site()
 
@@ -235,10 +235,23 @@ def test_semibold_font_is_declared_and_exists():
     assert face and strong and magic == b'wOF2', 'EB Garamond semibold is missing: @font-face %s, strong %s, file %r' % (bool(face), bool(strong), magic)
 
 
-@on_every_page
-def test_no_phone_number_in_page_text(name):
-    found = PHONE.search(re.sub(r'<[^>]+>', ' ', page(name).body))
-    assert not found, '%s: there seems to be a phone number in the text: %r' % (name, found.group(0) if found else '')
+def published_text_files():
+    """Every text file in the built site, by its path in the site: the pages, the feed, the sitemap, the contact card..."""
+    found = []
+    for folder, _, names in os.walk(helpers.ROOT):
+        for n in names:
+            if n.endswith(('.html', '.xml', '.txt', '.vcf', '.css', '.js', '.json')):
+                found.append(os.path.relpath(os.path.join(folder, n), helpers.ROOT).replace(os.sep, '/'))
+    return sorted(found)
+
+
+@pytest.mark.parametrize('name', published_text_files())
+def test_no_phone_number_in_published_file(name):
+    """The whole file, head, attributes and structured data included; and its text without the tags, where a number
+    split by markup comes together again (in the feed, the articles' HTML is escaped: it is unescaped first)."""
+    raw = helpers.read(name)
+    found = helpers.phones(raw) + helpers.phones(re.sub(r'<[^>]+>', ' ', html.unescape(raw)))
+    assert not found, '%s: there seems to be a phone number: %s' % (name, found)
 
 
 # ---------- structured data (JSON-LD) ----------
@@ -1044,8 +1057,8 @@ def test_cv_is_readable(name):
 
 @pytest.mark.parametrize('name', helpers.cv_files())
 def test_no_phone_number_in_cv(name):
-    found = PHONE.search(cv_text(name))
-    assert not found, '%s: there seems to be a phone number: %r' % (name, found.group(0) if found else '')
+    found = helpers.phones(cv_text(name))
+    assert not found, '%s: there seems to be a phone number: %s' % (name, found)
 
 
 @pytest.mark.parametrize('name', [n for n in helpers.cv_files() if not n.endswith('-en.pdf')])
@@ -1060,8 +1073,9 @@ def test_vcard_has_name_and_site():
 
 
 def test_no_phone_number_in_vcard():
-    found = PHONE.search(helpers.read('arthur-cei-correa.vcf'))
-    assert not found, 'arthur-cei-correa.vcf: there seems to be a phone number: %r' % (found.group(0) if found else '')
+    card = helpers.read('arthur-cei-correa.vcf')
+    found = helpers.phones(card) + (['TEL'] if re.search(r'(?im)^TEL[;:]', card) else [])
+    assert not found, 'arthur-cei-correa.vcf: there seems to be a phone number: %s' % found
 
 
 # ---------- articles: published addresses ----------
