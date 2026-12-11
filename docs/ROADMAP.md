@@ -26,6 +26,7 @@ Ideas not yet triaged, one per line: date, idea, origin.
 - 2026-12-03: drop the W3C validator's filter for `interpolate-size` and `allow-discrete` from the pipeline, the `Makefile` and `make.ps1`; vnu 26.11.28 no longer reports them. From stage A, noticed while running the validator on Windows.
 - 2026-12-10: in `infra/README.md`, load the credentials for `terraform plan` and `apply` with `op read` from 1Password instead of pasting them into `Read-Host`. From the credential rotation, where the local checks already did so.
 - 2026-12-11: an SSH key kept in 1Password (its SSH agent) for git over SSH and for signing commits, instead of HTTPS with an OAuth token. From the credential rotation, suggested by 1Password when adding a key on GitHub.
+- 2026-12-11: a stage that changes the tests reruns `python ci/defects.py` and puts its output in the pull request, so a test weakened along the way shows up as a missed defect. From stage B, PR 5, where the run is done by hand once.
 
 ## Queue
 
