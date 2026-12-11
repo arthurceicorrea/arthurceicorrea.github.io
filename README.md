@@ -113,9 +113,9 @@ The **Validate** job:
    - joins the styles of `src/css/` into `/assets/site.css` (one `@layer` per file) and copies the scripts of `src/js/` to `/assets/`;
    - prints the four CVs from `src/cv.html` to `/cv/`, with Playwright in Chrome: A4, tagged PDF with an outline, the page texts in each language, and the page numbers in the CV's language; the CV text uses Atkinson Hyperlegible Next, a typeface made for legibility ([ADR 8](docs/adr/0008-cvs-printed-by-the-build-in-a-legible-typeface.md));
    - writes `sitemap.xml` from the same page table, the Atom feed `feed.xml`, and `version.txt`, and fills in the footer date and year from the last commit.
-3. **Static validation** (`tests/test_content.py` and `tests/test_static.py`): every text in all four languages, the exact Content Security Policy, no inline styles or scripts, HTML nesting, unique ids, absolute local paths, safe external links, no third-party resources, structured data, language pages, `robots.txt`, `sitemap.xml`, no phone number in the pages, the CVs or the vCard, and the CVs themselves: all four built, each with its page's texts, at most two pages, page numbers in its language.
+3. **Static validation** (`tests/test_content.py` and `tests/test_static.py`): every text in all four languages, the exact Content Security Policy, no inline styles or scripts, HTML nesting, unique ids, absolute local paths, safe external links, no third-party resources, structured data, language pages, the portfolio's own content on its page (every project field, education entry, skill group, language and glance item, with exact counts), every date written out in its page's language, the "Skip to content" link first on every page, `robots.txt`, `sitemap.xml`, no phone number in the pages, the CVs or the vCard, and the CVs themselves: all four built, each with its page's texts, at most two pages, page numbers in its language.
 4. **W3C HTML validation**: the official Nu Html Checker on every generated page.
-5. **Browser test** (`tests/test_browser.py`): headless Chrome on mobile and desktop widths. Checks the right language shown, the home page sending each visitor to their language page, fonts loaded, no console errors or CSP violations, the language switch, pages without JavaScript, the language chosen by country (simulated time zones), the buttons and the 404 page.
+5. **Browser test** (`tests/test_browser.py`): headless Chrome on mobile and desktop widths. Checks the right language shown, the home page sending each visitor to their language page, fonts loaded, no console errors or CSP violations, the language switch, pages without JavaScript, the language chosen by country (simulated time zones), the buttons, the keyboard (the first Tab on the visible "Skip to content" link, Enter moving to the content, an outline of at least 2px on everything Tab reaches) and the 404 page.
 6. **Accessibility audit** (`tests/test_a11y.py`): axe-core on every page, mobile and desktop. Any WCAG 2.2 A or AA violation fails the run.
 7. **Lighthouse** (`ci/lighthouserc.json`): performance, accessibility, best practices and SEO for each page.
    - Accessibility below 95 or best practices below 90 fail the run.
@@ -144,8 +144,8 @@ The tests are in `tests/` and run with [pytest](https://docs.pytest.org/). Each 
 | File | What it checks | Needs |
 |---|---|---|
 | `tests/test_content.py` | every key of `pt.toml` exists in the other three languages; every article header is complete; the build refuses bad articles | nothing |
-| `tests/test_static.py` | the built HTML and CVs, without a browser: security policy, links, languages, structured data, sitemap, CVs matching the page | `make build` |
-| `tests/test_browser.py` | the site in headless Chrome: languages, redirects, switcher, buttons, 404 | `make build` |
+| `tests/test_static.py` | the built HTML and CVs, without a browser: security policy, links, languages, structured data, sitemap, the portfolio matching each language file, dates, the skip link, CVs matching the page | `make build` |
+| `tests/test_browser.py` | the site in headless Chrome: languages, redirects, switcher, buttons, keyboard and focus, 404 | `make build` |
 | `tests/test_a11y.py` | axe-core accessibility audit, WCAG 2.2 A and AA | `make build`, `make setup` |
 
 ```sh

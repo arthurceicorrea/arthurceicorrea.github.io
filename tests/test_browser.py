@@ -38,6 +38,9 @@ Serves the site's folder locally and checks:
 - after visiting every page, the browser holds no cookie from the site, and localStorage is empty:
   what the privacy page states;
 - the 404 page in the browser's language.
+- the keyboard, on the portfolio in the four languages, a list, the privacy page and an article: the
+  first Tab focuses the "Skip to content" link, visible on the screen, Enter on it moves focus to the
+  <main id="content">, and every element Tab reaches after it has an outline of at least 2px.
 
 Each scenario (page, width, time zone, browser language) is opened only once; the tests check, one
 by one, what was read from it. The scenario appears in brackets in the test's name.
@@ -959,3 +962,59 @@ def test_error_page_fonts_are_loaded(once, browser, site_url, locale, tag):
 def test_error_page_has_no_scroll_or_console_errors(once, browser, site_url, locale, tag):
     s, errors = once(error_page, browser, site_url, locale)
     assert s['overflow'] <= 0 and not errors, '404 with browser %s: horizontal scroll %d px, errors: %s' % (locale, s['overflow'], errors[:3])
+
+
+# ---------- the keyboard: the "Skip to content" link and visible focus ----------
+
+FOCUSED = """() => {
+  const e = document.activeElement, r = e.getBoundingClientRect(), s = getComputedStyle(e);
+  return {tag: e.tagName.toLowerCase(), id: e.id, cls: e.className, href: e.getAttribute('href'),
+          text: (e.innerText || '').trim().slice(0, 40),
+          visible: r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight && s.visibility === 'visible',
+          outline: s.outlineStyle, width: parseFloat(s.outlineWidth)};
+}"""
+KEYBOARD_PAGES = [code + '/' for code in CODES] + ['en/' + PRIVACY['en'], 'it/' + ARTICLE_LISTS['it'], published()[0].lstrip('/')]
+on_keyboard_pages = pytest.mark.parametrize('path', KEYBOARD_PAGES)
+TABS = 80  # at most this many elements are visited after the skip link; the portfolio has fewer than that
+
+
+def keyboard(browser, site_url, path):
+    """Tab from the top of the page: the first element focused, where Enter on it leads, and the
+    outline of each element focused after it, until focus leaves the page or comes back to the start."""
+    ctx, page = open_page(browser, site_url, path, viewport={'width': 1440, 'height': 900})
+    page.keyboard.press('Tab')
+    seen = {'first': page.evaluate(FOCUSED)}
+    page.keyboard.press('Enter')
+    page.wait_for_timeout(200)
+    seen['after_enter'] = page.evaluate(FOCUSED)
+    seen['focused'] = []
+    for _ in range(TABS):
+        page.keyboard.press('Tab')
+        now = page.evaluate(FOCUSED)
+        if now['tag'] == 'body' or now['cls'] == 'skip':
+            break
+        seen['focused'].append(now)
+    ctx.close()
+    return seen
+
+
+@on_keyboard_pages
+def test_first_tab_focuses_the_visible_skip_link(once, browser, site_url, path):
+    first = once(keyboard, browser, site_url, path)['first']
+    assert first['cls'] == 'skip' and first['href'] == '#content' and first['visible'], \
+        '/%s: the first Tab should focus the "Skip to content" link, visible on the screen; it focused %s' % (path, first)
+
+
+@on_keyboard_pages
+def test_enter_on_the_skip_link_moves_focus_to_the_content(once, browser, site_url, path):
+    after = once(keyboard, browser, site_url, path)['after_enter']
+    assert after['tag'] == 'main' and after['id'] == 'content', \
+        '/%s: Enter on the skip link should move focus to <main id="content">; it is on %s' % (path, after)
+
+
+@on_keyboard_pages
+def test_every_focused_element_has_a_visible_outline(once, browser, site_url, path):
+    focused = once(keyboard, browser, site_url, path)['focused']
+    without = ['%s %r: outline %s %spx' % (f['tag'], f['text'] or f['href'], f['outline'], f['width'])
+               for f in focused if f['outline'] == 'none' or f['width'] < 2]
+    assert focused and not without, '/%s: elements focused by Tab without an outline of at least 2px: %s' % (path, without or 'none focused')
