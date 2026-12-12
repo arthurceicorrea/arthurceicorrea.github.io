@@ -1,14 +1,17 @@
-+++
-title = "From Purism to Prudence: Artificial Intelligence and the Right Order of Means"
-date = 2026-08-24
-cv = true
-
-[summary]
-en = "An essay on using AI at work, in the light of the Aristotelian-Thomistic tradition: the instrument serves the intellect, but one should not delegate what one has not yet learned, and AI-suggested code, configurations and pipelines must be read, tested and understood before they reach production."
-pt = "Ensaio sobre o uso de IA no trabalho, à luz da tradição aristotélico-tomista: o instrumento serve ao intelecto, mas não se delega o que ainda não se aprendeu, e o código, as configurações e os pipelines sugeridos por IA devem ser lidos, testados e entendidos antes de chegar à produção."
-es = "Ensayo sobre el uso de la IA en el trabajo, a la luz de la tradición aristotélico-tomista: el instrumento sirve al intelecto, pero no se delega lo que aún no se ha aprendido, y el código, las configuraciones y los pipelines sugeridos por la IA deben leerse, probarse y entenderse antes de llegar a producción."
-it = "Un saggio sull’uso dell’IA nel lavoro, alla luce della tradizione aristotelico-tomista: lo strumento serve l’intelletto, ma non si delega ciò che non si è ancora imparato, e il codice, le configurazioni e le pipeline suggeriti dall’IA vanno letti, testati e compresi prima di arrivare in produzione."
-+++
+---
+title: "From Purism to Prudence: Artificial Intelligence and the Right Order of Means"
+slug: from-purism-to-prudence
+date: 2026-08-24
+kind: article
+category: philosophy-of-technology
+summary:
+  en: "An essay on using AI at work, in the light of the Aristotelian-Thomistic tradition: the instrument serves the intellect, but one should not delegate what one has not yet learned, and AI-suggested code, configurations and pipelines must be read, tested and understood before they reach production."
+  pt: "Ensaio sobre o uso de IA no trabalho, à luz da tradição aristotélico-tomista: o instrumento serve ao intelecto, mas não se delega o que ainda não se aprendeu, e o código, as configurações e os pipelines sugeridos por IA devem ser lidos, testados e entendidos antes de chegar à produção."
+  es: "Ensayo sobre el uso de la IA en el trabajo, a la luz de la tradición aristotélico-tomista: el instrumento sirve al intelecto, pero no se delega lo que aún no se ha aprendido, y el código, las configuraciones y los pipelines sugeridos por la IA deben leerse, probarse y entenderse antes de llegar a producción."
+  it: "Un saggio sull’uso dell’IA nel lavoro, alla luce della tradizione aristotelico-tomista: lo strumento serve l’intelletto, ma non si delega ciò che non si è ancora imparato, e il codice, le configurazioni e le pipeline suggeriti dall’IA vanno letti, testati e compresi prima di arrivare in produzione."
+publish: true
+cv: true
+---
 
 > *[Sapientis est ordinare.]{lang=la}*
 >

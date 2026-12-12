@@ -2,7 +2,7 @@
   PDF CV (Jinja2), one per language, built by ci/build.py with the texts in
   src/content/<language>.toml: the same as the page's (summary, projects, article, skills,
   languages, education and experience) and those in [resume], which only the CV uses. The articles
-  are those marked cv = true in the header (two at most), with the title, the date and the summary
+  are those marked cv: true in the header (two at most), with the title, the date and the summary
   read from src/articles/; a last line gives the address of the article list in the CV's language.
   This HTML is not published: the build opens it in Chrome (Playwright) and publishes only the PDF,
   at /cv/arthur-cei-correa-cv-<language>.pdf. The style is in src/css/cv.css.

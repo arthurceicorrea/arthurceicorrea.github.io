@@ -13,6 +13,8 @@ ruff==0.17.6
 # Build: the page templates (Jinja2, which uses MarkupSafe)
 Jinja2==3.1.6
 MarkupSafe==3.0.4
+# Build: the articles' header in YAML, as Obsidian writes it, read with the safe loader (ADR 17)
+PyYAML==6.0.4
 # Build: the articles' body in Markdown (CommonMark, with mdurl, which it depends on) and, from mdit-py-plugins,
 # only the attrs plugin, to mark the language of a passage
 markdown-it-py==4.3.0

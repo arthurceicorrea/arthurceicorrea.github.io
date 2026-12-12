@@ -6,13 +6,17 @@ check that stops ci/build.py (ci/content.py), here with one test per language: d
 it.toml fails test_texts_are_complete[it] and says which key is missing. The check itself is tested
 with a table of defects it must report (an item that disappears, an empty text, a wrong kind), so a
 check that reports nothing fails here (ADR 16). So are the refusals of two pages at one address and
-two sections with one anchor. It does not need the built site.
+two sections with one anchor, and of a category that is not in all four languages. It does not need
+the built site.
 
-It also checks the articles (src/articles/<slug>.md), reading the header here again, and not
-through the build: the file name follows the slug rule; the header has title, date and the four
-summaries, none empty; the date is not in the future. And it checks that the build (ci/articles.py)
-refuses, with a message that names the file and the field, each problem it must refuse (also more
-than two articles marked for the CV), and that the page of an article
+It also checks the articles (src/articles/), reading the YAML header here again, and not through
+the build: the header has title, date and the four summaries, none empty; the slug follows its
+rule, the kind is one of the two, the category is one of those written here, and publish is true;
+the date is not in the future. And it checks that the build (ci/articles.py) refuses, with a message
+that names the file and the field, each problem it must refuse: what YAML reads differently from
+what was meant (an unquoted no, a day in quotes, a tag, a table), a field written twice, two
+articles with one slug (ADR 17), and more than two articles marked for the CV. That the address
+comes from the slug field, whatever the file's name, and that the page of an article
 also published on LinkedIn carries the line "Originally published on LinkedIn". Finally, that a
 quotation opening the text becomes the epigraph, with its source, and that the reading time is the
 number of words divided by 230, rounded up. And that each planted defect of ci/defects.py can still be planted:
@@ -159,7 +163,7 @@ def table_with(change):
     """build.page_table on the real texts and articles, with change(content) applied first."""
     content = copy.deepcopy(build.load_content())
     change(content)
-    return build.page_table(content, articles.load(ARTICLES, datetime.date.today()))
+    return build.page_table(content, articles.load(ARTICLES, datetime.date.today(), CATEGORIES))
 
 
 def test_build_accepts_the_page_table():
@@ -207,17 +211,61 @@ def test_build_refuses_repeated_anchors(case):
     assert where in str(error.value) and 'it.toml' in str(error.value), 'message without the file or the section: %s' % error.value
 
 
+# ---------- the categories (ADR 17): the keys of [categories] in the language files ----------
+
+# The categories an article may have, written here again, and not read from the language files.
+CATEGORIES = ['devops', 'philosophy-of-technology']
+
+
+def test_build_accepts_the_categories():
+    assert texts.categories(build.load_content()) == CATEGORIES
+
+
+@pytest.mark.parametrize('code', list(helpers.CODES))
+def test_every_category_has_a_label_in_the_language(code):
+    labels = load(code)['categories']
+    assert sorted(labels) == sorted(CATEGORIES) and all(isinstance(label, str) and label.strip() for label in labels.values()), \
+        'src/content/%s.toml: [categories] should give a label to each of %s: %s' % (code, CATEGORIES, labels)
+
+
+# (the change, what the message must name)
+CATEGORIES_REFUSED = {
+    'a category in one language only': (lambda c: c['en']['categories'].update(security='Security'), '[categories] security is not in pt.toml'),
+    'a category missing from one language': (lambda c: c['it']['categories'].pop('devops'), '[categories] devops is not in it.toml'),
+    'a label that is not a text': (lambda c: c['es']['categories'].update(devops=['DevOps']), 'es.toml: [categories] devops should be a text'),
+    'no table of categories': (lambda c: c['pt'].pop('categories'), 'pt.toml: the table [categories] is missing'),
+}
+
+
+@pytest.mark.parametrize('case', list(CATEGORIES_REFUSED))
+def test_build_refuses_bad_categories(case):
+    change, where = CATEGORIES_REFUSED[case]
+    content = copy.deepcopy(build.load_content())
+    change(content)
+    with pytest.raises(texts.ContentError) as error:
+        texts.categories(content)
+    assert where in str(error.value), 'message without %r: %s' % (where, error.value)
+
+
 # ---------- articles: each file's header ----------
 
 ARTICLES = os.path.join(helpers.REPO, 'src', 'articles')
-NAMES = sorted(os.listdir(ARTICLES))
 # the slug rule, written here again: lowercase letters without accents and digits, a hyphen between the words
-SLUG = re.compile(r'[a-z0-9]+(-[a-z0-9]+)*\.md')
+SLUG = re.compile(r'[a-z0-9]+(-[a-z0-9]+)*')
+KINDS = ('article', 'research')
+# What was decided for the two articles published before the fields existed (docs/ROADMAP.md, stage C).
+DECIDED = {
+    'built-like-a-production-system': ('article', 'devops'),
+    'from-purism-to-prudence': ('article', 'philosophy-of-technology'),
+}
 
 
-@pytest.mark.parametrize('name', NAMES)
-def test_article_file_name_is_a_slug(name):
-    assert SLUG.fullmatch(name), 'src/articles/%s: the name is the article\'s address; use lowercase letters without accents, digits and hyphens' % name
+def test_every_article_file_has_a_header_with_its_slug():
+    """helpers.article_headers() names an article by its slug; a file it could not read comes under the file's name."""
+    names = sorted(os.listdir(ARTICLES))
+    headers = helpers.article_headers()
+    assert len(headers) == len(names) and not set(headers) & set(names), \
+        'src/articles/: %d files and the headers %s; each file needs a YAML header with a slug of its own' % (len(names), sorted(headers))
 
 
 @pytest.mark.parametrize('slug', list(helpers.article_headers()))
@@ -227,7 +275,25 @@ def test_article_header_has_title_date_and_four_summaries(slug):
     problems = ([] if isinstance(header.get('title'), str) and header['title'].strip() else ['title'])
     problems += [] if type(header.get('date')) is datetime.date else ['date']
     problems += ['summary.%s' % code for code in helpers.CODES if not str(summary.get(code) or '').strip()]
-    assert not problems, 'src/articles/%s.md: missing, empty or invalid in the header: %s' % (slug, ', '.join(problems))
+    assert not problems, 'the article %s, in src/articles/: missing, empty or invalid in the header: %s' % (slug, ', '.join(problems))
+
+
+@pytest.mark.parametrize('slug', list(helpers.article_headers()))
+def test_article_header_has_slug_kind_category_and_publish(slug):
+    header = helpers.article_headers()[slug]
+    problems = [] if isinstance(header.get('slug'), str) and SLUG.fullmatch(header['slug']) else ['slug']
+    problems += [] if header.get('kind') in KINDS else ['kind']
+    problems += [] if header.get('category') in CATEGORIES else ['category']
+    problems += [] if header.get('publish') is True else ['publish']
+    problems += [] if all(isinstance(tag, str) and tag.strip() for tag in header.get('tags', [])) else ['tags']
+    assert not problems, 'the article %s, in src/articles/: missing or invalid in the header: %s' % (slug, ', '.join(problems))
+
+
+@pytest.mark.parametrize('slug', list(DECIDED))
+def test_first_two_articles_have_the_kind_and_category_decided(slug):
+    header = helpers.article_headers()[slug]
+    assert (header.get('kind'), header.get('category')) == DECIDED[slug], \
+        'the article %s: kind %r and category %r; decided: %s' % (slug, header.get('kind'), header.get('category'), DECIDED[slug])
 
 
 @pytest.mark.parametrize('slug', list(helpers.article_headers()))
@@ -235,46 +301,151 @@ def test_article_date_is_not_in_the_future(slug):
     header = helpers.article_headers()[slug]
     tomorrow = datetime.date.today() + datetime.timedelta(days=1)  # one day of slack: the time zone of whoever runs it
     days = [header[k] for k in ('date', 'updated') if type(header.get(k)) is datetime.date]
-    assert all(day <= tomorrow for day in days), 'src/articles/%s.md: date in the future: %s' % (slug, days)
+    assert all(day <= tomorrow for day in days), 'the article %s, in src/articles/: date in the future: %s' % (slug, days)
 
 
 # ---------- articles: what the build refuses ----------
 
 TODAY = datetime.date(2026, 11, 27)
-GOOD_HEADER = """+++
-title = "A title"
-date = 2026-08-24
-
-[summary]
-en = "Summary."
-pt = "Resumo."
-es = "Resumen."
-it = "Riassunto."
-+++
+GOOD_HEADER = """---
+title: A title
+slug: an-article
+date: 2026-08-24
+kind: article
+category: devops
+summary:
+  en: Summary.
+  pt: Resumo.
+  es: Resumen.
+  it: Riassunto.
+publish: true
+---
 """
+
+
+def header(old=None, new=None, slug=None):
+    """GOOD_HEADER with old, which must be in it once, replaced by new; and with another slug."""
+    text = GOOD_HEADER
+    for a, b in ((old, new), ('slug: an-article', slug and 'slug: ' + slug)):
+        if b is not None:
+            assert text.count(a) == 1, '%r should occur once in GOOD_HEADER' % a
+            text = text.replace(a, b)
+    return text
+
+
+def also(line):
+    """GOOD_HEADER with one more line, after the date."""
+    return header('date: 2026-08-24\n', 'date: 2026-08-24\n%s\n' % line)
 
 
 def load_one(tmp_path, text, name='an-article.md'):
     (tmp_path / name).write_text(text, encoding='utf-8')
-    return articles.load(str(tmp_path), TODAY)
+    return articles.load(str(tmp_path), TODAY, CATEGORIES)
+
+
+def test_build_accepts_the_articles():
+    found = {a.slug: (a.kind, a.category) for a in articles.load(ARTICLES, datetime.date.today(), CATEGORIES)}
+    assert sorted(found) == sorted(helpers.article_headers()) and DECIDED.items() <= found.items(), \
+        'the build read the articles %s; expected those in src/articles/, with what was decided: %s' % (found, DECIDED)
 
 
 def test_build_accepts_a_good_article(tmp_path):
     found = load_one(tmp_path, GOOD_HEADER + '\nSome *text* with [a link](https://example.org/) and [Deo gratias]{lang=la}.\n')
     html = str(found[0].html)
     assert '<span lang="la">Deo gratias</span>' in html and '<a href="https://example.org/">' in html
+    assert (found[0].title, found[0].kind, found[0].category, found[0].tags, found[0].cv) == ('A title', 'article', 'devops', [], False)
 
 
+def test_build_accepts_every_field_as_obsidian_writes_it(tmp_path):
+    """Quoted and unquoted texts, tags as a list in either style, the optional fields, and research."""
+    text = header('kind: article', 'kind: research').replace('title: A title', 'title: "A title: with a colon"')
+    text = text.replace('publish: true\n', 'publish: true\ncv: true\nupdated: 2026-09-01\ntags:\n  - pipeline\n  - "2026"\n')
+    found = load_one(tmp_path, text + 'Text.\n')[0]
+    assert (found.title, found.kind, found.tags, found.cv, found.updated) == \
+        ('A title: with a colon', 'research', ['pipeline', '2026'], True, datetime.date(2026, 9, 1))
+    assert load_one(tmp_path, also('tags: [one, two]') + 'Text.\n')[0].tags == ['one', 'two']
+
+
+def test_address_comes_from_the_slug_field_not_the_file_name(tmp_path):
+    """The file keeps the name it has in the vault, the note's title (ADR 17)."""
+    found = load_one(tmp_path, GOOD_HEADER + 'Text.\n', 'A Note, With Its Title.md')
+    assert [(a.slug, a.path) for a in found] == [('an-article', 'en/articles/an-article/')]
+
+
+def test_build_refuses_two_articles_with_one_slug(tmp_path):
+    (tmp_path / 'first.md').write_text(GOOD_HEADER + 'Text.\n', encoding='utf-8')
+    with pytest.raises(articles.ArticleError) as error:
+        load_one(tmp_path, GOOD_HEADER.replace('A title', 'Another title') + 'Text.\n', 'second.md')
+    assert all(piece in str(error.value) for piece in ('second.md', 'first.md', 'slug: an-article')), \
+        'message without the two files or the slug: %s' % error.value
+
+
+# (file name, text, what the message must name besides the file)
 REFUSED = {
-    'bad slug': ('An_Article.md', GOOD_HEADER + 'Text.\n', 'file name'),
+    # the file and the header as a whole
+    'not a markdown file': ('notes.txt', GOOD_HEADER + 'Text.\n', '.md'),
     'no header': ('an-article.md', 'Text.\n', 'header'),
-    'no title': ('an-article.md', GOOD_HEADER.replace('title = "A title"\n', ''), 'title'),
-    'no date': ('an-article.md', GOOD_HEADER.replace('date = 2026-08-24\n', ''), 'date'),
-    'date as text': ('an-article.md', GOOD_HEADER.replace('date = 2026-08-24', 'date = "2026-08-24"'), 'date'),
-    'future date': ('an-article.md', GOOD_HEADER.replace('2026-08-24', '2026-11-28'), 'future'),
-    'missing summary': ('an-article.md', GOOD_HEADER.replace('it = "Riassunto."\n', ''), 'summary.it'),
-    'empty summary': ('an-article.md', GOOD_HEADER.replace('"Resumo."', '" "'), 'summary.pt'),
-    'unknown field': ('an-article.md', GOOD_HEADER.replace('date = 2026-08-24', 'date = 2026-08-24\ntags = []'), 'tags'),
+    'the TOML header of before ADR 17': ('an-article.md', '+++\ntitle = "A title"\ndate = 2026-08-24\n+++\nText.\n', 'between two --- lines'),
+    'header never closed': ('an-article.md', GOOD_HEADER[:-4] + 'Text.\n', 'closes the header'),
+    'invalid YAML': ('an-article.md', header('kind: article', 'kind: [article') + 'Text.\n', 'not valid YAML'),
+    'a title with a colon, without quotes': ('an-article.md', header('title: A title', 'title: A title: with a colon') + 'Text.\n',
+                                             'not valid YAML (line 2 of the file)'),
+    'a header that is a list': ('an-article.md', '---\n- title\n- slug\n---\nText.\n', 'table of fields'),
+    'an empty header': ('an-article.md', '---\n---\nText.\n', 'table of fields'),
+    'unknown field': ('an-article.md', also('author: Someone') + 'Text.\n', 'unknown field in the header: author'),
+    'a field name YAML reads as true': ('an-article.md', also('yes: 1') + 'Text.\n', 'unknown field in the header: True'),
+    'a field written twice': ('an-article.md', also('slug: another') + 'Text.\n', 'slug is written twice in the header (line 5 of the file)'),
+    'a summary written twice': ('an-article.md', header('  it: Riassunto.', '  it: Riassunto.\n  en: Other.') + 'Text.\n', 'en is written twice'),
+    'a YAML tag': ('an-article.md', header('title: A title', 'title: !!str A title') + 'Text.\n', 'YAML tag'),
+    'a YAML tag that names an object': ('an-article.md', header('title: A title', 'title: !!python/object/apply:os.getcwd []') + 'Text.\n',
+                                        'YAML tag'),
+    # what YAML reads differently from what was meant
+    'a title read as false': ('an-article.md', header('title: A title', 'title: no') + 'Text.\n',
+                              'title should be a text, and YAML read it as true or false: false'),
+    'a title read as a list': ('an-article.md', header('title: A title', 'title: [Sapientis est ordinare]') + 'Text.\n',
+                               'title should be a text, and YAML read it as a list'),
+    'a title read as a table': ('an-article.md', header('title: A title', 'title: {en: A title}') + 'Text.\n', 'title should be a text, and YAML read it as a table'),
+    'a slug read as a number': ('an-article.md', header(slug='2026') + 'Text.\n', 'slug should be a text, and YAML read it as a number: 2026'),
+    'date as text': ('an-article.md', header('date: 2026-08-24', 'date: "2026-08-24"'), 'date should be a day, and YAML read it as a text'),
+    'a date with a time': ('an-article.md', header('date: 2026-08-24', 'date: 2026-08-24 10:00:00') + 'Text.\n', 'date should be a day, and YAML read it as a date with a time: 2026-08-24 10:00:00'),
+    'a summary read as false': ('an-article.md', header('pt: Resumo.', 'pt: off') + 'Text.\n', 'summary.pt should be a text'),
+    'summary not a table': ('an-article.md', GOOD_HEADER.split('summary:')[0] + 'summary: Summary.\npublish: true\n---\nText.\n',
+                            'summary should be a table'),
+    'a category read as true': ('an-article.md', header('category: devops', 'category: yes') + 'Text.\n', 'category should be a text'),
+    'cv as text': ('an-article.md', also('cv: "yes"') + 'Text.\n', 'cv should be true or false'),
+    'publish as text': ('an-article.md', header('publish: true', 'publish: "true"') + 'Text.\n', 'publish should be true or false'),
+    'tags not a list': ('an-article.md', also('tags: pipeline') + 'Text.\n', 'tags should be a list'),
+    'a tag read as a number': ('an-article.md', also('tags: [pipeline, 2026]') + 'Text.\n', 'tags[2] should be a text, and YAML read it as a number: 2026'),
+    'a tag read as false': ('an-article.md', also('tags:\n  - no') + 'Text.\n', 'tags[1] should be a text'),
+    # a field missing or empty
+    'no title': ('an-article.md', header('title: A title\n', ''), 'the field title is missing'),
+    'empty title': ('an-article.md', header('title: A title', 'title: "  "') + 'Text.\n', 'title is empty'),
+    'no slug': ('an-article.md', header('slug: an-article\n', '') + 'Text.\n', 'the field slug is missing'),
+    'no date': ('an-article.md', header('date: 2026-08-24\n', ''), 'the field date is missing'),
+    'no kind': ('an-article.md', header('kind: article\n', '') + 'Text.\n', 'the field kind is missing'),
+    'no category': ('an-article.md', header('category: devops\n', '') + 'Text.\n', 'the field category is missing'),
+    'no publish': ('an-article.md', header('publish: true\n', '') + 'Text.\n', 'the field publish is missing'),
+    'missing summary': ('an-article.md', header('  it: Riassunto.\n', ''), 'the field summary.it is missing'),
+    'empty summary': ('an-article.md', header('pt: Resumo.', 'pt: " "'), 'summary.pt is empty'),
+    'a field left empty': ('an-article.md', also('updated:') + 'Text.\n', 'updated is empty'),
+    'tags left empty': ('an-article.md', also('tags:') + 'Text.\n', 'tags is empty'),
+    'an empty tag': ('an-article.md', also('tags: [pipeline, ""]') + 'Text.\n', 'tags[2] is empty'),
+    # a value the field may not have
+    'bad slug': ('an-article.md', header(slug='An_Article') + 'Text.\n', 'slug: An_Article'),
+    'a slug with a space': ('an-article.md', header(slug='an article') + 'Text.\n', 'slug: an article'),
+    'unknown kind': ('an-article.md', header('kind: article', 'kind: essay') + 'Text.\n', 'kind: essay'),
+    'kind with a capital': ('an-article.md', header('kind: article', 'kind: Article') + 'Text.\n', 'kind: Article'),
+    'unknown category': ('an-article.md', header('category: devops', 'category: theology') + 'Text.\n', 'category: theology'),
+    'the label of a category, not its key': ('an-article.md', header('category: devops', 'category: DevOps') + 'Text.\n', 'category: DevOps'),
+    'publish false': ('an-article.md', header('publish: true', 'publish: false') + 'Text.\n', 'publish: false'),
+    'future date': ('an-article.md', header('date: 2026-08-24', 'date: 2026-11-28'), 'future'),
+    'updated before date': ('an-article.md', also('updated: 2026-08-23') + 'Text.\n', 'updated'),
+    'updated in the future': ('an-article.md', also('updated: 2026-11-28') + 'Text.\n', 'future'),
+    'linkedin not an article': ('an-article.md', also('linkedin: https://example.org/') + 'Text.\n', 'linkedin'),
+    'summary in another language': ('an-article.md', header('  it: Riassunto.', '  it: Riassunto.\n  fr: Résumé.') + 'Text.\n', 'summary.fr'),
+    'markup in title': ('an-article.md', header('title: A title', 'title: "A [title](https://example.org/)"') + 'Text.\n', 'title'),
+    # the body
+    'empty body': ('an-article.md', GOOD_HEADER, 'empty'),
     'level-1 heading': ('an-article.md', GOOD_HEADER + '# Title again\n', 'level-1'),
     'image': ('an-article.md', GOOD_HEADER + '![x](https://example.org/x.png)\n', 'image'),
     'http link': ('an-article.md', GOOD_HEADER + '[x](http://example.org/)\n', 'https'),
@@ -282,23 +453,6 @@ REFUSED = {
     'style attribute': ('an-article.md', GOOD_HEADER + '[x]{style="color:red"}\n', 'lang'),
     'class': ('an-article.md', GOOD_HEADER + '[x]{.highlight}\n', 'lang'),
     'attribute besides lang': ('an-article.md', GOOD_HEADER + '[x]{lang=la title="t"}\n', 'lang'),
-    'markup in title': ('an-article.md', GOOD_HEADER.replace('"A title"', '"A [title](https://example.org/)"') + 'Text.\n', 'title'),
-    'empty body': ('an-article.md', GOOD_HEADER, 'empty'),
-    'cv as text': ('an-article.md', GOOD_HEADER.replace('date = 2026-08-24', 'date = 2026-08-24\ncv = "yes"') + 'Text.\n', 'cv'),
-    # the refusals that had no test before ADR 16
-    'not a markdown file': ('notes.txt', GOOD_HEADER + 'Text.\n', '.md'),
-    'header never closed': ('an-article.md', GOOD_HEADER[:-4] + 'Text.\n', 'closes the header'),
-    'invalid TOML': ('an-article.md', GOOD_HEADER.replace('date = 2026-08-24', 'date = 2026-08-24 x') + 'Text.\n', 'TOML'),
-    'empty title': ('an-article.md', GOOD_HEADER.replace('"A title"', '"  "') + 'Text.\n', 'title'),
-    'updated before date': ('an-article.md', GOOD_HEADER.replace('date = 2026-08-24', 'date = 2026-08-24\nupdated = 2026-08-23') + 'Text.\n',
-                            'updated'),
-    'updated in the future': ('an-article.md', GOOD_HEADER.replace('date = 2026-08-24', 'date = 2026-08-24\nupdated = 2026-11-28') + 'Text.\n',
-                              'future'),
-    'linkedin not an article': ('an-article.md', GOOD_HEADER.replace('date = 2026-08-24', 'date = 2026-08-24\nlinkedin = "https://example.org/"')
-                                + 'Text.\n', 'linkedin'),
-    'summary not a table': ('an-article.md', GOOD_HEADER.split('[summary]')[0] + 'summary = "Summary."\n+++\nText.\n', 'summary'),
-    'summary in another language': ('an-article.md', GOOD_HEADER.replace('it = "Riassunto."', 'it = "Riassunto."\nfr = "Résumé."') + 'Text.\n',
-                                    'summary.fr'),
     'not a language tag': ('an-article.md', GOOD_HEADER + '[x]{lang=Latin}\n', 'lang'),
 }
 
@@ -308,24 +462,25 @@ def test_build_refuses_a_bad_article(tmp_path, case):
     name, text, field = REFUSED[case]
     with pytest.raises(articles.ArticleError) as error:
         load_one(tmp_path, text, name)
-    assert name in str(error.value) and field in str(error.value), 'message without the file or the field: %s' % error.value
+    assert name in str(error.value) and field in str(error.value), 'message without the file or %r: %s' % (field, error.value)
 
 
 def test_build_refuses_a_folder_without_articles(tmp_path):
     with pytest.raises(articles.ArticleError) as error:
-        articles.load(str(tmp_path), TODAY)
+        articles.load(str(tmp_path), TODAY, CATEGORIES)
     assert 'no article' in str(error.value)
 
 
 def test_build_refuses_more_than_two_articles_in_the_cv(tmp_path):
-    marked = GOOD_HEADER.replace('date = 2026-08-24', 'date = 2026-08-24\ncv = true') + 'Text.\n'
-    for name in ('one.md', 'two.md'):
-        (tmp_path / name).write_text(marked, encoding='utf-8')
-    assert [a.slug for a in articles.load(str(tmp_path), TODAY) if a.cv] == ['two', 'one']
-    (tmp_path / 'three.md').write_text(marked, encoding='utf-8')
+    def marked(slug):
+        (tmp_path / (slug + '.md')).write_text(also('cv: true').replace('slug: an-article', 'slug: ' + slug) + 'Text.\n', encoding='utf-8')
+    marked('one')
+    marked('two')
+    assert [a.slug for a in articles.load(str(tmp_path), TODAY, CATEGORIES) if a.cv] == ['two', 'one']
+    marked('three')
     with pytest.raises(articles.ArticleError) as error:
-        articles.load(str(tmp_path), TODAY)
-    assert 'cv = true' in str(error.value) and 'three' in str(error.value), 'message without the field or the articles: %s' % error.value
+        articles.load(str(tmp_path), TODAY, CATEGORIES)
+    assert 'cv: true' in str(error.value) and 'three' in str(error.value), 'message without the field or the articles: %s' % error.value
 
 
 def test_build_escapes_html_written_in_an_article(tmp_path):
@@ -349,7 +504,7 @@ def test_quotation_that_opens_the_text_is_the_epigraph(tmp_path):
 
 def test_quotation_without_source_and_quotation_later_are_not_split(tmp_path):
     lone = load_one(tmp_path, GOOD_HEADER + '> Only a quotation.\n\nText.\n')[0]
-    later = load_one(tmp_path, GOOD_HEADER + 'Text.\n\n> A quotation.\n', 'later.md')
+    later = load_one(tmp_path, header(slug='later') + 'Text.\n\n> A quotation.\n', 'later.md')
     later = [a for a in later if a.slug == 'later'][0]
     assert '<figcaption>' not in str(lone.epigraph) and '<p>Only a quotation.</p>' in str(lone.epigraph)
     assert later.epigraph is None and '<blockquote>' in str(later.text), 'only the quotation that opens the text is an epigraph'
@@ -376,7 +531,7 @@ def test_reading_time_counts_words_not_markup(tmp_path):
 def test_article_published_on_linkedin_says_so(tmp_path):
     """No article today has the linkedin field; the page of one that has it says where and when it came out."""
     url = 'https://www.linkedin.com/pulse/an-article/'
-    posts = load_one(tmp_path, GOOD_HEADER.replace('date = 2026-08-24', 'date = 2026-08-24\nlinkedin = "%s"' % url) + 'Text.\n')
+    posts = load_one(tmp_path, also('linkedin: %s' % url) + 'Text.\n')
     content = build.load_content()
     table = build.page_table(content, posts)
     entry = table['article:an-article']

@@ -304,3 +304,10 @@ others = "Summaries in other languages"
 # under the date ({minutes}: computed by the build from the number of words, in ci/articles.py).
 kicker = "Article"
 reading = "{minutes} min read"
+
+[categories]
+# The categories of the articles and research (ADR 17): the key is what an article writes in the category
+# field of its header, and the value, the category's label in this language. The same keys in all four
+# languages; a category is added when a text needs it. The labels are not shown on any page yet.
+devops = "DevOps"
+philosophy-of-technology = "Philosophy of technology"
