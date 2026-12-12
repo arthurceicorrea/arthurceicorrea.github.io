@@ -6,7 +6,8 @@ from the file's name, which is the note's title in Obsidian. Once published, the
 changes; the title and the file's name may.
 
 Each file is a header and a body: this module reads the folder, hands the header to ci/header.py
-and the body to ci/body.py, and keeps the rules that span the collection. It reads every header
+and the body to ci/parser.py, which reads it, and to ci/body.py, which checks it, and keeps the
+rules that span the collection. It reads every header
 before any body, since a body may name another note, whichever comes first in the folder.
 
 The images of the articles are in the same folder, beside the notes that show them, as they are in
@@ -26,8 +27,9 @@ from xml.sax.saxutils import escape, quoteattr
 
 from markupsafe import Markup
 
-from body import IMAGE, addresses, check_body, epigraph, markdown, reading_minutes, title_of, words
+from body import IMAGE, check_body, epigraph, reading_minutes, title_of, words
 from header import ArticleError, check_header, read_header, split
+from parser import addresses, markdown
 
 CV_MAX = 2  # articles in the CV, at most
 FOLDER = 'en/articles/'  # address of the article pages, after the domain: /en/articles/<slug>/
@@ -44,7 +46,7 @@ def load(folder, today, categories, base, back):
     """The articles in folder, newest to oldest. categories: the categories an article may have (the
     keys of [categories] in the language files, from ci/content.py); base: the site's address, which
     the body's addresses carry in the feed; back: the name of the link from a footnote back to the
-    text (ci/body.py). Each article has slug (from the
+    text (ci/parser.py). Each article has slug (from the
     header, not the file's name), title (text), title_html (with the language of passages marked), date,
     updated (or None), modified (updated or date), kind (article or research), category, tags (a list,
     shown nowhere yet), linkedin (or None), cv (goes in the CV), summary (per language),

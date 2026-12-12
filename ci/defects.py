@@ -41,6 +41,7 @@ ARTICLE_SENTENCE = 'The first version went live on November 16, 2026, hosted on 
 ARTICLES = 'ci/articles.py'
 HEADER = 'ci/header.py'
 BODY = 'ci/body.py'
+PARSER = 'ci/parser.py'
 REFUSED_ARTICLE = CONTENT + 'test_build_refuses_a_bad_article'
 REFUSED_IMAGE = CONTENT + 'test_build_refuses_a_bad_image'
 SKIP_LINK = ('<a class="skip" href="#content">\n{% for e in editions %}\n  <span class="t" lang="{{ e.tag }}">{{ e.ui.skip }}</span>\n'
@@ -154,10 +155,10 @@ DEFECTS = [
            [(BODY, '    if len(named) > 1:\n', '    if False:\n')],
            [REFUSED_ARTICLE], build=False),
     defect('39', 'Highlighted code with style= attributes, which the security policy forbids',
-           [(BODY, 'HtmlFormatter(nowrap=True)', 'HtmlFormatter(nowrap=True, noclasses=True)')],
+           [(PARSER, 'HtmlFormatter(nowrap=True)', 'HtmlFormatter(nowrap=True, noclasses=True)')],
            [CONTENT + 'test_code_is_highlighted_with_classes_and_nothing_else'], build=False),
     defect('40', 'Highlighting that drops the blank lines that open a block of code',
-           [(BODY, 'get_lexer_by_name(name, stripnl=False, ensurenl=False)', 'get_lexer_by_name(name, ensurenl=False)')],
+           [(PARSER, 'get_lexer_by_name(name, stripnl=False, ensurenl=False)', 'get_lexer_by_name(name, ensurenl=False)')],
            [CONTENT + 'test_highlighted_code_is_the_code_as_written'], build=False),
     defect('41', 'An image without alternative text accepted',
            [(BODY, '    if not alt_text(image).strip():\n', '    if False:\n')],
@@ -165,9 +166,8 @@ DEFECTS = [
     defect('42', 'An image that is not in the repository accepted',
            [(BODY, '    if name not in images:\n', '    if False:\n')],
            [REFUSED_IMAGE], build=False),
-    defect('43', 'An image from another site, or with a name that cannot end an address, accepted',
-           [(BODY, '    if not IMAGE.fullmatch(name):\n', '    if False:\n'),
-            (BODY, '    if name not in images:\n', '    if False:\n')],
+    defect('43', 'An image from another site, or with a name that cannot end an address, taken for a file of the folder',
+           [(BODY, '    if not IMAGE.fullmatch(name):\n', '    if False:\n')],
            [REFUSED_IMAGE, REFUSED_ARTICLE], build=False),
     defect('44', 'The title of an image dropped without a word',
            [(BODY, "    if image.attrGet('title') is not None:\n", '    if False:\n')],
@@ -182,7 +182,7 @@ DEFECTS = [
            [(ARTICLES, '            target = os.path.join(out, article.path, name)\n', '            target = os.path.join(out, name)\n')],
            [CONTENT + 'test_build_copies_each_image_to_the_address_of_its_article'], build=False),
     defect('48', 'An image on the page with the address it has in the feed, which the security policy blocks on a test server',
-           [(BODY, "{'page': '', 'files': '/' + path}", "{'page': '', 'files': 'https://arthurceicorrea.dev/' + path}")],
+           [(PARSER, "{'page': '', 'files': '/' + path}", "{'page': '', 'files': 'https://arthurceicorrea.dev/' + path}")],
            [CONTENT + 'test_image_is_served_from_the_article_address_with_its_alternative_text'], build=False),
     defect('28', 'A footnote that nothing cites left out without a word',
            [(BODY, "        if cited[':' + label] < 0:\n", '        if False:\n')],
@@ -210,7 +210,7 @@ DEFECTS = [
            [CONTENT + 'test_footnote_links_carry_the_article_address_in_the_feed',
             CONTENT + 'test_image_is_served_from_the_article_address_with_its_alternative_text'], build=False),
     defect('36', 'The link from a footnote back to the text without a name',
-           [(BODY, "escapeHtml(back.replace('{n}', number)))", "'')")],
+           [(PARSER, "escapeHtml(back.replace('{n}', number)))", "'')")],
            [CONTENT + 'test_footnotes_are_numbered_and_linked_both_ways'], build=False),
 ]
 
