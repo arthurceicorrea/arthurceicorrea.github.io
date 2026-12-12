@@ -244,11 +244,12 @@ def expected_alternates(path=''):
 def article_headers():
     """The header of each article in src/articles/, by slug (the slug field, not the file's name), read
     here again, and not by the build: the YAML between the first two --- lines. A file whose header
-    cannot be read, or has no slug, comes under the file's name, with what was read."""
+    cannot be read, or has no slug, comes under the file's name, with what was read. The folder also
+    holds the articles' images: only the .md files are read."""
     import yaml
     folder = os.path.join(REPO, 'src', 'articles')
     found = {}
-    for name in sorted(os.listdir(folder)):
+    for name in sorted(n for n in os.listdir(folder) if n.endswith('.md')):
         with open(os.path.join(folder, name), encoding='utf-8') as f:
             lines = f.read().split('\n')
         end = lines.index('---', 1) if lines and lines[0] == '---' and '---' in lines[1:] else 0

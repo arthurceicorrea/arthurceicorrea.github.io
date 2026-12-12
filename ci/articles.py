@@ -6,20 +6,27 @@ from the file's name, which is the note's title in Obsidian. Once published, the
 changes; the title and the file's name may.
 
 Each file is a header and a body: this module reads the folder, hands the header to ci/header.py
-and the body to ci/body.py, and keeps the rules that span the collection.
+and the body to ci/body.py, and keeps the rules that span the collection. It reads every header
+before any body, since a body may name another note, whichever comes first in the folder.
+
+The images of the articles are in the same folder, beside the notes that show them, as they are in
+the vault. Each is copied as it is to the address of every article that shows it,
+/en/articles/<slug>/<file>.
 
 The build stops, with a message that names the file and the field, if two articles have the same
-slug; if more than two articles have cv: true; or if the folder has no article, since the home page
-shows the newest one. What the header and the body refuse is in their modules.
+slug; if more than two articles have cv: true; if the folder has no article, since the home page
+shows the newest one; or if the folder holds anything that is neither an article nor an image, or
+an image that no article shows. What the header and the body refuse is in their modules.
 """
 import datetime
 import os
+import shutil
 import types
 from xml.sax.saxutils import escape, quoteattr
 
 from markupsafe import Markup
 
-from body import check_body, epigraph, markdown, reading_minutes, title_of, words
+from body import IMAGE, addresses, check_body, epigraph, markdown, reading_minutes, title_of, words
 from header import ArticleError, check_header, read_header, split
 
 CV_MAX = 2  # articles in the CV, at most
@@ -44,13 +51,18 @@ def load(folder, today, categories, base, back):
     path (/en/articles/<slug>/, without the leading slash), html, the already transformed body as the feed
     carries it (whole, with the article's address in front of what the page writes as #fn1),
     epigraph, the epigraph set apart (or None), text, the body without the epigraph, words, the number of
-    words in the body, and minutes, the reading time."""
+    words in the body, minutes, the reading time, and images, the names of the images it shows."""
     md = markdown(back)
-    found, files = [], {}
-    for name in sorted(os.listdir(folder)):
+    names = sorted(os.listdir(folder))
+    images = {name for name in names if IMAGE.fullmatch(name)}
+    notes, files = [], {}
+    for name in names:  # first every header: a body may name another note, whichever comes first
         where = 'src/articles/' + name
-        if not name.endswith('.md'):
-            raise ArticleError('%s: src/articles/ holds only articles, one .md file each' % where)
+        if name in images:
+            continue
+        if not name.endswith('.md') or not os.path.isfile(os.path.join(folder, name)):
+            raise ArticleError('%s: src/articles/ holds only the articles, one .md file each, and their images, with names in lowercase '
+                               'letters, digits and hyphens that end in .png, .jpg, .jpeg or .webp' % where)
         with open(os.path.join(folder, name), encoding='utf-8') as f:
             text = f.read()
         header_text, body, first = split(text, where)
@@ -59,21 +71,30 @@ def load(folder, today, categories, base, back):
         if slug in files:
             raise ArticleError('%s: slug: %s is already the slug of %s; two articles cannot share an address' % (where, slug, files[slug]))
         files[slug] = where
+        notes.append(types.SimpleNamespace(where=where, header=header, path=FOLDER + slug + '/', body=body, first=first))
+    found, shown = [], set()
+    for note in notes:
+        where, header, path = note.where, note.header, note.path
         env = {}  # what the parser records while it reads this body: one of its own per article
-        tokens = md.parse(body, env)
+        tokens = md.parse(note.body, env)
         if not tokens:
             raise ArticleError('%s: the article\'s body is empty' % where)
-        check_body(tokens, env, where, first)
-        html = md.renderer.render(tokens, md.options, {'page': base + FOLDER + slug + '/'})
-        quote, text = epigraph(md, tokens)
+        pictures = check_body(tokens, env, where, note.first, images)
+        shown.update(pictures)
+        html = md.renderer.render(tokens, md.options, addresses(path, base))
+        quote, text = epigraph(md, tokens, addresses(path))
         count = words(html)
         title, title_html = title_of(md, header.title, where)
         found.append(types.SimpleNamespace(  # the body, the epigraph and the rest come already escaped
-            slug=slug, title=title, title_html=title_html, date=header.date, updated=header.updated,
+            slug=header.slug, title=title, title_html=title_html, date=header.date, updated=header.updated,
             modified=header.updated or header.date, kind=header.kind, category=header.category, tags=header.tags,
-            linkedin=header.linkedin, cv=header.cv, summary=header.summary, path=FOLDER + slug + '/', lang='en',
+            linkedin=header.linkedin, cv=header.cv, summary=header.summary, path=path, lang='en',
             html=Markup(html), epigraph=quote, text=text,  # noqa: S704 -- rendered by markdown-it, escaped
-            words=count, minutes=reading_minutes(count)))
+            words=count, minutes=reading_minutes(count), images=pictures))
+    unused = sorted(images - shown)
+    if unused:
+        raise ArticleError('src/articles/%s: an image that no article shows; show it in one, as in ![what it shows](%s), or delete it'
+                           % (unused[0], unused[0]))
     if not found:
         raise ArticleError('src/articles/: no article; the home page shows the newest one')
     marked = [a.slug for a in found if a.cv]
@@ -81,6 +102,18 @@ def load(folder, today, categories, base, back):
         raise ArticleError('src/articles/: %d articles with cv: true (%s); the CV takes %d at most'
                            % (len(marked), ', '.join(sorted(marked)), CV_MAX))
     return sorted(found, key=lambda a: (a.date, a.slug), reverse=True)
+
+
+def copy_images(articles, folder, out):
+    """Copies each article's images, as they are, from the articles' folder to the article's own
+    address in the site being written in out: /en/articles/<slug>/<file>. It never replaces a file."""
+    for article in articles:
+        for name in article.images:
+            target = os.path.join(out, article.path, name)
+            if os.path.exists(target):
+                raise ArticleError('src/articles/%s: the site already has a file at /%s%s' % (name, article.path, name))
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            shutil.copyfile(os.path.join(folder, name), target)
 
 
 def stamp(day):

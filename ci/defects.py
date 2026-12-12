@@ -42,6 +42,7 @@ ARTICLES = 'ci/articles.py'
 HEADER = 'ci/header.py'
 BODY = 'ci/body.py'
 REFUSED_ARTICLE = CONTENT + 'test_build_refuses_a_bad_article'
+REFUSED_IMAGE = CONTENT + 'test_build_refuses_a_bad_image'
 SKIP_LINK = ('<a class="skip" href="#content">\n{% for e in editions %}\n  <span class="t" lang="{{ e.tag }}">{{ e.ui.skip }}</span>\n'
              '{% endfor %}\n</a>\n')
 
@@ -158,6 +159,31 @@ DEFECTS = [
     defect('40', 'Highlighting that drops the blank lines that open a block of code',
            [(BODY, 'get_lexer_by_name(name, stripnl=False, ensurenl=False)', 'get_lexer_by_name(name, ensurenl=False)')],
            [CONTENT + 'test_highlighted_code_is_the_code_as_written'], build=False),
+    defect('41', 'An image without alternative text accepted',
+           [(BODY, '    if not alt_text(image).strip():\n', '    if False:\n')],
+           [REFUSED_IMAGE], build=False),
+    defect('42', 'An image that is not in the repository accepted',
+           [(BODY, '    if name not in images:\n', '    if False:\n')],
+           [REFUSED_IMAGE], build=False),
+    defect('43', 'An image from another site, or with a name that cannot end an address, accepted',
+           [(BODY, '    if not IMAGE.fullmatch(name):\n', '    if False:\n'),
+            (BODY, '    if name not in images:\n', '    if False:\n')],
+           [REFUSED_IMAGE, REFUSED_ARTICLE], build=False),
+    defect('44', 'The title of an image dropped without a word',
+           [(BODY, "    if image.attrGet('title') is not None:\n", '    if False:\n')],
+           [REFUSED_IMAGE], build=False),
+    defect('45', 'Markup in the alternative text of an image dropped without a word',
+           [(BODY, "    if any(token.type not in ('text', 'softbreak') for token in image.children or []):\n", '    if False:\n')],
+           [REFUSED_IMAGE], build=False),
+    defect('46', 'An image that no article shows left in the folder',
+           [(ARTICLES, '    if unused:\n', '    if False:\n')],
+           [REFUSED_IMAGE], build=False),
+    defect('47', "An image copied to the site's root, not to the address of its article",
+           [(ARTICLES, '            target = os.path.join(out, article.path, name)\n', '            target = os.path.join(out, name)\n')],
+           [CONTENT + 'test_build_copies_each_image_to_the_address_of_its_article'], build=False),
+    defect('48', 'An image on the page with the address it has in the feed, which the security policy blocks on a test server',
+           [(BODY, "{'page': '', 'files': '/' + path}", "{'page': '', 'files': 'https://arthurceicorrea.dev/' + path}")],
+           [CONTENT + 'test_image_is_served_from_the_article_address_with_its_alternative_text'], build=False),
     defect('28', 'A footnote that nothing cites left out without a word',
            [(BODY, "        if cited[':' + label] < 0:\n", '        if False:\n')],
            [REFUSED_ARTICLE], build=False),
@@ -180,8 +206,9 @@ DEFECTS = [
            [(BODY, "re.compile(r'\\]\\(')", "re.compile(r'(?!)')")],
            [REFUSED_ARTICLE], build=False),
     defect('35', "The feed's body written as the page's: its footnote links lead nowhere",
-           [(ARTICLES, "{'page': base + FOLDER + slug + '/'}", '{}')],
-           [CONTENT + 'test_footnote_links_carry_the_article_address_in_the_feed'], build=False),
+           [(ARTICLES, 'addresses(path, base))', 'addresses(path))')],
+           [CONTENT + 'test_footnote_links_carry_the_article_address_in_the_feed',
+            CONTENT + 'test_image_is_served_from_the_article_address_with_its_alternative_text'], build=False),
     defect('36', 'The link from a footnote back to the text without a name',
            [(BODY, "escapeHtml(back.replace('{n}', number)))", "'')")],
            [CONTENT + 'test_footnotes_are_numbered_and_linked_both_ways'], build=False),

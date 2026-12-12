@@ -27,15 +27,24 @@ the security policy forbids style= (ADR 2); the colours of those classes are the
 block that names no language, an indented one and code inside a sentence come out as they always
 did. The build checks every highlighted block: without its tags, it must be the code as written.
 
+An image is a file beside the note, written by its name: ![what it shows](figure-name.png). The
+site serves it at the article's own address, /en/articles/<slug>/figure-name.png, so nothing comes
+from elsewhere; its name is lowercase letters, digits and hyphens, since it ends an address, and
+ends in .png, .jpg, .jpeg or .webp (not .svg, which can carry a script that the security policy,
+a tag of the page, does not reach when the file is opened at its own address). Alternative text is
+required, and is plain text.
+
 A footnote is written as in Obsidian: [^1] in the text and, on a line of its own, [^1]: the note;
 or ^[the note] where it is cited. The footnote plugin of mdit-py-plugins numbers them and puts them
 at the end of the body, each with a link back to every place that cites it. The page writes those
 links as #fn1 and #fnref1; in the feed, whose reader is not on the article's page, they carry the
-article's address in front. So the body is read once and written twice (ADR 17).
+article's address in front, and so does an image. So the body is read once and written twice
+(ADR 17), each time with the addresses that addresses() gives.
 
 The build stops, with a message that names the file and the line of the file, if the body has a
-level-1 heading (the title comes from the header), an image (not accepted yet), a link that is not
-https, a passage marked with any attribute besides lang, or a block of code in a language Pygments
+level-1 heading (the title comes from the header), a link that is not https, an image that is not
+a file beside the note, or without alternative text, or with a title or with markup in that text,
+a passage marked with any attribute besides lang, or a block of code in a language Pygments
 does not know, or with more than the language after its ```. And if it has what would be published
 differently from what was written, or not at all (ADR 16): a footnote that nothing cites, one
 defined twice, one with no text, one defined inside a quotation or a list, one inside the text of
@@ -64,6 +73,9 @@ LANG = re.compile(r'[a-z]{2,3}(-[A-Za-z0-9]{2,8})*')
 # apostrophes and hyphens inside it (it’s, Aristotelian-Thomistic: one word each).
 WORDS_PER_MINUTE = 230
 WORD = re.compile(r"\w+(?:[’'-]\w+)*")
+# The name of an image, which ends its address: written as a slug is, and of a kind every browser
+# shows. Also what ci/articles.py takes for an image among the files of the folder.
+IMAGE = re.compile(r'[a-z0-9]+(-[a-z0-9]+)*\.(png|jpg|jpeg|webp)')
 # The dash that opens an epigraph's source.
 DASH = '—'
 # A line break inside a block of text, as the parser keeps it.
@@ -96,9 +108,18 @@ def markdown(back):
     md.use(attrs_plugin, after=('span_close',), spans=True).use(footnote_plugin)
     md.core.ruler.before('footnote_tail', 'record_notes', record_notes)
     md.core.ruler.before('text_join', 'keep_plain', keep_plain)
+    md.add_render_rule('image', picture)
     md.add_render_rule('footnote_ref', note_reference)
     md.add_render_rule('footnote_anchor', note_way_back(back))
     return md
+
+
+def addresses(path, base=''):
+    """What a render puts in front of the body's own addresses, for the article at path
+    (en/articles/<slug>/): before the #fn1 of a footnote ('page') and before the name of an image
+    ('files'). On the article's page, nothing and /en/articles/<slug>/; in the feed, when base, the
+    site's address, is given, the article's whole address for both."""
+    return {'page': base + path, 'files': base + path} if base else {'page': '', 'files': '/' + path}
 
 
 def lexer_of(name):
@@ -131,12 +152,16 @@ def plain_text(tokens):
 
 
 def keep_plain(state):
-    """Parser rule that only records: each block's plain text, in meta['plain']. It runs before the
+    """Parser rule that only records: each block's plain text, in meta['plain'], and that of each
+    image's alternative text. It runs before the
     rule that merges the characters written with a backslash into the text (text_join): after it,
     \\[^1], which is text, could not be told from [^1], which is a footnote left undefined."""
     for token in state.tokens:
         if token.type == 'inline':
             token.meta = {**token.meta, 'plain': plain_text(token.children)}
+            for child in token.children:
+                if child.type == 'image':  # its alternative text is a block of text of its own
+                    child.meta = {**child.meta, 'plain': plain_text(child.children)}
 
 
 def record_notes(state):
@@ -163,6 +188,16 @@ def record_notes(state):
             inline_notes(token.children, token.map[0])
 
 
+def alt_text(image):
+    """The alternative text of an image: the text between its brackets, a line break included."""
+    return ''.join('\n' if token.type == 'softbreak' else token.content for token in image.children or [])
+
+
+def picture(self, tokens, idx, options, env):
+    """Render rule: an image, at the article's own address, with its alternative text."""
+    return '<img src="%s" alt="%s">' % (escapeHtml(env['files'] + tokens[idx].attrGet('src')), escapeHtml(alt_text(tokens[idx])))
+
+
 def note_number(token):
     """A footnote's number as its reference shows it: 1, and 1:1 where the note is cited a second time."""
     again = token.meta.get('subId', 0)
@@ -171,10 +206,10 @@ def note_number(token):
 
 def note_reference(self, tokens, idx, options, env):
     """Render rule: the number that cites a footnote, as the plugin writes it, with the article's
-    address before the # when the body goes into the feed (env['page']): there, #fn1 alone would
+    address before the # when the body goes into the feed (addresses): there, #fn1 alone would
     lead to the feed's own address, or nowhere."""
     return '<sup class="footnote-ref"><a href="%s#fn%s" id="fnref%s">%s</a></sup>' % (
-        escapeHtml(env.get('page', '')), self.rules['footnote_anchor_name'](tokens, idx, options, env), note_number(tokens[idx]),
+        escapeHtml(env['page']), self.rules['footnote_anchor_name'](tokens, idx, options, env), note_number(tokens[idx]),
         self.rules['footnote_caption'](tokens, idx, options, env))
 
 
@@ -184,7 +219,7 @@ def note_way_back(back):
     def rule(self, tokens, idx, options, env):
         number = note_number(tokens[idx])
         return ' <a href="%s#fnref%s" class="footnote-backref" aria-label="%s">\u21a9\ufe0e</a>' % (
-            escapeHtml(env.get('page', '')), number, escapeHtml(back.replace('{n}', number)))
+            escapeHtml(env['page']), number, escapeHtml(back.replace('{n}', number)))
     return rule
 
 
@@ -212,11 +247,13 @@ def marked_wrongly(token):
     return bool(set(token.attrs) - {'lang'}) or not LANG.fullmatch(str(token.attrGet('lang') or ''))
 
 
-def check_body(tokens, env, where, first):
-    """Refuses what the body may not have, with the file and the line. env: what the parser recorded
-    while it read the body; first: the line of the file on which the body starts (split, in
-    ci/header.py)."""
+def check_body(tokens, env, where, first, images):
+    """Refuses what the body may not have, with the file and the line, and returns the names of the
+    images it shows. env: what the parser recorded while it read the body; first: the line of the
+    file on which the body starts (split, in ci/header.py); images: the names of the images in the
+    articles' folder."""
     lines = check_notes(env, where, first)
+    shown = set()
     note = None  # the number of the footnote whose text is being read, once the body's own text is over
     for i, token in enumerate(tokens):
         if token.type == 'heading_open' and token.tag == 'h1':
@@ -231,7 +268,8 @@ def check_body(tokens, env, where, first):
                 raise ArticleError('%s: a footnote with no text (line %d of the file); write the note, or delete it and what cites it'
                                    % (where, lines.get(token.meta.get('label'), first + env['written'].get(note, 0))))
         if token.type == 'inline':  # the text of an inline footnote has no line of its own: it counts from where the note is written
-            check_text(token, where, first + (token.map[0] if token.map else env['written'][note]))
+            shown.update(check_text(token, where, first + (token.map[0] if token.map else env['written'][note]), images))
+    return sorted(shown)
 
 
 def check_code(block, where, line):
@@ -274,16 +312,41 @@ def check_notes(env, where, first):
     return lines
 
 
-def check_text(block, where, start):
+def check_image(image, where, line, images):
+    """An image: a file beside the note, with a name that can end an address, and alternative text
+    that is plain text. line: where it is, as spot() says it. Returns the file's name."""
+    name = image.attrGet('src')
+    what = '%s: image %s (%s)' % (where, name, line)
+    if not IMAGE.fullmatch(name):
+        raise ArticleError('%s: the address of an image is the name of a file beside the note, in lowercase letters, digits and hyphens, '
+                           'ending in .png, .jpg, .jpeg or .webp, as in ![what it shows](figure-name.png)' % what)
+    if name not in images:
+        raise ArticleError('%s: there is no file with that name in src/articles/' % what)
+    if image.attrGet('title') is not None:
+        raise ArticleError('%s: an image with a title, the text in quotes after its address (%s); it would not be published: leave it out, '
+                           'or say it in the text' % (what, image.attrGet('title')))
+    if any(token.type not in ('text', 'softbreak') for token in image.children or []):
+        raise ArticleError('%s: its alternative text (%s) has markup; it is plain text, read aloud in place of the image: no emphasis, '
+                           'code, link or footnote in it' % (what, image.content))
+    if not alt_text(image).strip():
+        raise ArticleError('%s: an image without alternative text; say what it shows, as in ![what it shows](figure-name.png)' % what)
+    left = left_as_text(image.meta['plain'])
+    if left:
+        raise ArticleError('%s: in its alternative text, %s; %s' % (what, left[1], left[2]))
+    return name
+
+
+def check_text(block, where, start, images):
     """A block of text of the body (a paragraph, a heading, an item of a list, a footnote): its links,
-    its marked passages, and the markup left in it as text. start: the line of the file on which
-    the block starts."""
-    breaks, links = 0, 0
+    its images, its marked passages, and the markup left in it as text. start: the line of the file
+    on which the block starts; images: the names of the images in the articles' folder. Returns the
+    names of the images the block shows."""
+    breaks, links, shown = 0, 0, []
     for token in block.children:
         if token.type in BREAKS:
             breaks += 1
         if token.type == 'image':
-            raise ArticleError('%s: image in the body (%s, %s); images in articles are not accepted yet' % (where, token.attrGet('src'), spot(start, block, breaks)))
+            shown.append(check_image(token, where, spot(start, block, breaks), images))
         if token.type == 'link_open' and not str(token.attrGet('href') or '').startswith('https://'):
             raise ArticleError('%s: link %r in the body (%s); article links are https:// only' % (where, token.attrGet('href'), spot(start, block, breaks)))
         links += token.nesting if token.type in ('link_open', 'link_close') else 0
@@ -297,6 +360,7 @@ def check_text(block, where, start):
     left = left_as_text(plain)
     if left:
         raise ArticleError('%s: %s (%s); %s' % (where, left[1], spot(start, block, plain.count('\n', 0, left[0])), left[2]))
+    return shown
 
 
 def title_of(md, title, where):
@@ -336,19 +400,19 @@ def closing(tokens, start):
     raise ValueError('block without a closing token')
 
 
-def epigraph(md, tokens):
+def epigraph(md, tokens, env):
     """Separates the epigraph, a quotation that opens the body, from the rest of the text. Returns
     (epigraph, rest): the epigraph in HTML (<figure class="epigraph">, with the source in
     <figcaption>, if the last paragraph starts with a dash), or None if the body does not start with
-    a quotation; and the rest, in HTML."""
+    a quotation; and the rest, in HTML. env: the addresses of the page (addresses)."""
     if tokens[0].type != 'blockquote_open':
-        return None, Markup(md.renderer.render(tokens, md.options, {}))  # noqa: S704 -- markdown-it escapes the text and refuses raw HTML ('html': False)
+        return None, Markup(md.renderer.render(tokens, md.options, env))  # noqa: S704 -- markdown-it escapes the text and refuses raw HTML ('html': False)
     end = closing(tokens, 0)
     inner, rest = tokens[1:end], tokens[end + 1:]
     caption = ''
     if len(inner) > 3 and inner[-3].type == 'paragraph_open' and inner[-2].content.startswith(DASH):
-        caption = '<figcaption>%s</figcaption>\n' % md.renderer.renderInline(inner[-2].children, md.options, {})
+        caption = '<figcaption>%s</figcaption>\n' % md.renderer.renderInline(inner[-2].children, md.options, env)
         inner = inner[:-3]
-    quote = md.renderer.render(inner, md.options, {})
+    quote = md.renderer.render(inner, md.options, env)
     html = '<figure class="epigraph">\n<blockquote>\n%s</blockquote>\n%s</figure>\n' % (quote, caption)
-    return Markup(html), Markup(md.renderer.render(rest, md.options, {}))  # noqa: S704 -- markdown-it escapes the text and refuses raw HTML ('html': False)
+    return Markup(html), Markup(md.renderer.render(rest, md.options, env))  # noqa: S704 -- markdown-it escapes the text and refuses raw HTML ('html': False)

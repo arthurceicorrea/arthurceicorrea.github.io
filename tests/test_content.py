@@ -454,7 +454,8 @@ REFUSED = {
     'empty body': ('an-article.md', GOOD_HEADER, 'empty'),
     'level-1 heading': ('an-article.md', GOOD_HEADER + 'Text.\n\n# Title again\n', 'level-1 heading in the body (line 16 of the file)'),
     'level-1 heading, underlined': ('an-article.md', GOOD_HEADER + 'Title again\n===\n', 'level-1 heading in the body (line 14 of the file)'),
-    'image': ('an-article.md', GOOD_HEADER + '![x](https://example.org/x.png)\n', 'image'),
+    'an image from another site': ('an-article.md', GOOD_HEADER + 'Text.\n![x](https://example.org/x.png)\n',
+                                   'image https://example.org/x.png (line 15 of the file): the address of an image is the name of a file beside the note'),
     'http link': ('an-article.md', GOOD_HEADER + 'One line.\nA [link](http://example.org/) on the second.\n',
                   "link 'http://example.org/' in the body (line 15 of the file); article links are https"),
     'relative link': ('an-article.md', GOOD_HEADER + '[x](/en/)\n', "link '/en/' in the body (line 14 of the file); article links are https"),
@@ -534,6 +535,94 @@ def test_build_escapes_html_written_in_an_article(tmp_path):
     html = str(found[0].html)
     assert '<script' not in html and '<b ' not in html and '<div' not in html and '&lt;script&gt;' in html
     assert 'onclick=' not in html.replace('onclick=&quot;', ''), 'an on…= attribute got into the HTML: %s' % html
+
+
+# ---------- articles: images ----------
+
+PNG = b'\x89PNG\r\n\x1a\n' + bytes(range(256))  # not a picture: the build copies the bytes and never opens them
+
+
+def with_image(tmp_path, body, *names):
+    """The articles read from a folder with one article, with this body, and these files beside it."""
+    for name in names or ['figure-one.png']:
+        (tmp_path / name).write_bytes(PNG)
+    return load_one(tmp_path, GOOD_HEADER + body)
+
+
+def test_image_is_served_from_the_article_address_with_its_alternative_text(tmp_path):
+    found = with_image(tmp_path, 'Text.\n\n![A chart: 2 < 3 & "more"\nthan \\*before\\*](figure-one.png)\n')[0]
+    alt = 'alt="A chart: 2 &lt; 3 &amp; &quot;more&quot;\nthan *before*"'
+    assert '<p><img src="/en/articles/an-article/figure-one.png" %s></p>' % alt in str(found.text), 'on the page: %s' % found.text
+    assert '<p><img src="https://arthurceicorrea.dev/en/articles/an-article/figure-one.png" %s></p>' % alt in str(found.html), 'in the feed: %s' % found.html
+    assert found.images == ['figure-one.png'] and found.words == 1, 'the images of the article, and its words: %s, %d' % (found.images, found.words)
+
+
+def test_image_may_be_shown_twice_inside_a_link_and_by_two_articles(tmp_path):
+    (tmp_path / 'other.md').write_text(header(slug='other') + '![The same figure](figure-one.png)\n', encoding='utf-8')
+    found = with_image(tmp_path, '[![A figure](figure-one.png)](https://example.org/) and ![again](figure-one.png) ![two](figure-2.webp)\n',
+                       'figure-one.png', 'figure-2.webp')
+    assert {a.slug: a.images for a in found} == {'an-article': ['figure-2.webp', 'figure-one.png'], 'other': ['figure-one.png']}
+    text = str([a for a in found if a.slug == 'an-article'][0].text)
+    assert '<a href="https://example.org/"><img src="/en/articles/an-article/figure-one.png" alt="A figure"></a>' in text, text
+
+
+def test_build_copies_each_image_to_the_address_of_its_article(tmp_path):
+    source, out = tmp_path / 'articles', tmp_path / 'site'
+    source.mkdir()
+    (source / 'other.md').write_text(header(slug='other') + '![The same figure](figure-one.png)\n', encoding='utf-8')
+    found = with_image(source, '![A figure](figure-one.png)\n')
+    articles.copy_images(found, str(source), str(out))
+    copied = sorted(str(p.relative_to(out)).replace(os.sep, '/') for p in out.rglob('*') if p.is_file())
+    assert copied == ['en/articles/an-article/figure-one.png', 'en/articles/other/figure-one.png'], 'the files copied: %s' % copied
+    assert all((out / name).read_bytes() == PNG for name in copied), 'an image is copied byte for byte'
+    with pytest.raises(articles.ArticleError) as error:
+        articles.copy_images(found, str(source), str(out))
+    assert 'src/articles/figure-one.png: the site already has a file at /en/articles/' in str(error.value), error.value
+
+
+# (the body, the files beside the note, what the message must say besides the article's file)
+IMAGES_REFUSED = {
+    'no alternative text': ('Text.\n\n![](figure-one.png)\n', [], 'image figure-one.png (line 16 of the file): an image without alternative text'),
+    'alternative text of spaces': ('![ ](figure-one.png)\n', [], '(line 14 of the file): an image without alternative text'),
+    'a file that is not there': ('One.\nTwo ![x](figure-two.png)\n', [], 'image figure-two.png (line 15 of the file): there is no file with that name'),
+    # Windows finds figure-one.png under this name, and the pipeline's Linux does not: the name is compared as text
+    'a name with capitals': ('![x](Figure-One.png)\n', [], 'image Figure-One.png (line 14 of the file): the address of an image is the name'),
+    'a name in a folder': ('![x](img/figure-one.png)\n', [], 'image img/figure-one.png (line 14 of the file): the address of an image is the name'),
+    'a name that climbs out of the folder': ('![x](../figure-one.png)\n', [], 'image ../figure-one.png (line 14 of the file): the address of an image'),
+    'an address of the site': ('![x](/en/articles/an-article/figure-one.png)\n', [], '(line 14 of the file): the address of an image is the name'),
+    'an image written in the address': ('![x](data:image/png;base64,iVBORw0KGgo=)\n', [], '(line 14 of the file): the address of an image is the name'),
+    'an svg': ('![x](figure.svg)\n', [], 'image figure.svg (line 14 of the file): the address of an image is the name'),
+    'a gif': ('![x](figure.gif)\n', [], 'image figure.gif (line 14 of the file): the address of an image is the name'),
+    'a name with a space': ('![x](<figure one.png>)\n', [], '(line 14 of the file): the address of an image is the name'),
+    'a title': ('![x](figure-one.png "A title")\n', [], 'image figure-one.png (line 14 of the file): an image with a title, the text in quotes after its address (A title)'),
+    'emphasis in the alternative text': ('![a *chart*](figure-one.png)\n', [], 'image figure-one.png (line 14 of the file): its alternative text (a *chart*) has markup'),
+    'code in the alternative text': ('![a `chart`](figure-one.png)\n', [], '(line 14 of the file): its alternative text (a `chart`) has markup'),
+    'a footnote in the alternative text': ('![a chart^[note]](figure-one.png)\n', [], '(line 14 of the file): its alternative text'),
+    'a marked passage in the alternative text': ('![a [telos]{lang=grc-Latn}](figure-one.png)\n', [], '(line 14 of the file): its alternative text'),
+    'an undefined footnote in the alternative text': ('![a chart[^1]](figure-one.png)\n', [], 'in its alternative text, a footnote that is cited and not defined'),
+    'an image in a footnote that is not there': ('Text.[^1]\n\n[^1]: See ![x](figure-two.png).\n', [], 'image figure-two.png (line 16 of the file): there is no file'),
+    'an image that no article shows': ('![x](figure-one.png)\n', ['figure-one.png', 'figure-two.png'], 'src/articles/figure-two.png: an image that no article shows'),
+    'an image shown only inside code': ('`![x](figure-one.png)`\n', [], 'src/articles/figure-one.png: an image that no article shows'),
+    'an svg in the folder': ('Text.\n', ['figure.svg'], 'src/articles/figure.svg: src/articles/ holds only the articles'),
+    'an image with capitals in the folder': ('Text.\n', ['Figure.png'], 'src/articles/Figure.png: src/articles/ holds only the articles'),
+    'an image with a capital extension in the folder': ('Text.\n', ['figure.PNG'], 'src/articles/figure.PNG: src/articles/ holds only the articles'),
+}
+
+
+@pytest.mark.parametrize('case', list(IMAGES_REFUSED))
+def test_build_refuses_a_bad_image(tmp_path, case):
+    body, names, message = IMAGES_REFUSED[case]
+    with pytest.raises(articles.ArticleError) as error:
+        with_image(tmp_path, body, *names)
+    assert message in str(error.value) and (message.startswith('src/articles/') or 'src/articles/an-article.md: ' in str(error.value)), \
+        'message without the file or %r: %s' % (message, error.value)
+
+
+def test_build_refuses_a_folder_among_the_articles(tmp_path):
+    (tmp_path / 'drafts.md').mkdir()
+    with pytest.raises(articles.ArticleError) as error:
+        load_one(tmp_path, GOOD_HEADER + 'Text.\n')
+    assert 'src/articles/drafts.md: src/articles/ holds only the articles' in str(error.value), error.value
 
 
 # ---------- articles: code ----------
