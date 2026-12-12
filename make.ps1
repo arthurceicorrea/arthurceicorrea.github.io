@@ -37,12 +37,6 @@ $ErrorActionPreference = 'Stop'
 $Site = '_site'
 $Bin = Join-Path 'ci' (Join-Path 'node_modules' '.bin')
 $Vnu = 'ci/node_modules/vnu-jar/build/dist/vnu.jar'
-# The validator does not know two recent CSS properties yet, used only by the animated <details>;
-# the filter ignores just those two messages, as in the pipeline. The curly quotes are written as
-# code points so the filter survives Windows PowerShell reading this file in the ANSI code page.
-$Quote = [string][char]0x201C
-$Unquote = [string][char]0x201D
-$VnuFilter = ".*(${Quote}interpolate-size${Unquote}|${Quote}allow-discrete${Unquote}).*"
 
 function Invoke-Tool {
     # Runs a command and stops at the first failure, like make.
@@ -89,7 +83,7 @@ try {
         'test' {
             Assert-JavaVersion
             Invoke-Tool $Python -m pytest tests/test_content.py tests/test_static.py tests/test_forged.py
-            Invoke-Tool $Java -jar $Vnu --errors-only --format gnu --skip-non-html --filterpattern $VnuFilter $Site
+            Invoke-Tool $Java -jar $Vnu --errors-only --format gnu --skip-non-html $Site
             Invoke-Tool $Python -m pytest tests/test_browser.py
             Invoke-Tool $Python -m pytest tests/test_a11y.py
         }
