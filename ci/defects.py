@@ -2,7 +2,8 @@
 
 DEFECTS is the table written in stage B of docs/ROADMAP.md, kept here as code once the stage was done
 (#58), and it grows: every new rule adds its row (rows 18 on are the rules of the articles' header and,
-from 27 on, of their body, ADR 17; a row follows its line when the code moves to another module). Each row is one small, deliberate defect: the edits that plant it (a file, a text that must occur in it exactly once, and what replaces it; or a file deleted), whether
+from 27 on, of their body, ADR 17; a row follows its line when the code moves to another module;
+rows 67 on are defects of the build that only the rules the tests apply to a built page catch). Each row is one small, deliberate defect: the edits that plant it (a file, a text that must occur in it exactly once, and what replaces it; or a file deleted), whether
 the site must be built before the tests run, and the tests that must catch it. For each row, in turn,
 this script makes a temporary git worktree of HEAD, plants the defect there, builds the site if the row
 asks for it (without the CVs), runs the row's tests and reports:
@@ -45,6 +46,7 @@ PARSER = 'ci/parser.py'
 OBSIDIAN = 'ci/obsidian_syntax.py'
 REFUSED_ARTICLE = CONTENT + 'test_build_refuses_a_bad_article'
 REFUSED_IMAGE = CONTENT + 'test_build_refuses_a_bad_image'
+PAGE_RULES = CONTENT + 'test_page_rules_accept_a_body_with_every_component'
 SKIP_LINK = ('<a class="skip" href="#content">\n{% for e in editions %}\n  <span class="t" lang="{{ e.tag }}">{{ e.ui.skip }}</span>\n'
              '{% endfor %}\n</a>\n')
 
@@ -149,6 +151,34 @@ DEFECTS = [
            [(HEADER, "            return '\\n'.join(lines[1:i]), '\\n'.join(lines[i + 1:]), i + 2\n",
              "            return '\\n'.join(lines[1:i]), '\\n'.join(lines[i + 1:]), 1\n")],
            [REFUSED_ARTICLE], build=False),
+    defect('28', 'A footnote that nothing cites left out without a word',
+           [(BODY, "        if cited[':' + label] < 0:\n", '        if False:\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('29', 'A footnote defined twice accepted, and only the last one published',
+           [(BODY, '        if label in lines:\n', '        if False:\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('30', 'A footnote cited and never defined published as [^1]',
+           [(BODY, "re.compile(r'\\[\\^[^\\]\\n]*\\]')", "re.compile(r'(?!)')")],
+           [REFUSED_ARTICLE], build=False),
+    defect('31', 'A footnote with no text accepted',
+           [(BODY, '            if empty:\n', '            if False:\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('32', 'A footnote defined inside a quotation or a list taken out of it without a word',
+           [(BODY, '        if nested:\n', '        if False:\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('33', 'A footnote inside the text of a link accepted: a link inside a link',
+           [(BODY, "        if token.type == 'footnote_ref' and links:\n", '        if False:\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('34', 'A link the parser could not read published as it is written',
+           [(BODY, "re.compile(r'\\]\\(')", "re.compile(r'(?!)')")],
+           [REFUSED_ARTICLE], build=False),
+    defect('35', "The feed's body written as the page's: its footnote links lead nowhere",
+           [(ARTICLES, 'addresses(path, base))', 'addresses(path))')],
+           [CONTENT + 'test_footnote_links_carry_the_article_address_in_the_feed',
+            CONTENT + 'test_image_is_served_from_the_article_address_with_its_alternative_text'], build=False),
+    defect('36', 'The link from a footnote back to the text without a name',
+           [(PARSER, "escapeHtml(back.replace('{n}', number)))", "'')")],
+           [CONTENT + 'test_footnotes_are_numbered_and_linked_both_ways'], build=False),
     defect('37', 'A block of code in a language Pygments does not know published without highlighting',
            [(BODY, '    if lexer_of(named[0]) is None:\n', '    if False:\n')],
            [REFUSED_ARTICLE], build=False),
@@ -244,34 +274,27 @@ DEFECTS = [
     defect('66', 'A mark written with a backslash refused as if it were the mark',
            [(PARSER, "    md.core.ruler.before('text_join', 'keep_plain', keep_plain)", "    md.core.ruler.after('text_join', 'keep_plain', keep_plain)")],
            [CONTENT + 'test_build_accepts_text_that_only_looks_like_obsidian_syntax'], build=False),
-    defect('28', 'A footnote that nothing cites left out without a word',
-           [(BODY, "        if cited[':' + label] < 0:\n", '        if False:\n')],
-           [REFUSED_ARTICLE], build=False),
-    defect('29', 'A footnote defined twice accepted, and only the last one published',
-           [(BODY, '        if label in lines:\n', '        if False:\n')],
-           [REFUSED_ARTICLE], build=False),
-    defect('30', 'A footnote cited and never defined published as [^1]',
-           [(BODY, "re.compile(r'\\[\\^[^\\]\\n]*\\]')", "re.compile(r'(?!)')")],
-           [REFUSED_ARTICLE], build=False),
-    defect('31', 'A footnote with no text accepted',
-           [(BODY, '            if empty:\n', '            if False:\n')],
-           [REFUSED_ARTICLE], build=False),
-    defect('32', 'A footnote defined inside a quotation or a list taken out of it without a word',
-           [(BODY, '        if nested:\n', '        if False:\n')],
-           [REFUSED_ARTICLE], build=False),
-    defect('33', 'A footnote inside the text of a link accepted: a link inside a link',
-           [(BODY, "        if token.type == 'footnote_ref' and links:\n", '        if False:\n')],
-           [REFUSED_ARTICLE], build=False),
-    defect('34', 'A link the parser could not read published as it is written',
-           [(BODY, "re.compile(r'\\]\\(')", "re.compile(r'(?!)')")],
-           [REFUSED_ARTICLE], build=False),
-    defect('35', "The feed's body written as the page's: its footnote links lead nowhere",
-           [(ARTICLES, 'addresses(path, base))', 'addresses(path))')],
-           [CONTENT + 'test_footnote_links_carry_the_article_address_in_the_feed',
-            CONTENT + 'test_image_is_served_from_the_article_address_with_its_alternative_text'], build=False),
-    defect('36', 'The link from a footnote back to the text without a name',
-           [(PARSER, "escapeHtml(back.replace('{n}', number)))", "'')")],
-           [CONTENT + 'test_footnotes_are_numbered_and_linked_both_ways'], build=False),
+    # the rules the tests apply to a built page (tests/helpers.py): each row is a defect of the build that only they catch
+    defect('67', 'The number that cites a footnote without its id, so that the way back from the note leads nowhere',
+           [(PARSER, '<a href="%s#fn%s" id="fnref%s">%s</a></sup>', '<a href="%s#fn%s" data-n="%s">%s</a></sup>')],
+           [PAGE_RULES], build=False),
+    defect('68', 'A link between notes that opens in another tab',
+           [(PARSER, """return '<a href="%s"%s>%s</a>' % (escapeHtml(token.meta['href'])""",
+             """return '<a href="%s"%s target="_blank">%s</a>' % (escapeHtml(token.meta['href'])""")],
+           ['tests/test_forged.py::test_body_of_each_forged_page_keeps_the_rules'], build=False),
+    defect('69', "An image on the page at the address of the list of articles, where two articles would dispute its name",
+           [(PARSER, "{'page': '', 'files': '/' + path}", "{'page': '', 'files': '/en/articles/'}")],
+           [PAGE_RULES], build=False),
+    defect('70', 'An image in the feed with the address it has on the page, which leads nowhere from there',
+           [(PARSER, "{'page': base + path, 'files': base + path} if base", "{'page': base + path, 'files': '/' + path} if base")],
+           [PAGE_RULES], build=False),
+    defect('71', "Highlighted code with style= attributes, with the build's own check of it loosened as well",
+           [(PARSER, 'HtmlFormatter(nowrap=True)', 'HtmlFormatter(nowrap=True, noclasses=True)'),
+            (BODY, """PAINT = re.compile(r'<span class="[A-Za-z0-9 -]+">|</span>')""", """PAINT = re.compile(r'<span [^>]*>|</span>')""")],
+           [PAGE_RULES], build=False),
+    defect('72', "A link between notes that leads to the slug at the site's root, where there is no page",
+           [(ARTICLES, "        by_name[name[:-3]] = base + FOLDER + slug + '/'", "        by_name[name[:-3]] = base + slug + '/'")],
+           ['tests/test_forged.py::test_feed_addresses_of_each_forged_entry_are_whole_and_exist'], build=False),
 ]
 
 
