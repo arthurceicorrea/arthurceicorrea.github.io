@@ -1,13 +1,16 @@
-+++
-title = "[Sapientis est ordinare]{lang=la}: A Personal Website Built Like a Production System"
-date = 2026-11-27
-
-[summary]
-en = "How this site is built and run like a production system: every change goes through a pull request and a pipeline of automated checks, with a plan in stages, a strict security policy, actions pinned by commit, infrastructure in Terraform, CVs generated from the site and no trackers or third-party resources; what the process caught, how AI was used, and why the motto."
-pt = "Como este site é feito e mantido como um sistema em produção: toda mudança passa por pull request e por um pipeline de verificações automáticas, com um plano em etapas, uma política de segurança restritiva, actions fixadas por commit, infraestrutura em Terraform, currículos gerados a partir do site e nenhum rastreador nem recurso de terceiros; o que o processo apanhou, como a IA foi usada e o porquê do lema."
-es = "Cómo este sitio se construye y se mantiene como un sistema en producción: todo cambio pasa por un pull request y por un pipeline de verificaciones automáticas, con un plan por etapas, una política de seguridad restrictiva, actions fijadas por commit, infraestructura en Terraform, currículos generados a partir del sitio y ningún rastreador ni recurso de terceros; lo que el proceso detectó, cómo se usó la IA y el porqué del lema."
-it = "Come questo sito viene costruito e gestito come un sistema in produzione: ogni modifica passa da una pull request e da una pipeline di verifiche automatiche, con un piano a tappe, una politica di sicurezza restrittiva, actions fissate per commit, infrastruttura in Terraform, curriculum generati dal sito e nessun tracker né risorsa di terze parti; che cosa ha intercettato il processo, come è stata usata l’IA e il perché del motto."
-+++
+---
+title: "[Sapientis est ordinare]{lang=la}: A Personal Website Built Like a Production System"
+slug: built-like-a-production-system
+date: 2026-11-27
+kind: article
+category: devops
+summary:
+  en: "How this site is built and run like a production system: every change goes through a pull request and a pipeline of automated checks, with a plan in stages, a strict security policy, actions pinned by commit, infrastructure in Terraform, CVs generated from the site and no trackers or third-party resources; what the process caught, how AI was used, and why the motto."
+  pt: "Como este site é feito e mantido como um sistema em produção: toda mudança passa por pull request e por um pipeline de verificações automáticas, com um plano em etapas, uma política de segurança restritiva, actions fixadas por commit, infraestrutura em Terraform, currículos gerados a partir do site e nenhum rastreador nem recurso de terceiros; o que o processo apanhou, como a IA foi usada e o porquê do lema."
+  es: "Cómo este sitio se construye y se mantiene como un sistema en producción: todo cambio pasa por un pull request y por un pipeline de verificaciones automáticas, con un plan por etapas, una política de seguridad restrictiva, actions fijadas por commit, infraestructura en Terraform, currículos generados a partir del sitio y ningún rastreador ni recurso de terceros; lo que el proceso detectó, cómo se usó la IA y el porqué del lema."
+  it: "Come questo sito viene costruito e gestito come un sistema in produzione: ogni modifica passa da una pull request e da una pipeline di verifiche automatiche, con un piano a tappe, una politica di sicurezza restrittiva, actions fissate per commit, infrastruttura in Terraform, curriculum generati dal sito e nessun tracker né risorsa di terze parti; che cosa ha intercettato il processo, come è stata usata l’IA e il perché del motto."
+publish: true
+---
 
 My personal website presents my portfolio in four languages (Portuguese, English, Spanish and Italian) and, starting with this one, my articles, written in English. It is also, by design, run like a production system. Every change goes through a pull request, nothing ships until a pipeline of automated checks passes, and every significant decision is written down. A small site is the cheapest place to practice the habits that large systems demand.
 

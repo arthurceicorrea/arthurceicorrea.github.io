@@ -12,6 +12,8 @@ key, or the address; the build stops with it and publishes nothing. Nothing is r
 - The translated addresses ([<table>] path) are lowercase letters without accents, digits and hyphens.
 - One page per address (unique_addresses), and one section per anchor in each language
   (unique_anchors), the anchors the templates write themselves included.
+- The categories of the articles (categories, ADR 17): the keys of [categories], each with its label
+  in the language; the same categories in all four languages.
 """
 import os
 import re
@@ -85,6 +87,7 @@ def check(content):
         raise ContentError('Texts with a problem (every key in pt.toml must exist in the other languages, '
                            'with a value of the same kind, and no text may be empty):\n  ' + '\n  '.join(problems))
     unique_anchors(content)
+    categories(content)
 
 
 def load(folder):
@@ -140,3 +143,24 @@ def unique_anchors(content):
             seen.setdefault(anchor, '[sections.%s]' % name)
     if problems:
         raise ContentError('Two sections with one anchor:\n  ' + '\n  '.join(problems))
+
+
+def categories(content):
+    """The categories an article may have (ADR 17): the keys of [categories], which an article writes in
+    its category field; the value is the category's label in the language. Refuses a category that is
+    not in all four languages, or whose label is not a text."""
+    problems = []
+    reference = content[REFERENCE].get('categories')
+    for code in CODES:
+        table = content[code].get('categories')
+        if not isinstance(table, dict) or not isinstance(reference, dict):
+            problems.append('src/content/%s.toml: the table [categories] is missing' % code)
+            continue
+        problems += ['src/content/%s.toml: [categories] %s should be a text, the category\'s label, and is %s' % (code, key, kind(label))
+                     for key, label in table.items() if not isinstance(label, str)]
+        problems += ['src/content/%s.toml: [categories] %s is not in %s.toml' % (code, key, other)
+                     for other in CODES for key in table if key not in (content[other].get('categories') or {})]
+    if problems:
+        raise ContentError('Categories with a problem (each is a key of [categories] in all four languages, with its label):\n  '
+                           + '\n  '.join(problems))
+    return list(reference)

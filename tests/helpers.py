@@ -242,16 +242,23 @@ def expected_alternates(path=''):
 
 
 def article_headers():
-    """The header of each article in src/articles/, by slug, read here again, and not by the build: the
-    TOML between the first two +++ lines."""
-    import tomllib
+    """The header of each article in src/articles/, by slug (the slug field, not the file's name), read
+    here again, and not by the build: the YAML between the first two --- lines. A file whose header
+    cannot be read, or has no slug, comes under the file's name, with what was read."""
+    import yaml
     folder = os.path.join(REPO, 'src', 'articles')
     found = {}
     for name in sorted(os.listdir(folder)):
         with open(os.path.join(folder, name), encoding='utf-8') as f:
             lines = f.read().split('\n')
-        end = lines.index('+++', 1) if lines and lines[0] == '+++' and '+++' in lines[1:] else 0
-        found[name[:-3] if name.endswith('.md') else name] = tomllib.loads('\n'.join(lines[1:end])) if end else {}
+        end = lines.index('---', 1) if lines and lines[0] == '---' and '---' in lines[1:] else 0
+        try:
+            header = yaml.safe_load('\n'.join(lines[1:end])) if end else {}
+        except yaml.YAMLError:
+            header = {}
+        header = header if isinstance(header, dict) else {}
+        slug = header.get('slug')
+        found[slug if isinstance(slug, str) and slug not in found else name] = header
     return found
 
 

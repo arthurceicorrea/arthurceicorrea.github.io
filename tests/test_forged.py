@@ -5,7 +5,7 @@ This file builds, with the real build (ci/build.py, without the CVs), a site wit
 articles in tests/forged/articles/ into a temporary folder, and checks: the home page and the four
 portfolio pages show exactly the three newest, newest first, the newest featured and the other two on
 a line each; the four lists show all four, newest first; and the feed has all four. The articles'
-dates, written here again, are chosen so that the order of the file names is not the order of the dates.
+dates, written here again, are chosen so that the order of the slugs is not the order of the dates.
 
 It does not need the built site, nor Chrome.
 

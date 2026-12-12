@@ -287,3 +287,10 @@ summaries = "Resúmenes en español"
 cv_line = "Escritos en inglés; todos están en {url}."
 # Link to the Atom feed, at the end of the list.
 feed = "Feed de los artículos (Atom)"
+
+[categories]
+# The categories of the articles and research (ADR 17): the key is what an article writes in the category
+# field of its header, and the value, the category's label in this language. The same keys in all four
+# languages; a category is added when a text needs it. The labels are not shown on any page yet.
+devops = "DevOps"
+philosophy-of-technology = "Filosofía de la tecnología"

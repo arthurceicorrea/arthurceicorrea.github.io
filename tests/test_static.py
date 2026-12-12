@@ -945,25 +945,25 @@ CV_LIST = {code: 'arthurceicorrea.dev/%s/%s' % (code, ARTICLE_LISTS[code].rstrip
 
 
 def cv_articles():
-    """The articles the CV carries: those marked with cv = true in the header."""
+    """The articles the CV carries: those marked with cv: true in the header."""
     return {slug: h for slug, h in helpers.article_headers().items() if h.get('cv') is True}
 
 
 def test_at_most_two_articles_go_in_the_cv():
-    assert len(cv_articles()) <= 2, 'cv = true in %d articles (%s); the CV takes two at most' % (len(cv_articles()), sorted(cv_articles()))
+    assert len(cv_articles()) <= 2, 'cv: true in %d articles (%s); the CV takes two at most' % (len(cv_articles()), sorted(cv_articles()))
 
 
 @pytest.mark.parametrize('slug', [s for s in helpers.article_headers() if s not in cv_articles()])
 def test_cv_leaves_out_unmarked_articles(slug):
     summaries = helpers.article_headers()[slug]['summary']
     found = [code for code in CODES if squeezed(summaries[code]) in squeezed(cv_text('arthur-cei-correa-cv-%s.pdf' % code))]
-    assert not found, 'the article %s does not have cv = true, but its summary is in the CV in %s' % (slug, found)
+    assert not found, 'the article %s does not have cv: true, but its summary is in the CV in %s' % (slug, found)
 
 
 @pytest.mark.parametrize('code', list(CODES))
 def test_cv_ends_its_articles_with_the_list_of_its_language(code):
     if not cv_articles():
-        pytest.skip('no article with cv = true')
+        pytest.skip('no article with cv: true')
     assert CV_LIST[code] in cv_text('arthur-cei-correa-cv-%s.pdf' % code), \
         'arthur-cei-correa-cv-%s.pdf: the address of the article list, %s, is missing' % (code, CV_LIST[code])
 # The footer of each CV's first page, written here and not read from the content.
@@ -1020,7 +1020,7 @@ def test_cv_has_the_site_text(code, where, text):
         # when the project's summary already states the role (SellOut EasyTrack), the CV does not repeat it:
         # it is enough to be in the summary, where it may start in lowercase and not end there
         expected, found = expected.rstrip('.').lower(), found.lower()
-    source = 'src/articles/%s.md' % where.split()[1].rstrip(':') if where.startswith('article ') else 'src/content/%s.toml' % code
+    source = 'the article %s, in src/articles/' % where.split()[1].rstrip(':') if where.startswith('article ') else 'src/content/%s.toml' % code
     assert expected in found, '%s: the text of %s from %s is missing: %r' % (name, where, source, text)
 
 
@@ -1089,7 +1089,7 @@ def test_published_address_still_exists(address):
 @pytest.mark.parametrize('slug', list(helpers.article_headers()))
 def test_every_article_is_in_published_list(slug):
     assert '/en/articles/%s/' % slug in helpers.published(), \
-        'src/articles/%s.md: add /en/articles/%s/ to tests/published.txt (publishing an article includes that line)' % (slug, slug)
+        'the article %s, in src/articles/: add /en/articles/%s/ to tests/published.txt (publishing an article includes that line)' % (slug, slug)
 
 
 # ---------- articles: each article's page ----------

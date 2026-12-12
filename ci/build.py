@@ -22,9 +22,9 @@
   - src/article.html, each article: /en/articles/<slug>/, in English only and with no versions
     in other languages (no hreflang); the language switcher leads to the lists in the other
     languages.
-- Reads the articles from src/articles/<slug>.md (ci/articles.py) and stops, with a message
-  that names the file and the field, if one of them has a problem. Writes the Atom feed,
-  /feed.xml, with all of them.
+- Reads the articles from src/articles/ (ci/articles.py), each with its address in the slug field
+  of its header, and stops, with a message that names the file and the field, if one of them has a
+  problem. Writes the Atom feed, /feed.xml, with all of them.
 - Builds the 404 page from src/404.html, with the four editions: the language script shows
   the visitor's.
 - Copies the files in static/ as they are: fonts, images, vCard and indexing files.
@@ -40,7 +40,7 @@
   writes version.txt with the published commit, which the monitoring checks on the live site.
 
 The build is split into modules, one per responsibility (ADR 18): ci/content.py (the texts, their
-parity, the addresses and anchors), ci/articles.py (the articles and the feed), and this script, which
+parity, the addresses, the anchors and the categories), ci/articles.py (the articles and the feed), and this script, which
 still holds the rest and calls them in order. A part leaves this script when a stage changes it.
 
 Usage: python ci/build.py [--content FOLDER] [--articles FOLDER] [--out FOLDER] [--no-cv]
@@ -328,7 +328,7 @@ def cvs(content, posts, table):
     with the fonts and the style, serves that folder on a local server and prints it in Chrome."""
     from playwright.sync_api import Error, sync_playwright
     env = environment()
-    chosen = [p for p in posts if p.cv]  # those marked cv = true, two at most (ci/articles.py)
+    chosen = [p for p in posts if p.cv]  # those marked cv: true, two at most (ci/articles.py)
     target = os.path.join(OUT, 'cv')
     os.makedirs(target, exist_ok=True)
     with tempfile.TemporaryDirectory() as folder:
@@ -381,7 +381,7 @@ def main(argv=None):
     try:
         content = load_content(options.content)
         # today in São Paulo's time zone: an article dated today in Brazil is not refused as future
-        posts = articles.load(options.articles, datetime.datetime.now(articles.ZONE).date())
+        posts = articles.load(options.articles, datetime.datetime.now(articles.ZONE).date(), texts.categories(content))
         table = page_table(content, posts)
     except texts.ContentError as error:
         sys.exit(str(error))
