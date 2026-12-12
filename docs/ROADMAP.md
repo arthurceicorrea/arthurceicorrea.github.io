@@ -72,7 +72,7 @@ The details below were written when the stage was opened, on 2026-12-12, with [A
 - The planted defects: every pull request of this stage that changes the tests reruns `python ci/defects.py` and puts its output in the description, so a test weakened along the way shows up as a missed defect; every new rule adds a row (ADR 16, item 7). From the triage of 2026-12-12.
 
 **What Arthur needs to understand**
-- Before pull request 1, Arthur chooses the list of categories and the category of each of the two current articles. Both fields are required from then on (ADR 17), so the choice cannot wait for the importer.
+- The categories, decided on 2026-12-12, since both fields are required from pull request 1 on (ADR 17): DevOps for *A Personal Website Built Like a Production System*, and Philosophy of technology for *From Purism to Prudence*. A category is added when a text needs it; no address depends on one.
 - Before pull request 5, Arthur says which folder of the vault is the publishing folder. `gh` must be signed in on the machine that runs the command.
 - `publish: true` is the only thing that makes a note public. The importer reads one folder and ignores every note without it.
 - Publishing goes one way: a published address never disappears, and setting `publish` back to `false` removes nothing.
