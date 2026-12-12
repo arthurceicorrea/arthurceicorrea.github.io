@@ -5,8 +5,8 @@ Used by ci/body.py, which checks what was read, and by ci/articles.py. The body 
 in the text comes out escaped: no article brings in <script>, style= or on…=, and the security
 policy holds with no exception.
 
-The only markup beyond CommonMark is the language of a passage that is not in English, required
-by WCAG (3.1.2, language of parts): [Sapientis est ordinare]{lang=la} becomes
+Beyond CommonMark, the body has five things. The first is the language of a passage that is not in
+English, required by WCAG (3.1.2, language of parts): [Sapientis est ordinare]{lang=la} becomes
 <span lang="la">Sapientis est ordinare</span>, and *[telos]{lang=grc-Latn}*, the same in italics.
 It comes from the attrs plugin of mdit-py-plugins, which would accept any attribute; ci/body.py
 accepts only lang.
@@ -116,9 +116,9 @@ def plain_text(tokens):
 
 def keep_plain(state):
     """Parser rule that only records: each block's plain text, in meta['plain'], and that of each
-    image's alternative text. It runs before the
-    rule that merges the characters written with a backslash into the text (text_join): after it,
-    \\[^1], which is text, could not be told from [^1], which is a footnote left undefined."""
+    image's alternative text. It runs before the rule that merges the characters written with a
+    backslash into the text (text_join): after it, \\[^1], which is text, could not be told from
+    [^1], which is a footnote left undefined."""
     for token in state.tokens:
         if token.type == 'inline':
             token.meta = {**token.meta, 'plain': plain_text(token.children)}

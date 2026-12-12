@@ -13,7 +13,7 @@ One static page in Portuguese, English, Spanish and Italian, published at <https
 - **Security headers from Cloudflare**, which sits in front of GitHub Pages: `frame-ancestors 'none'` (which a meta tag cannot carry), HSTS, `X-Content-Type-Options`, `Referrer-Policy` and `Permissions-Policy`. The domain, its records and these rules are Terraform in [`infra/`](infra/). ([ADR 10](docs/adr/0010-cloudflare-in-front-of-github-pages-managed-by-terraform.md))
 - **A security policy**, [`SECURITY.md`](SECURITY.md): vulnerabilities are reported privately, through GitHub's private vulnerability reporting, and never in a public issue.
 - **Accessible**: WCAG 2.2 AA, checked on every page by axe and Lighthouse.
-- **Articles** in Markdown, one file each in `src/articles/`, with a YAML header as Obsidian writes it, built by the same script into a page at `/en/articles/<slug>/`, four lists (`/pt/artigos/`, `/en/articles/`, `/es/articulos/`, `/it/articoli/`) and an Atom feed, `/feed.xml` ([ADR 11](docs/adr/0011-articles-in-markdown-in-english-built-by-the-same-script.md), [ADR 17](docs/adr/0017-articles-and-research-written-in-obsidian.md)).
+- **Articles** in Markdown, one file each in `src/articles/`, with a YAML header as Obsidian writes it, footnotes, code highlighted when the site is built, images served by the site and links between notes, built by the same script into a page at `/en/articles/<slug>/`, four lists (`/pt/artigos/`, `/en/articles/`, `/es/articulos/`, `/it/articoli/`) and an Atom feed, `/feed.xml` ([ADR 11](docs/adr/0011-articles-in-markdown-in-english-built-by-the-same-script.md), [ADR 17](docs/adr/0017-articles-and-research-written-in-obsidian.md)).
 - **CVs from the same content.** The four PDF CVs are printed by the build from the same texts as the page, so the site and the CVs always say the same.
 - **No phone number, address or health data** in the pages or the CVs; the tests look for phone numbers.
 
@@ -59,7 +59,7 @@ src/                    source of the pages
   privacy.html          the privacy page, linked from the footer's "no cookies" sentence (extends layout.html)
   articles.html         the article lists, one per language (extends layout.html)
   article.html          the page of each article, in English (extends layout.html)
-  articles/             the articles, one Markdown file each, with its address in the header (see Publishing an article)
+  articles/             the articles, one Markdown file each, with its address in the header, and their images (see Publishing an article)
   cv.html               the CV, printed to PDF in each language (Jinja2 template; not published)
   404.html              the error page (Jinja2 template)
   content/              every text, one file per language: pt.toml, en.toml, es.toml, it.toml
@@ -71,7 +71,9 @@ ci/                     build and pipeline tools
   build.py              builds _site/ from src/ and static/
   articles.py           reads the articles into one collection and writes the feed (used by build.py)
   header.py             reads and checks the header of an article (used by articles.py)
-  body.py               checks the body of an article and renders its Markdown (used by articles.py)
+  parser.py             reads the Markdown of an article's body and writes it in HTML (used by articles.py and body.py)
+  body.py               checks the body of an article: what it may not have, its title, epigraph and reading time (used by articles.py)
+  obsidian_syntax.py    Obsidian's own syntax: the link between notes, and the list of what is refused (used by parser.py and body.py)
   monitor.py            checks the live site (after each deploy and weekly)
   compare_screens.py    compares two builds pixel by pixel
   lighthouserc.json     Lighthouse settings; lighthouse_summary.py writes the scores to the run summary
@@ -109,13 +111,13 @@ The **Validate** job:
 
 1. **Code style** (`make lint`): Ruff on the Python in `ci/` and `tests/`, with the bug and security rules chosen in `ci/ruff.toml`; Stylelint (standard config) on `src/css/`, ESLint (recommended rules) on `src/js/` and Prettier on both. The two adjusted Stylelint rules are explained in `ci/stylelint.config.js`.
 2. **Build** (`ci/build.py`):
-   - stops if a text of `pt.toml` is missing from another language, or if an article has a problem (a header field that is missing, empty or of another type than YAML was meant to read, a slug that two articles share, a date, a heading, an image, a link or markup it may not have), naming the file and the field;
+   - stops if a text of `pt.toml` is missing from another language, or if an article has a problem (a header field that is missing, empty or of another type than YAML was meant to read, a slug that two articles share, a date, a heading, a link, an image, a footnote, a block of code or markup it may not have, Obsidian's own syntax among it), naming the file and the field or the line;
    - renders the templates into `_site/` from a single page table: the home page in English, one page per language, the thanksgiving page in each language (`/pt/gratiarum-actio/` and so on) the privacy page and the article lists, whose addresses are translated (`/pt/privacidade/`, `/en/privacy/`, `/es/privacidad/`, `/it/privacy/`; `/pt/artigos/` and so on), and each article, in English only and with no language alternates; each with only its own edition and with title, description, canonical URL, language alternates and sharing preview in that language;
    - copies `static/`;
    - joins the styles of `src/css/` into `/assets/site.css` (one `@layer` per file) and copies the scripts of `src/js/` to `/assets/`;
    - prints the four CVs from `src/cv.html` to `/cv/`, with Playwright in Chrome: A4, tagged PDF with an outline, the page texts in each language, and the page numbers in the CV's language; the CV text uses Atkinson Hyperlegible Next, a typeface made for legibility ([ADR 8](docs/adr/0008-cvs-printed-by-the-build-in-a-legible-typeface.md));
    - writes `sitemap.xml` from the same page table, the Atom feed `feed.xml`, and `version.txt`, and fills in the footer date and year from the last commit.
-3. **Static validation** (`tests/test_content.py`, `tests/test_static.py` and `tests/test_forged.py`): every text in all four languages, the exact Content Security Policy, no inline styles or scripts, HTML nesting, unique ids, absolute local paths, safe external links, no third-party resources, structured data, language pages, the portfolio's own content on its page (every project field, education entry, skill group, language and glance item, with exact counts), every date written out in its page's language, the "Skip to content" link first on every page, `robots.txt`, `sitemap.xml`, no phone number in the pages, the CVs or the vCard, and the CVs themselves: all four built, each with its page's texts, at most two pages, page numbers in its language. A second site, built into a temporary folder with four forged articles (`tests/forged/articles/`), checks the rules that depend on how much content there is: exactly the three newest on the home page, all four in the lists and the feed.
+3. **Static validation** (`tests/test_content.py`, `tests/test_static.py` and `tests/test_forged.py`): every text in all four languages, the exact Content Security Policy, no inline styles or scripts, HTML nesting, unique ids, absolute local paths, safe external links, no third-party resources, structured data, language pages, the portfolio's own content on its page (every project field, education entry, skill group, language and glance item, with exact counts), every date written out in its page's language, the "Skip to content" link first on every page, `robots.txt`, `sitemap.xml`, no phone number in the pages, the CVs or the vCard, and the CVs themselves: all four built, each with its page's texts, at most two pages, page numbers in its language. A second site, built into a temporary folder with forged content (`tests/forged/articles/`: four articles and a research note, two of which link each other), checks the rules that depend on the content: exactly the three newest on the home page, all of them in the lists and the feed, a link between notes that leads to the page of the other's slug, and the rules of the body on every page.
 4. **W3C HTML validation**: the official Nu Html Checker on every generated page.
 5. **Browser test** (`tests/test_browser.py`): headless Chrome on mobile and desktop widths. Checks the right language shown, the home page sending each visitor to their language page, fonts loaded, no console errors or CSP violations, the language switch, pages without JavaScript, the language chosen by country (simulated time zones), the buttons, the keyboard (the first Tab on the visible "Skip to content" link, Enter moving to the content, an outline of at least 2px on everything Tab reaches) and the 404 page.
 6. **Accessibility audit** (`tests/test_a11y.py`): axe-core on every page, mobile and desktop. Any WCAG 2.2 A or AA violation fails the run.
@@ -145,8 +147,8 @@ The tests are in `tests/` and run with [pytest](https://docs.pytest.org/). Each 
 
 | File | What it checks | Needs |
 |---|---|---|
-| `tests/test_content.py` | every key of `pt.toml` exists in the other three languages; every article header is complete; the build refuses bad articles, among them what YAML reads differently from what was meant | nothing |
-| `tests/test_forged.py` | a site built with the forged articles in `tests/forged/articles/`, without the CVs: the home page's three newest, the lists and the feed | nothing |
+| `tests/test_content.py` | every key of `pt.toml` exists in the other three languages; every article header is complete; the build refuses bad articles, among them what YAML reads differently from what was meant and what the body may not have (a bad footnote, block of code, image or link between notes, and the rest of Obsidian's syntax); what it writes for each of those | nothing |
+| `tests/test_forged.py` | a site built with the forged articles in `tests/forged/articles/`, without the CVs: the home page's three newest, the lists and the feed, the links between notes and the rules of the body | nothing |
 | `tests/test_static.py` | the built HTML and CVs, without a browser: security policy, links, languages, structured data, sitemap, the portfolio matching each language file, dates, the skip link, CVs matching the page | `make build` |
 | `tests/test_browser.py` | the site in headless Chrome: languages, redirects, switcher, buttons, keyboard and focus, 404 | `make build` |
 | `tests/test_a11y.py` | axe-core accessibility audit, WCAG 2.2 A and AA | `make build`, `make setup` |
@@ -164,15 +166,21 @@ python -m pytest --site OTHER_FOLDER              # test another build instead o
 
 When a test fails, pytest prints a block per failure, starting with the test name, and at the end a `short test summary info` with one line per failure: `FAILED <file>::<test>[<item>] - <message>`. The message, in Portuguese, says what is wrong and where, for example `pt/index.html, linha 130: link externo precisa de target="_blank" rel="noopener noreferrer" (...)`. To run only that test again, copy its name after `python -m pytest`.
 
-External links in the pages and templates must be in `ALLOWED_EXTERNAL`, in `tests/helpers.py`. Links in the body of an article may lead anywhere over `https`, open in the same tab and load nothing.
+External links in the pages and templates must be in `ALLOWED_EXTERNAL`, in `tests/helpers.py`. Links in the body of an article may lead anywhere over `https` and open in the same tab; the body loads nothing but the article's own images, served by the site.
 
 ## Publishing an article
 
 1. Add a Markdown file to `src/articles/`. Its name is free: it is the note's title in Obsidian. The address comes from the `slug` field of the header, `/en/articles/<slug>/`: lowercase letters without accents, digits and hyphens, one per article. Once published, the slug never changes; the title and the file's name may.
 2. Start the file with the header, in YAML between two `---` lines, as Obsidian writes it ([ADR 17](docs/adr/0017-articles-and-research-written-in-obsidian.md)): `title`, `slug`, `date` (the day of publication, without quotes), `kind` (`article` or `research`), `category` (a key of `[categories]` in the language files, where each category has its label in the four languages), the summary in `summary`, a table with `en`, `pt`, `es` and `it`, and `publish: true`; optionally `updated`, `tags` (a list, checked and shown nowhere yet), `linkedin` and `cv: true` (the article goes in the CV; two at most). A text with a colon, or one that starts with `[`, goes in quotes. The build refuses a value that YAML reads as another type (an unquoted `no`, a day in quotes), an empty field, a YAML tag and a field written twice, and names the file and the field; a complete header is at the top of `ci/header.py`. Then the text, in Markdown (CommonMark), with typographic quotes and dashes written as they are.
-3. Mark a passage in another language as `[Sapientis est ordinare]{lang=la}` (inside the asterisks if it is italic). It is the only markup beyond CommonMark; HTML written in the text comes out escaped, and images are not accepted yet.
-4. To open the text with an epigraph, start it with a quotation (`>`); if its last paragraph starts with an em dash (`> — Saint Thomas Aquinas, …`), it is set as the source, under the quotation. Bold (`**…**`) is set in EB Garamond semibold. The reading time under the date is computed by the build.
-5. Add the address to `tests/published.txt`, run `make build` and `make test`, and open a pull request.
+3. Mark a passage in another language as `[Sapientis est ordinare]{lang=la}` (inside the asterisks if it is italic). HTML written in the text comes out escaped.
+4. Beyond CommonMark, the body takes four things, written as Obsidian writes them ([ADR 17](docs/adr/0017-articles-and-research-written-in-obsidian.md)):
+   - **A footnote**: `[^1]` in the text and `[^1]: the note` on a line of its own, or `^[the note]` where it is cited. Each note is defined once, outside quotations and lists, and cited at least once.
+   - **Code**: a block between ` ``` ` lines that names its language, as in ` ```python `, is highlighted when the site is built, by Pygments, with classes and no inline style. Only the language goes after the ` ``` `, and it must be one Pygments knows (`python -m pygments -L lexers`); a block that names none stays plain.
+   - **An image**: a file beside the note, in `src/articles/`, written by its name with its alternative text, `![what it shows](figure-name.png)`. The name is lowercase letters, digits and hyphens and ends in `.png`, `.jpg`, `.jpeg` or `.webp`; the alternative text is required and is plain text; and every image in the folder is shown by an article. The site serves it at `/en/articles/<slug>/figure-name.png`, copied as it is.
+   - **A link between notes**: `[[note]]` or `[[note|text]]`, where `note` is the name of the other note's file, without `.md` and with the same capitals. It leads to the address of that note's slug, and the note must be published. `{lang=la}` right after the link marks the language of its text.
+5. The rest of Obsidian's own syntax is refused, with the file and the line: an embed, a callout, a highlight, a comment (`%%…%%` or `<!-- … -->`), a block reference, a tag written in the body and a link to a heading of a note. Each message says what to write instead. Where one of the marks is the text itself (`#c9a227`, `100%%`), write a backslash before it (`\#c9a227`, `100\%\%`, `\=\=`, `\^id`) or put it in code, where nothing is looked for. The list is kept as code, in `ci/obsidian_syntax.py` (`REFUSED`), and what else the body may not have is at the top of `ci/body.py`.
+6. To open the text with an epigraph, start it with a quotation (`>`); if its last paragraph starts with an em dash (`> — Saint Thomas Aquinas, …`), it is set as the source, under the quotation. Bold (`**…**`) is set in EB Garamond semibold. The reading time under the date is computed by the build.
+7. Add the address to `tests/published.txt`, run `make build` and `make test`, and open a pull request.
 
 ## Decisions
 
@@ -200,7 +208,7 @@ New work comes in through the [roadmap](docs/ROADMAP.md): an idea is captured, t
 Three parts of the repository have three different terms:
 
 - **The code** is released under the [MIT License](LICENSE-CODE): the templates' HTML structure, the CSS, the JavaScript, the scripts in `ci/`, the tests, the workflows and the Terraform in `infra/`.
-- **The articles** are released under the [Creative Commons Attribution 4.0 International licence](LICENSE-ARTICLES) (CC BY 4.0): the files in `src/articles/`, with their titles and summaries, and the pages built from them. You may share and adapt them, commercial use included, as long as you credit Arthur Cei Corrêa, link to the licence and say whether you changed them. A passage by someone else quoted in an article keeps its own terms.
-- **Everything else is by Arthur Cei Corrêa, all rights reserved**, and covered by neither licence: the other texts of the site (`src/content/`), the CVs and the images.
+- **The articles** are released under the [Creative Commons Attribution 4.0 International licence](LICENSE-ARTICLES) (CC BY 4.0): the Markdown files in `src/articles/`, with their titles and summaries, and the pages built from them. You may share and adapt them, commercial use included, as long as you credit Arthur Cei Corrêa, link to the licence and say whether you changed them. A passage by someone else quoted in an article keeps its own terms.
+- **Everything else is by Arthur Cei Corrêa, all rights reserved**, and covered by neither licence: the other texts of the site (`src/content/`), the CVs and the images, those shown in the articles included.
 
 The fonts in `static/fonts/` and `src/fonts/` are not by Arthur Cei Corrêa and keep their own SIL Open Font License.

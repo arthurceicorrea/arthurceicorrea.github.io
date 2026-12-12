@@ -12,11 +12,18 @@ the built site.
 It also checks the articles (src/articles/), reading the YAML header here again, and not through
 the build: the header has title, date and the four summaries, none empty; the slug follows its
 rule, the kind is one of the two, the category is one of those written here, and publish is true;
-the date is not in the future. And it checks that the build (ci/articles.py, with ci/header.py and
-ci/body.py) refuses, with a message that names the file and the field, or the line of the file, each
-problem it must refuse: what YAML reads differently from
+the date is not in the future. And it checks that the build (ci/articles.py, with ci/header.py,
+ci/parser.py, ci/body.py and ci/obsidian_syntax.py) refuses, with a message that names the file and
+the field, or the line of the file, each problem it must refuse: what YAML reads differently from
 what was meant (an unquoted no, a day in quotes, a tag, a table), a field written twice, two
-articles with one slug (ADR 17), and more than two articles marked for the CV. That the address
+articles with one slug (ADR 17), and more than two articles marked for the CV; in the body, a
+footnote that would be dropped or changed, a block of code in a language Pygments does not know, an
+image without alternative text or that is not a file beside the note, a link to a note that is not
+published, and the rest of Obsidian's syntax (REFUSED, IMAGES_REFUSED), with a table of texts that
+look like that syntax and must pass (TEXT_NOT_SYNTAX). What the build writes for each of those: the
+footnotes, numbered and linked both ways, with whole addresses in the feed; code highlighted with
+classes and no style, its text unchanged; an image at the article's own address; a link between
+notes that leads to the slug of the note whose file it names. That the address
 comes from the slug field, whatever the file's name, and that the page of an article
 also published on LinkedIn carries the line "Originally published on LinkedIn". Finally, that a
 quotation opening the text becomes the epigraph, with its source, and that the reading time is the

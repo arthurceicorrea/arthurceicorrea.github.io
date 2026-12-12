@@ -47,14 +47,15 @@ def load(folder, today, categories, base, back):
     """The articles in folder, newest to oldest. categories: the categories an article may have (the
     keys of [categories] in the language files, from ci/content.py); base: the site's address, which
     the body's addresses carry in the feed; back: the name of the link from a footnote back to the
-    text (ci/parser.py). Each article has slug (from the
-    header, not the file's name), title (text), title_html (with the language of passages marked), date,
-    updated (or None), modified (updated or date), kind (article or research), category, tags (a list,
-    shown nowhere yet), linkedin (or None), cv (goes in the CV), summary (per language),
-    path (/en/articles/<slug>/, without the leading slash), html, the already transformed body as the feed
-    carries it (whole, with the article's address in front of what the page writes as #fn1),
-    epigraph, the epigraph set apart (or None), text, the body without the epigraph, words, the number of
-    words in the body, minutes, the reading time, and images, the names of the images it shows."""
+    text (ci/parser.py). Each article has slug (from the header, not the file's name), title (text),
+    title_html (with the language of passages marked), date, updated (or None), modified (updated or
+    date), kind (article or research), category, tags (a list, shown nowhere yet), linkedin (or None),
+    cv (goes in the CV), summary (per language), path (en/articles/<slug>/, without the leading slash),
+    html, the already transformed body as the feed carries it (whole, with the article's address in
+    front of what the page writes as #fn1 and before the name of an image), epigraph, the epigraph set
+    apart (or None), text, the body without the epigraph, both as the page shows them, words, the
+    number of words in the body, minutes, the reading time, and images, the names of the images it
+    shows."""
     md = markdown(back)
     names = sorted(os.listdir(folder))
     images = {name for name in names if IMAGE.fullmatch(name)}
