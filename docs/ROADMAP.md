@@ -73,6 +73,7 @@ The details below were written when the stage was opened, on 2026-12-12, with [A
 
 **What Arthur needs to understand**
 - The categories, decided on 2026-12-12, since both fields are required from pull request 1 on (ADR 17): DevOps for *A Personal Website Built Like a Production System*, and Philosophy of technology for *From Purism to Prudence*. A category is added when a text needs it; no address depends on one.
+- The kind of both current articles is `article`, decided on 2026-12-12: the first tells of a project, and the second is an essay that argues a thesis, with references that support it. What separates an article from research is written down before the first research note, in the pull request that shows the kind on the page.
 - Before pull request 5, Arthur says which folder of the vault is the publishing folder. `gh` must be signed in on the machine that runs the command.
 - `publish: true` is the only thing that makes a note public. The importer reads one folder and ignores every note without it.
 - Publishing goes one way: a published address never disappears, and setting `publish` back to `false` removes nothing.
