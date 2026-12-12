@@ -1,11 +1,16 @@
 """A site with forged content, for the rules that depend on how much content there is (ADR 16, ADR 18).
 
 The real site has two articles, so a home page cut at two would pass every test of tests/test_static.py.
-This file builds, with the real build (ci/build.py, without the CVs), a site with the four forged
-articles in tests/forged/articles/ into a temporary folder, and checks: the home page and the four
-portfolio pages show exactly the three newest, newest first, the newest featured and the other two on
-a line each; the four lists show all four, newest first; and the feed has all four. The articles'
+This file builds, with the real build (ci/build.py, without the CVs), a site with the forged content in
+tests/forged/articles/ into a temporary folder: four articles and a research note. It checks: the home
+page and the four portfolio pages show exactly the three newest, newest first, the newest featured and
+the other two on a line each; the four lists show them all, newest first; and the feed has them all. The
 dates, written here again, are chosen so that the order of the slugs is not the order of the dates.
+
+The research note has the name a note has in the vault, its title, and a slug that differs from it
+(ADR 17). It links an article by the name of the article's file, and the article links it back: each
+link leads to the page of the other's slug, which exists. And the body of every forged page, and the
+feed, keep the rules of the real site's (tests/helpers.py).
 
 It does not need the built site, nor Chrome.
 
@@ -23,8 +28,11 @@ import helpers
 from helpers import ARTICLE_LISTS, CODES
 
 FORGED = os.path.join(helpers.REPO, 'tests', 'forged', 'articles')
-# The forged articles, newest first, written here and not read from their headers.
-NEWEST_FIRST = ['bravo-is-the-newest', 'delta-is-the-second-newest', 'alpha-is-the-second-oldest', 'charlie-is-the-oldest']
+# The forged articles and the research note, newest first, written here and not read from their headers.
+NEWEST_FIRST = ['bravo-is-the-newest', 'echo-is-a-research-note', 'delta-is-the-second-newest', 'alpha-is-the-second-oldest', 'charlie-is-the-oldest']
+# The research note: its slug, the name of its file, and the article it links, which links it back.
+NOTE, NOTE_FILE, LINKED = 'echo-is-a-research-note', 'Echo, a Research Note.md', 'delta-is-the-second-newest'
+BASE = 'https://arthurceicorrea.dev/'
 HOME = 3  # articles on the home page: the newest featured and two on a line each
 SECTION = {'pt': 'artigos', 'en': 'articles', 'es': 'articulos', 'it': 'articoli'}  # the articles section's anchor
 PORTFOLIO = {'index.html': 'en', **{'%s/index.html' % code: code for code in CODES}}
@@ -52,8 +60,13 @@ def articles_section(site, name, code):
     return found.group(1) if found else ''
 
 
+def page_of(site, slug):
+    return read(site, os.path.join('en', 'articles', slug, 'index.html'))
+
+
 def test_the_forged_articles_are_the_ones_listed_here():
-    assert sorted(n[:-3] for n in os.listdir(FORGED)) == sorted(NEWEST_FIRST)
+    """Each article in a file named by its slug; the research note, in one named by its title."""
+    assert sorted(os.listdir(FORGED)) == sorted([NOTE_FILE] + [slug + '.md' for slug in NEWEST_FIRST if slug != NOTE])
 
 
 @pytest.mark.parametrize('name, code', list(PORTFOLIO.items()))
@@ -73,20 +86,56 @@ def test_home_features_the_newest_and_lists_two_more(site, name, code):
 
 
 @pytest.mark.parametrize('code', list(CODES))
-def test_list_shows_all_four_newest_first(site, code):
+def test_list_shows_them_all_newest_first(site, code):
     name = '%s/%sindex.html' % (code, ARTICLE_LISTS[code])
     main = read(site, name).split('<main', 1)[1].split('</main>', 1)[0]
     shown = list(dict.fromkeys(slugs(main)))
-    assert shown == NEWEST_FIRST, '%s: the list shows %s; expected all four, newest first: %s' % (name, shown, NEWEST_FIRST)
+    assert shown == NEWEST_FIRST, '%s: the list shows %s; expected them all, newest first: %s' % (name, shown, NEWEST_FIRST)
 
 
-def test_feed_has_all_four(site):
+def feed_entries(site):
+    """The body of each article as the feed carries it, by slug."""
     atom = {'a': 'http://www.w3.org/2005/Atom'}
     entries = ET.fromstring(read(site, 'feed.xml')).findall('a:entry', atom)  # noqa: S314 -- the build's own output
-    shown = [re.search(r'/en/articles/([^/]+)/', e.find('a:link', atom).get('href')).group(1) for e in entries]
-    assert sorted(shown) == sorted(NEWEST_FIRST), 'feed.xml has %s; expected all four: %s' % (shown, NEWEST_FIRST)
+    return {re.search(r'/en/articles/([^/]+)/', e.find('a:link', atom).get('href')).group(1): e.find('a:content', atom).text for e in entries}
+
+
+def test_feed_has_them_all(site):
+    shown = list(feed_entries(site))
+    assert sorted(shown) == sorted(NEWEST_FIRST), 'feed.xml has %s; expected them all: %s' % (shown, NEWEST_FIRST)
 
 
 @pytest.mark.parametrize('slug', NEWEST_FIRST)
 def test_each_forged_article_has_its_page(site, slug):
     assert os.path.isfile(os.path.join(site, 'en', 'articles', slug, 'index.html')), '/en/articles/%s/ was not built' % slug
+
+
+def test_research_note_is_published_at_its_slug_not_at_the_name_of_its_file(site):
+    built = sorted(os.listdir(os.path.join(site, 'en', 'articles')))
+    assert built == sorted(NEWEST_FIRST + ['index.html']), '/en/articles/ has %s; expected the list and one folder for each slug' % built
+
+
+@pytest.mark.parametrize('source, target, text', [(NOTE, LINKED, 'Delta, the second newest'), (LINKED, NOTE, 'Echo, a Research Note')])
+def test_link_between_forged_notes_leads_to_a_page_that_exists(site, source, target, text):
+    """[[note]] names the file of a note, and the link leads to the page of the note's slug (ADR 17)."""
+    link = '<a href="%sen/articles/%s/">%s</a>' % (BASE, target, text)
+    assert link in page_of(site, source), '/en/articles/%s/ should have the link %s' % (source, link)
+    assert os.path.isfile(os.path.join(site, 'en', 'articles', target, 'index.html')), 'the link leads to /en/articles/%s/, which was not built' % target
+
+
+@pytest.mark.parametrize('slug', NEWEST_FIRST)
+def test_body_of_each_forged_page_keeps_the_rules(site, slug):
+    """The rules of the real site's body (tests/test_static.py), on a site whose notes link each other."""
+    tags = helpers.body_tags(page_of(site, slug))
+    problems = helpers.body_link_problems(tags) + helpers.body_resource_problems(tags, '/en/articles/%s/' % slug) + helpers.body_markup_problems(tags)
+    assert tags and not problems, '/en/articles/%s/: the body:\n  %s' % (slug, '\n  '.join(problems) or 'not found')
+
+
+@pytest.mark.parametrize('slug', NEWEST_FIRST)
+def test_feed_addresses_of_each_forged_entry_are_whole_and_exist(site, slug):
+    body = feed_entries(site)[slug]
+    ours = re.findall(r'(?:href|src)="%s([^"#]*)' % re.escape(BASE), body)
+    missing = [path for path in ours if not os.path.isfile(os.path.join(site, path, 'index.html' if path.endswith('/') else ''))]
+    assert not helpers.feed_address_problems(body) and not missing, 'feed.xml: the entry for %s: %s; addresses that do not exist: %s' % (
+        slug, helpers.feed_address_problems(body), missing)
+    assert slug not in (NOTE, LINKED) or ours, 'feed.xml: the entry for %s should carry its link to the other note' % slug

@@ -121,8 +121,9 @@ class Parser(HTMLParser):
         self.stack, self.errors, self.ids, self.tags = [], [], [], []
         self.edition = None  # language of the edition we are in
         self.counts = {lang: {} for lang in LANGS}
-        # the body of an article (class="... prose"): the tags inside it, for the link tests
-        self.prose_depth, self.prose = None, []
+        # the body of an article (class="... prose"): the tags inside it, for the body's tests, and, for
+        # each, the tags it is inside of, from the body inwards: ((tag, id), ...)
+        self.prose_depth, self.prose, self.prose_inside = None, [], []
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
@@ -130,6 +131,7 @@ class Parser(HTMLParser):
         self.tags.append((tag, a, line))
         if self.prose_depth is not None:
             self.prose.append(self.tags[-1])
+            self.prose_inside.append(tuple((t, i) for t, _, i in self.stack[self.prose_depth + 1:]))
         elif 'prose' in a.get('class', '').split() and tag not in VOID:
             self.prose_depth = len(self.stack)
         if 'id' in a:
@@ -142,7 +144,7 @@ class Parser(HTMLParser):
             key = tag + ('.' + a['class'] if 'class' in a else '')
             c[key] = c.get(key, 0) + 1
         if tag not in VOID:
-            self.stack.append((tag, line))
+            self.stack.append((tag, line, a.get('id')))
 
     def handle_endtag(self, tag):
         if tag in VOID:
@@ -219,6 +221,10 @@ class Page:
         """The tags in the body of an article."""
         return self.parsed.prose
 
+    def body_tags(self):
+        """The tags in the body of an article, each with the tags it is inside of, as body_tags() gives them."""
+        return [t + (inside,) for t, inside in zip(self.parsed.prose, self.parsed.prose_inside, strict=True)]
+
 
 @functools.lru_cache(maxsize=None)
 def page(name):
@@ -239,6 +245,109 @@ def expected_alternates(path=''):
     found = {tag: base() + code + '/' + paths[code] for code, tag in CODES.items()}
     found['x-default'] = base() + ('en/' + paths['en'] if paths['en'] else '')
     return found
+
+
+# ---------- the body of an article: what the page may have (tests/test_static.py, tests/test_forged.py) ----------
+#
+# The rules are functions of the tags, so that the same ones run on the real site, on the site with
+# forged content and on fragments written to break each rule: the two real articles use neither a
+# footnote, nor code, nor an image, and a rule that nothing can break proves nothing (ADR 16).
+
+# The name of an image, written here again, and not read from the build.
+IMAGE_NAME = r'[a-z0-9]+(-[a-z0-9]+)*\.(png|jpg|jpeg|webp)'
+
+
+def body_tags(text):
+    """The tags in the body of an article (class="body prose") in the HTML of a page, each with the
+    tags it is inside of, from the body inwards: (tag, attributes, line, ((tag, id), ...))."""
+    parser = Parser()
+    parser.feed(text)
+    return [t + (inside,) for t, inside in zip(parser.prose, parser.prose_inside, strict=True)]
+
+
+def body_link_problems(tags):
+    """What is wrong with the links of an article's body. A link is https and opens in the same tab.
+    The one exception is the pair of links of a footnote, which the build writes and the author does
+    not: the number in the text, <a href="#fn1" id="fnref1"> inside <sup>, which leads to
+    <li id="fn1">; and the arrow back, <a href="#fnref1"> inside that <li>, which leads to the number.
+    And nothing else in the body has an id."""
+    problems = []
+    ids = {a['id']: (tag, a) for tag, a, line, inside in tags if a.get('id')}
+    for tag, a, line, inside in tags:
+        what = 'line %d: <%s%s>' % (line, tag, ''.join(' %s="%s"' % (k, a[k]) for k in ('href', 'id', 'target') if k in a))
+        if 'id' in a and not re.fullmatch(r'fn\d+' if tag == 'li' else r'fnref\d+(:\d+)?' if tag == 'a' else r'(?!)', a['id'] or ''):
+            problems.append('%s: in the body, only a footnote (<li id="fn1">) and the number that cites it (<a id="fnref1">) have an id' % what)
+        if tag != 'a':
+            if 'href' in a:
+                problems.append('%s: only <a> has an address' % what)
+            continue
+        url = a.get('href') or ''
+        note, back = re.fullmatch(r'#fn(\d+)', url), re.fullmatch(r'#fnref(\d+)(:\d+)?', url)
+        if url.startswith('https://'):
+            if 'target' in a:
+                problems.append('%s: a link in the body opens in the same tab' % what)
+        elif note:
+            number = note.group(1)
+            cites = re.fullmatch(r'fnref%s(:\d+)?' % number, a.get('id') or '') and inside and inside[-1][0] == 'sup'
+            if not cites or ids.get('fn' + number, ('',))[0] != 'li':
+                problems.append('%s: not the number of a footnote, which is <a href="#fn1" id="fnref1"> inside <sup> and leads to <li id="fn1">' % what)
+        elif back:
+            number, target = back.group(1), ids.get(url[1:])
+            if ('li', 'fn' + number) not in inside or not target or target[0] != 'a' or target[1].get('href') != '#fn' + number:
+                problems.append('%s: not the way back from a footnote, which is inside <li id="fn1"> and leads to the <a id="fnref1"> that cites it' % what)
+        else:
+            problems.append('%s: a link in the body is https' % what)
+    return problems
+
+
+def body_resource_problems(tags, address):
+    """What an article's body loads, or carries, that it may not. It loads nothing but its own images:
+    <img> with src and alt and nothing else, the src at the article's own address (address:
+    /en/articles/<slug>/) with a name as the build accepts them, the alt not empty. No other tag that
+    loads something, no <link>, <style> or <form>, and no style= or on...= attribute."""
+    problems = []
+    for tag, a, line, _inside in tags:
+        forbidden = sorted(k for k in a if k == 'style' or k.startswith('on'))
+        if forbidden:
+            problems.append('line %d: <%s> with %s' % (line, tag, ', '.join(forbidden)))
+        if tag == 'img':
+            src = a.get('src') or ''
+            if sorted(a) != ['alt', 'src']:
+                problems.append('line %d: <img> with %s; an image has src and alt, and nothing else' % (line, ', '.join(sorted(a))))
+            elif not src.startswith(address) or not re.fullmatch(IMAGE_NAME, src[len(address):]):
+                problems.append('line %d: <img src="%s">: an image comes from the article\'s own address, %s, with a name in lowercase '
+                                'letters, digits and hyphens that ends in .png, .jpg, .jpeg or .webp' % (line, src, address))
+            elif not (a['alt'] or '').strip():
+                problems.append('line %d: <img src="%s"> without alternative text' % (line, src))
+        elif tag in RESOURCE_TAGS + ('link', 'style', 'form'):
+            problems.append('line %d: <%s>: the body loads nothing but its own images' % (line, tag))
+    return problems
+
+
+def body_markup_problems(tags):
+    """What is wrong with the <span>s of an article's body. A span is the language of a passage, with
+    lang and nothing else; or, right inside a block of code (<pre><code>), a piece of highlighted
+    code, with class and nothing else: never style=, which the security policy forbids."""
+    problems = []
+    for tag, a, line, inside in tags:
+        if tag != 'span':
+            continue
+        if [t for t, _ in inside][-2:] == ['pre', 'code']:
+            if sorted(a) != ['class'] or not re.fullmatch(r'[A-Za-z0-9 -]+', a['class'] or ''):
+                problems.append('line %d: <span> in a block of code with %s; highlighted code has a class, and nothing else' % (line, a))
+        elif sorted(a) != ['lang'] or not a['lang']:
+            problems.append('line %d: <span> with %s; outside a block of code, a span is the language of a passage, lang and nothing else' % (line, a))
+    return problems
+
+
+def feed_address_problems(text):
+    """What is wrong with the addresses of an article's body as the feed carries it: each is whole,
+    with https and the site. Whoever reads a feed is not on the article's page, where /en/... and #fn1
+    lead somewhere."""
+    parser = Parser()
+    parser.feed(text)
+    return ['<%s %s="%s">: not a whole https address' % (tag, key, a[key]) for tag, a, line in parser.tags for key in ('href', 'src')
+            if key in a and not (a[key] or '').startswith('https://')]
 
 
 def article_headers():

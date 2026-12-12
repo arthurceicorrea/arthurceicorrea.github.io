@@ -834,6 +834,27 @@ def test_footnote_marks_in_code_or_after_a_backslash_are_text(tmp_path):
     assert '<code>[^1]</code> and <code>^[x]</code>, or [^1], ^[x] and ](, as text' in str(found.text) and '<hr' in str(found.text), found.text
 
 
+# ---------- articles: what the build writes keeps the rules the tests apply to a built page ----------
+
+def test_page_rules_accept_a_body_with_every_component(tmp_path):
+    """tests/test_static.py and tests/test_forged.py check the body of a built page with the rules in tests/helpers.py,
+    and no real article has a footnote, code or an image yet. Here those rules read what the build writes for each of
+    them: they accept the page's form, and the feed's rule accepts the feed's form and refuses the page's."""
+    (tmp_path / 'figure-one.png').write_bytes(PNG)
+    (tmp_path / 'Other.md').write_text(header(slug='other') + 'Text.\n', encoding='utf-8')
+    body = ('> A quotation.[^1]\n>\n> — Its source\n\nA [link](https://example.org/), [Deo gratias]{lang=la}, [[Other|telos]]{lang=grc-Latn}, '
+            'a note[^1] and another.^[Written where it is cited.]\n\n![A figure](figure-one.png)\n\n```python\ndef f():\n    return "x"\n```\n\n'
+            '```yaml\nkey: value\n```\n\n    plain\n\n[^1]: The note, with `code` and [[Other]].\n')
+    found = {a.slug: a for a in load_one(tmp_path, GOOD_HEADER + body)}['an-article']
+    tags = helpers.body_tags('<div class="body prose">%s%s</div>' % (found.epigraph, found.text))
+    problems = helpers.body_link_problems(tags) + helpers.body_resource_problems(tags, '/en/articles/an-article/') + helpers.body_markup_problems(tags)
+    assert not problems, 'the page rules refuse what the build writes:\n  %s' % '\n  '.join(problems)
+    assert {'img', 'sup', 'li', 'span', 'pre', 'figure'} <= {tag for tag, a, line, inside in tags}, 'the body should have every component'
+    assert helpers.feed_address_problems(str(found.html)) == [], 'the feed rule refuses the feed form: %s' % helpers.feed_address_problems(str(found.html))
+    on_the_page = helpers.feed_address_problems(str(found.epigraph) + str(found.text))
+    assert len(on_the_page) == 7, 'the feed rule should refuse the page form, for the image and the six links of the footnotes: %s' % on_the_page
+
+
 # ---------- articles: epigraph and reading time ----------
 
 def test_quotation_that_opens_the_text_is_the_epigraph(tmp_path):
