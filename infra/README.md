@@ -36,13 +36,13 @@ Changes reach Cloudflare in two moves: the pull request checks the format and va
 
 Requires Terraform 1.17.2 exactly (`versions.tf` refuses any other version).
 
-PowerShell (`Read-Host -AsSecureString` hides what you type). Run the three `$env:` lines one at a time: paste the command alone, press Enter, and paste the value only when the prompt appears. A value pasted on the command line itself is not read, and it is shown on screen.
+PowerShell. `op read`, from the 1Password CLI, takes each value from the vault, so nothing is typed, pasted or shown on screen; 1Password asks you to unlock it (through the app, or `op signin`).
 
 ```powershell
 cd infra
-$env:CLOUDFLARE_API_TOKEN  = [Net.NetworkCredential]::new('', (Read-Host -AsSecureString 'terraform-arthur-edit')).Password
-$env:AWS_ACCESS_KEY_ID     = [Net.NetworkCredential]::new('', (Read-Host -AsSecureString 'tfstate-arthur-write: Access Key ID')).Password
-$env:AWS_SECRET_ACCESS_KEY = [Net.NetworkCredential]::new('', (Read-Host -AsSecureString 'tfstate-arthur-write: Secret Access Key')).Password
+$env:CLOUDFLARE_API_TOKEN  = op read --no-newline "op://arthurceicorrea.dev/terraform-arthur-edit/credential"
+$env:AWS_ACCESS_KEY_ID     = op read --no-newline "op://arthurceicorrea.dev/tfstate-arthur-write/username"
+$env:AWS_SECRET_ACCESS_KEY = op read --no-newline "op://arthurceicorrea.dev/tfstate-arthur-write/credential"
 # check without showing the values: last four characters of the token (as in the dashboard), 32, 64, active
 $t = $env:CLOUDFLARE_API_TOKEN; $t.Substring($t.Length - 4); $env:AWS_ACCESS_KEY_ID.Length; $env:AWS_SECRET_ACCESS_KEY.Length
 (Invoke-RestMethod https://api.cloudflare.com/client/v4/user/tokens/verify -Headers @{ Authorization = "Bearer $env:CLOUDFLARE_API_TOKEN" }).result.status
@@ -52,15 +52,15 @@ terraform apply "apply.tfplan"
 Remove-Item Env:CLOUDFLARE_API_TOKEN, Env:AWS_ACCESS_KEY_ID, Env:AWS_SECRET_ACCESS_KEY, apply.tfplan
 ```
 
-Only three values go in: the `terraform-arthur-edit` token (starts with `cfut`), and the R2 key's Access Key ID (32 hexadecimal characters) and Secret Access Key (64). The R2 key's own token value, which also starts with `cfut`, is not used here.
+Only three values are read: the `terraform-arthur-edit` token (starts with `cfut`), and the R2 key's Access Key ID (32 hexadecimal characters) and Secret Access Key (64). The R2 key's own token value, which also starts with `cfut`, is not used here.
 
-Bash (`read -s` hides what you type):
+Bash:
 
 ```sh
 cd infra
-read -rsp 'terraform-arthur-edit: ' CLOUDFLARE_API_TOKEN; echo; export CLOUDFLARE_API_TOKEN
-read -rsp 'Access Key ID: ' AWS_ACCESS_KEY_ID; echo; export AWS_ACCESS_KEY_ID
-read -rsp 'Secret Access Key: ' AWS_SECRET_ACCESS_KEY; echo; export AWS_SECRET_ACCESS_KEY
+CLOUDFLARE_API_TOKEN="$(op read "op://arthurceicorrea.dev/terraform-arthur-edit/credential")"; export CLOUDFLARE_API_TOKEN
+AWS_ACCESS_KEY_ID="$(op read "op://arthurceicorrea.dev/tfstate-arthur-write/username")"; export AWS_ACCESS_KEY_ID
+AWS_SECRET_ACCESS_KEY="$(op read "op://arthurceicorrea.dev/tfstate-arthur-write/credential")"; export AWS_SECRET_ACCESS_KEY
 terraform init
 terraform plan -out=apply.tfplan
 terraform apply apply.tfplan
@@ -90,6 +90,6 @@ Replace one credential at a time, so the pipeline never breaks:
 1. In the dashboard, rename the old one to `<name>-retiring`, changing nothing else, so the old and the new can be told apart.
 2. Create the new one with the old one's name and the same kind (account or user), permissions, resource and expiry as in the table.
 3. Save it in 1Password, as above, before closing the page that shows the value: Cloudflare shows it only once.
-4. Put it where it is used. For the pipeline, from your own terminal: `op read --no-newline "op://arthurceicorrea.dev/terraform-ci-read/credential" | gh secret set CLOUDFLARE_API_TOKEN`; for its R2 key, `username` into `R2_ACCESS_KEY_ID` and `credential` into `R2_SECRET_ACCESS_KEY`, one right after the other. For yours, nothing changes: you paste them from 1Password when you apply.
+4. Put it where it is used. For the pipeline, from your own terminal: `op read --no-newline "op://arthurceicorrea.dev/terraform-ci-read/credential" | gh secret set CLOUDFLARE_API_TOKEN`; for its R2 key, `username` into `R2_ACCESS_KEY_ID` and `credential` into `R2_SECRET_ACCESS_KEY`, one right after the other. For yours, nothing changes: `op read` takes them from 1Password when you apply.
 5. Check it without seeing it. For the pipeline, run the **Infrastructure** workflow on `main` by hand (Actions → Infrastructure → Run workflow): `terraform init` must configure the backend, and the plan must be the same as in the last run, which shows the credential reads the state and the zone. For yours, run `terraform plan` on your machine, as above, without applying.
 6. Delete `<name>-retiring`. This cannot be undone.
