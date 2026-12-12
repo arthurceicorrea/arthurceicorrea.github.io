@@ -12,8 +12,9 @@ the built site.
 It also checks the articles (src/articles/), reading the YAML header here again, and not through
 the build: the header has title, date and the four summaries, none empty; the slug follows its
 rule, the kind is one of the two, the category is one of those written here, and publish is true;
-the date is not in the future. And it checks that the build (ci/articles.py) refuses, with a message
-that names the file and the field, each problem it must refuse: what YAML reads differently from
+the date is not in the future. And it checks that the build (ci/articles.py, with ci/header.py and
+ci/body.py) refuses, with a message that names the file and the field, or the line of the file, each
+problem it must refuse: what YAML reads differently from
 what was meant (an unquoted no, a day in quotes, a tag, a table), a field written twice, two
 articles with one slug (ADR 17), and more than two articles marked for the CV. That the address
 comes from the slug field, whatever the file's name, and that the page of an article
@@ -444,16 +445,24 @@ REFUSED = {
     'linkedin not an article': ('an-article.md', also('linkedin: https://example.org/') + 'Text.\n', 'linkedin'),
     'summary in another language': ('an-article.md', header('  it: Riassunto.', '  it: Riassunto.\n  fr: Résumé.') + 'Text.\n', 'summary.fr'),
     'markup in title': ('an-article.md', header('title: A title', 'title: "A [title](https://example.org/)"') + 'Text.\n', 'title'),
-    # the body
+    'a class in the title': ('an-article.md', header('title: A title', 'title: "A [title]{.big}"') + 'Text.\n', 'title: passage marked with'),
+    # the body: the header takes the file's first 13 lines, so the body starts on line 14, and the message counts from the top of the file
     'empty body': ('an-article.md', GOOD_HEADER, 'empty'),
-    'level-1 heading': ('an-article.md', GOOD_HEADER + '# Title again\n', 'level-1'),
+    'level-1 heading': ('an-article.md', GOOD_HEADER + 'Text.\n\n# Title again\n', 'level-1 heading in the body (line 16 of the file)'),
+    'level-1 heading, underlined': ('an-article.md', GOOD_HEADER + 'Title again\n===\n', 'level-1 heading in the body (line 14 of the file)'),
     'image': ('an-article.md', GOOD_HEADER + '![x](https://example.org/x.png)\n', 'image'),
-    'http link': ('an-article.md', GOOD_HEADER + '[x](http://example.org/)\n', 'https'),
-    'relative link': ('an-article.md', GOOD_HEADER + '[x](/en/)\n', 'https'),
-    'style attribute': ('an-article.md', GOOD_HEADER + '[x]{style="color:red"}\n', 'lang'),
-    'class': ('an-article.md', GOOD_HEADER + '[x]{.highlight}\n', 'lang'),
-    'attribute besides lang': ('an-article.md', GOOD_HEADER + '[x]{lang=la title="t"}\n', 'lang'),
-    'not a language tag': ('an-article.md', GOOD_HEADER + '[x]{lang=Latin}\n', 'lang'),
+    'http link': ('an-article.md', GOOD_HEADER + 'One line.\nA [link](http://example.org/) on the second.\n',
+                  "link 'http://example.org/' in the body (line 15 of the file); article links are https"),
+    'relative link': ('an-article.md', GOOD_HEADER + '[x](/en/)\n', "link '/en/' in the body (line 14 of the file); article links are https"),
+    'a link to a place in the page': ('an-article.md', GOOD_HEADER + '[x](#top)\n', "link '#top' in the body (line 14 of the file)"),
+    'a link in a list inside a quotation': ('an-article.md', GOOD_HEADER + '> Quoted.\n>\n> - one\n> - two [x](http://example.org/)\n',
+                                            '(line 17 of the file); article links are https'),
+    'a link after a code span broken over two lines': ('an-article.md', GOOD_HEADER + 'Text.\n\nA `code\nspan` and\n[x](http://example.org/)\n',
+                                                       '(lines 16 to 18 of the file); article links are https'),
+    'style attribute': ('an-article.md', GOOD_HEADER + '[x]{style="color:red"}\n', '(line 14 of the file); in the articles, only the language'),
+    'class': ('an-article.md', GOOD_HEADER + 'One.\n\nTwo, [x]{.highlight}\n', '(line 16 of the file); in the articles, only the language'),
+    'attribute besides lang': ('an-article.md', GOOD_HEADER + '[x]{lang=la title="t"}\n', '(line 14 of the file); in the articles, only the language'),
+    'not a language tag': ('an-article.md', GOOD_HEADER + '[x]{lang=Latin}\n', '(line 14 of the file); in the articles, only the language'),
 }
 
 
@@ -510,7 +519,7 @@ def test_quotation_without_source_and_quotation_later_are_not_split(tmp_path):
     assert later.epigraph is None and '<blockquote>' in str(later.text), 'only the quotation that opens the text is an epigraph'
 
 
-# words per minute, written here again, and not read from ci/articles.py
+# words per minute, written here again, and not read from ci/body.py
 WORDS_PER_MINUTE = 230
 
 

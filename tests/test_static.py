@@ -1200,7 +1200,7 @@ def test_article_breadcrumb_in_structured_data(name):
     assert items == expected, '%s: BreadcrumbList different from the expected: %s' % (name, items)
 
 
-# words per minute, written here again, and not read from ci/articles.py
+# words per minute, written here again, and not read from ci/body.py
 WORDS_PER_MINUTE = 230
 
 

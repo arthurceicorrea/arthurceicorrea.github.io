@@ -71,13 +71,14 @@ class ArticleError(Exception):
 
 
 def split(text, where):
-    """Separates the header (YAML between --- lines) from the body."""
+    """Separates the header (YAML between --- lines) from the body: (header, body, first), where first
+    is the line of the file on which the body starts, for the messages about the body."""
     lines = text.split('\n')
     if not lines or lines[0].strip() != FENCE:
         raise ArticleError('%s: the file must start with the header, in YAML between two %s lines' % (where, FENCE))
     for i, line in enumerate(lines[1:], 1):
         if line.strip() == FENCE:
-            return '\n'.join(lines[1:i]), '\n'.join(lines[i + 1:])
+            return '\n'.join(lines[1:i]), '\n'.join(lines[i + 1:]), i + 2
     raise ArticleError('%s: the %s line that closes the header is missing' % (where, FENCE))
 
 

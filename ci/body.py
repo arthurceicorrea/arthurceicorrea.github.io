@@ -21,9 +21,9 @@ The reading time, which the page shows under the date, comes from the number of 
 already transformed body (the title is left out), at WORDS_PER_MINUTE words per minute, rounded
 up, at least 1 minute.
 
-The build stops, with a message that names the file, if the body has a level-1 heading (the title
-comes from the header), an image (not accepted yet), a link that is not https, or a passage marked
-with any attribute besides lang.
+The build stops, with a message that names the file and the line of the file, if the body has a
+level-1 heading (the title comes from the header), an image (not accepted yet), a link that is not
+https, or a passage marked with any attribute besides lang.
 """
 import math
 import re
@@ -43,6 +43,8 @@ WORDS_PER_MINUTE = 230
 WORD = re.compile(r"\w+(?:[’'-]\w+)*")
 # The dash that opens an epigraph's source.
 DASH = '—'
+# A line break inside a block of text, as the parser keeps it.
+BREAKS = ('softbreak', 'hardbreak')
 
 
 def markdown():
@@ -53,28 +55,47 @@ def markdown():
     return md.use(attrs_plugin, after=('span_close',), spans=True)
 
 
-def tokens_of(tokens):
+def spot(first, block, breaks):
+    """Where in the file a passage of a block of text is, for the messages: 'line 21 of the file'.
+    first: the line of the file on which the body starts; block: the block's inline token; breaks: the
+    line breaks of the block before the passage, as the parser kept them. The parser keeps no line
+    break that falls inside a code span or inside a link's address: in a block that has one, the
+    line cannot be told, and the message names the block's lines."""
+    start, written = first + block.map[0], block.content.count('\n')
+    if written == sum(1 for child in block.children if child.type in BREAKS):
+        return 'line %d of the file' % (start + breaks)
+    return 'lines %d to %d of the file' % (start, start + written)
+
+
+def marked_wrongly(token):
+    """A passage in brackets marked with anything besides its language, or with a language that is not a tag."""
+    return bool(set(token.attrs) - {'lang'}) or not LANG.fullmatch(str(token.attrGet('lang') or ''))
+
+
+def check_body(tokens, where, first):
+    """Refuses what the body may not have, with the file and the line. first: the line of the file on
+    which the body starts (split, in ci/header.py)."""
     for token in tokens:
-        yield token
-        yield from tokens_of(token.children or [])
-
-
-def check_body(tokens, where):
-    for token in tokens_of(tokens):
-        line = ' (line %d of the body)' % (token.map[0] + 1) if token.map else ''
         if token.type == 'heading_open' and token.tag == 'h1':
-            raise ArticleError('%s: level-1 heading (#) in the body%s; the article\'s title comes from the header, '
-                               'and the subheadings start at ##' % (where, line))
+            raise ArticleError('%s: level-1 heading in the body (line %d of the file): a line that starts with a single #, or a line of = under the text; '
+                               'the article\'s title comes from the header, and the subheadings start at ##' % (where, first + token.map[0]))
+        if token.type == 'inline':
+            check_text(token, where, first)
+
+
+def check_text(block, where, first):
+    """A block of text of the body (a paragraph, a heading, an item of a list): its links and its marked passages."""
+    breaks = 0
+    for token in block.children:
+        if token.type in BREAKS:
+            breaks += 1
         if token.type == 'image':
-            raise ArticleError('%s: image in the body (%s); images in articles are not accepted yet' % (where, token.attrGet('src')))
+            raise ArticleError('%s: image in the body (%s, %s); images in articles are not accepted yet' % (where, token.attrGet('src'), spot(first, block, breaks)))
         if token.type == 'link_open' and not str(token.attrGet('href') or '').startswith('https://'):
-            raise ArticleError('%s: link %r in the body; article links are https:// only' % (where, token.attrGet('href')))
-        if token.type == 'span_open':
-            extra = sorted(set(token.attrs) - {'lang'})
-            lang = str(token.attrGet('lang') or '')
-            if extra or not LANG.fullmatch(lang):
-                raise ArticleError('%s: passage marked with %s; in the articles, only the language of a passage is marked, as in '
-                                   '[Sapientis est ordinare]{lang=la}' % (where, dict(token.attrs)))
+            raise ArticleError('%s: link %r in the body (%s); article links are https:// only' % (where, token.attrGet('href'), spot(first, block, breaks)))
+        if token.type == 'span_open' and marked_wrongly(token):
+            raise ArticleError('%s: passage marked with %s (%s); in the articles, only the language of a passage is marked, as in '
+                               '[Sapientis est ordinare]{lang=la}' % (where, dict(token.attrs), spot(first, block, breaks)))
 
 
 def title_of(md, title, where):
@@ -84,7 +105,9 @@ def title_of(md, title, where):
         if token.type not in ('text', 'span_open', 'span_close'):
             raise ArticleError('%s: title: %s: in the title, only the markup for the language of a passage, '
                                'as in [Sapientis est ordinare]{lang=la}' % (where, title))
-    check_body(tokens, where)
+        if token.type == 'span_open' and marked_wrongly(token):
+            raise ArticleError('%s: title: passage marked with %s; only the language of a passage is marked, as in '
+                               '[Sapientis est ordinare]{lang=la}' % (where, dict(token.attrs)))
     text = ''.join(t.content for t in tokens if t.type == 'text')
     return text, Markup(md.renderer.render(tokens, md.options, {}))  # noqa: S704 -- markdown-it escapes the text and refuses raw HTML ('html': False)
 

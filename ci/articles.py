@@ -50,7 +50,7 @@ def load(folder, today, categories):
             raise ArticleError('%s: src/articles/ holds only articles, one .md file each' % where)
         with open(os.path.join(folder, name), encoding='utf-8') as f:
             text = f.read()
-        header_text, body = split(text, where)
+        header_text, body, first = split(text, where)
         header = check_header(read_header(header_text, where), where, today, categories)
         slug = header.slug
         if slug in files:
@@ -59,7 +59,7 @@ def load(folder, today, categories):
         tokens = md.parse(body)
         if not tokens:
             raise ArticleError('%s: the article\'s body is empty' % where)
-        check_body(tokens, where)
+        check_body(tokens, where, first)
         html = md.renderer.render(tokens, md.options, {})
         quote, text = epigraph(md, tokens)
         count = words(html)

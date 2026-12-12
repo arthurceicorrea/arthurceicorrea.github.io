@@ -1,8 +1,8 @@
 """The planted defects (ADR 16): each one planted alone, to see the tests catch it.
 
 DEFECTS is the table written in stage B of docs/ROADMAP.md, kept here as code once the stage was done
-(#58), and it grows: every new rule adds its row (rows 18 on are the rules of the articles' header,
-ADR 17; a row follows its line when the code moves to another module). Each row is one small, deliberate defect: the edits that plant it (a file, a text that must occur in it exactly once, and what replaces it; or a file deleted), whether
+(#58), and it grows: every new rule adds its row (rows 18 on are the rules of the articles' header and,
+from 27 on, of their body, ADR 17; a row follows its line when the code moves to another module). Each row is one small, deliberate defect: the edits that plant it (a file, a text that must occur in it exactly once, and what replaces it; or a file deleted), whether
 the site must be built before the tests run, and the tests that must catch it. For each row, in turn,
 this script makes a temporary git worktree of HEAD, plants the defect there, builds the site if the row
 asks for it (without the CVs), runs the row's tests and reports:
@@ -140,6 +140,11 @@ DEFECTS = [
     defect('26', 'A category in one language only',
            [('src/content/en.toml', 'devops = "DevOps"\n', 'devops = "DevOps"\nsecurity = "Security"\n')],
            [CONTENT + 'test_build_accepts_the_texts', CONTENT + 'test_every_category_has_a_label_in_the_language'], build=False),
+    # the articles' body (ADR 17): each row takes one check out of the build, or breaks one thing it writes
+    defect('27', "The body's lines counted from the end of the header, not from the top of the file",
+           [(HEADER, "            return '\\n'.join(lines[1:i]), '\\n'.join(lines[i + 1:]), i + 2\n",
+             "            return '\\n'.join(lines[1:i]), '\\n'.join(lines[i + 1:]), 1\n")],
+           [REFUSED_ARTICLE], build=False),
 ]
 
 
