@@ -26,7 +26,7 @@ None right now.
 
 ## Queue
 
-In progress: none; the next stage is Arthur's choice at triage.
+In progress: C, opened on 2026-12-12.
 
 Stages A to D come from the project review of 2026-12-01, which recommended reforming the current base rather than starting over, and follow Arthur's priorities: first what unblocks the ideas, then publishing from Obsidian, then projects from GitHub. Stage E gathers stages 16 to 20 of the previous plan and the aesthetic adjustments; it can be done after A, in any order, interleaved with the others.
 
@@ -42,6 +42,45 @@ Stages A to D come from the project review of 2026-12-01, which recommended refo
 5. The licence on the page: each article page and the feed (Atom `<rights>`) say that the article is under CC BY 4.0. Added at the triage of 2026-12-12.
 
 **Exit criterion:** a text written in Obsidian goes live only through the command and the pull request, with no file created by hand; and a test proves that a note without `publish: true`, in the same folder, stays out.
+
+The details below were written when the stage was opened, on 2026-12-12, with [ADR 16](adr/0016-content-that-comes-from-outside.md), [ADR 17](adr/0017-articles-and-research-written-in-obsidian.md) and [ADR 18](adr/0018-the-build-split-into-modules.md) already accepted.
+
+**How the exit criterion is met.** Arthur puts the two current articles in the vault's publishing folder; the importer reproduces them with the same content and the same addresses; and a revision made in Obsidian goes live through the command and the pull request. The first new text comes when it is ready, with the stage already done.
+
+**Out of scope**
+- Pages per category or tag, filters, pagination and search, which [ADR 11](adr/0011-articles-in-markdown-in-english-built-by-the-same-script.md) names as reasons to revisit the choice of a generator. `tags` are checked and kept, and shown nowhere yet.
+- An address or a page of its own for research (ADR 17).
+- Rendering the rest of Obsidian's syntax (embeds, callouts, highlights, comments, block references, tags in the body): it is refused.
+- Image processing: images are copied as they are.
+- Removing or renaming a published article: the importer only adds and updates.
+- The importer in a workflow, the private repository for drafts, formulas and diagrams ([On hold](#on-hold)); a translated article (ADR 11); a preview image per article (stage 19, in E).
+
+**The pull requests, in order**
+1. **The header and the collection.** PyYAML, pinned; the YAML header read with the safe loader, and the type of each field checked; `slug` as a field, unique across the collection; `kind`, `category`, `tags` and `publish`; the list of categories in the language files, since each category has a label in four languages. The two current articles, the four forged ones, the headers the tests write and the rows of `ci/defects.py` that touch the articles move in this same pull request, since ADR 17 rejected keeping two formats. Proof: `_site/` is identical before and after.
+2. **The body.** Footnotes; code highlighted at build time with Pygments, already pinned as a dependency of pytest; images with alternative text, served by the site; `[[note]]` converted into links, which settles the name a note's file keeps in the repository, since the link names the file; the rest of Obsidian's syntax refused with file and line. `ci/articles.py` split as ADR 18 says. Proof: the pages of the two articles do not change.
+3. **The look of the body.** Tables, figures, footnotes and code, within the tokens and [ADR 9](adr/0009-cinzel-only-where-the-page-is-an-inscription.md); the recipe for the font subsets. A forged article that uses every component, checked in the browser and by axe.
+4. **The labels.** The kind and the category on the article page and on the lists, in four languages; CC BY 4.0 on the article page and in the feed, with its link among the allowed external addresses.
+5. **The importer.** `ci/obsidian.py` and its command in the `Makefile` and in `make.ps1`; a forged vault in `tests/`; the test the exit criterion asks for; the section in `CLAUDE.md` on the summaries and translations.
+6. **The round trip.** The two current articles imported from the vault, then a revision made in Obsidian; the stage moves to Done.
+
+**The tests**
+- Every new refusal has a test, and its message names the file and the field or the line (ADR 16, item 1): what YAML reads differently from what was meant (an unquoted `no`, a date written as text, a tag or an object), a missing or unknown field, a bad or repeated slug, an unknown category, a kind that is neither of the two, `publish` missing or not `true`, an image without alternative text or not in the repository, a link to a note that is not published, and each piece of Obsidian syntax that is refused.
+- The addresses: `tests/published.txt` proves that the two articles keep theirs, and pull requests 1 and 2 compare `_site/` before and after.
+- The body tests change on purpose, and each change is explained in its pull request: an image is allowed only from the site itself and with alternative text; a `<span>` may carry a highlighting class.
+- The forged content grows: a research note, a link between notes, an article with every component. The browser and axe tests run on that page.
+- The importer runs against a forged vault, without the network: a private note outside the publishing folder, a note without `publish: true` inside it, and a note with a phone number. Writing the files is tested apart from opening the pull request.
+- The planted defects: every pull request of this stage that changes the tests reruns `python ci/defects.py` and puts its output in the description, so a test weakened along the way shows up as a missed defect; every new rule adds a row (ADR 16, item 7). From the triage of 2026-12-12.
+
+**What Arthur needs to understand**
+- Before pull request 1, Arthur chooses the list of categories and the category of each of the two current articles. Both fields are required from then on (ADR 17), so the choice cannot wait for the importer.
+- Before pull request 5, Arthur says which folder of the vault is the publishing folder. `gh` must be signed in on the machine that runs the command.
+- `publish: true` is the only thing that makes a note public. The importer reads one folder and ignores every note without it.
+- Publishing goes one way: a published address never disappears, and setting `publish` back to `false` removes nothing.
+- The slug is chosen once and never changes; the note's title and its file name may.
+- YAML asks for quotes where TOML always had them: a title with a colon, or one that starts with `[`, must be quoted. The build refuses what it cannot read as the type it expects, and names the field.
+- `summary` is a table inside the header, which Obsidian's property editor does not edit: it is written in source mode.
+- An image is written as a Markdown image with its alternative text, `![text](file.png)`; the embed `![[file.png]]` is refused. So are callouts, highlights, comments and block references: the passage is rewritten.
+- The detector is a net, not proof (ADR 16). Whether a text is true, and fair to the people it names, stays with Arthur's reading of the pull request.
 
 ### D. Projects from GitHub
 
