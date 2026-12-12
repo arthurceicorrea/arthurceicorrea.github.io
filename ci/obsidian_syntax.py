@@ -1,0 +1,94 @@
+"""Obsidian's own syntax in a note: the link between notes, which becomes a link, and the rest, which is refused.
+
+Used by ci/parser.py and ci/body.py. The importer (ADR 17) is to use this same module, so that what
+it refuses and what the build refuses are one list, kept here as code.
+
+The articles are written in Obsidian, whose Markdown has marks that CommonMark does not have. One
+is converted: a link between notes, [[note]] or [[note|text]], becomes a link to the article whose
+file is note.md, at the address its slug gives. The name is that of the file, without .md, with
+the same capitals and without a folder, and the note has to be one of the published ones, in
+src/articles/. A link to a heading or to a block of a note ([[note#heading]], [[note#^id]]) is
+refused: the site gives a heading no address.
+
+The rest is refused (ADR 17): an embed (![[note]]), a callout (> [!note]), a highlight
+(==text==), a comment (%%text%%, and <!-- text -->, which Obsidian hides as well), a block
+reference (^id at the end of a line) and a tag written in the body (#tag). A comment is usually
+meant to stay private, and each of the others would be published as the characters it is written
+with.
+
+The principle: where Obsidian reads a passage as its own syntax, or might, the build refuses it,
+and the message says how to write the same characters as text: with a backslash before the mark
+(\\#tag, \\%\\%, \\=\\=, \\^id, \\[\\[), or in code. So the patterns of REFUSED are not looked for
+in the source, where a == inside code or a # in an address would be found: they run on the plain
+text of a block (ci/parser.py), in which code, an address and a character written with a
+backslash are each one HOLE.
+
+This module only recognises: it raises nothing and writes no HTML. ci/body.py writes the message,
+with the file and the line.
+"""
+import re
+
+# What stands, in a block's plain text, for everything in it that is not text: code, the marks of
+# emphasis, a link, a character written with a backslash. It cannot be in a note: markdown-it
+# replaces this character when it reads the source.
+HOLE = '\x00'
+# A link between notes, or an embed (with the !): between the double brackets, no bracket and no
+# line break.
+NOTE_LINK = re.compile(r'(!?)\[\[([^\[\]\n]*)\]\]')
+# The mark that makes a quotation a callout, at its start: > [!note]
+CALLOUT = re.compile(r'\[![^\[\]\n]*\]')
+# One character of a tag, as Obsidian reads it: a letter, a digit, _, - or /. Written as what it
+# is not: white space, HOLE, and the rest of the punctuation. And the same without the digits: a
+# tag has at least one character that is not a digit, so #62 is not one.
+OF_A_TAG = r'[^\s\x00!-,.:-@\[-\^`{-~ -⁯⸀-⹿]'
+NOT_A_DIGIT = r'[^\s\x00\d!-,.:-@\[-\^`{-~ -⁯⸀-⹿]'
+# What is refused in a block's plain text: what it is, its pattern, and what to do about it.
+REFUSED = (
+    ('a comment', re.compile(r'%%'),
+     'Obsidian hides what is between two %% and the site would publish it: delete the comment; or, if the characters are the text, '
+     'write \\%\\% or put them in code'),
+    ('an HTML comment', re.compile(r'<!--'),
+     'Obsidian hides it and the site would publish it as text: delete the comment; or, if the characters are the text, put them in code'),
+    # == and then something that is not a space, up to the next ==: a == b is a comparison, ==b== a highlight
+    ('a highlight', re.compile(r'==(?=\S)(?:(?!==)[\s\S])+=='),
+     'the site has no highlight: use emphasis, as in *text*; or, if the characters are the text, write \\=\\= or put them in code'),
+    # ^id that ends a line, after a space or alone on the line: x^2 and "press ^C to stop" are text
+    ('a block reference', re.compile(r'(?:^|(?<=[ \t]))\^[A-Za-z0-9-]+[ \t]*$', flags=re.M),
+     'it names a block for Obsidian and would be published as text: delete it; or, if it is the text, write a \\ before the ^'),
+    # a # that starts a word: C#, a#b and the # of an address do not
+    ('a tag', re.compile(r'(?<!%s)(?<!#)#(?=\d*%s)%s+' % (OF_A_TAG, NOT_A_DIGIT, OF_A_TAG)),
+     'a tag goes in the header, under tags; or, if it is the text, write a \\ before the # or put it in code'),
+    ('a link between notes that could not be read', re.compile(r'\[\['),
+     'write it on one line, as [[note]] or [[note|text]], with no bracket inside; or, if the characters are the text, write \\[\\['),
+)
+
+
+def note_link(state, silent):
+    """A rule for the parser, tried before its own rule for links: recognises [[...]] and ![[...]]
+    and keeps what is between the brackets, in a token of its own (notelink). It decides nothing:
+    read_link does, when the body is checked."""
+    found = NOTE_LINK.match(state.src, state.pos)
+    if not found or found.end() > state.posMax:
+        return False
+    if not silent:
+        token = state.push('notelink', 'a', 0)
+        token.markup = found.group(0)
+        token.meta = {'embed': bool(found.group(1)), 'inner': found.group(2)}
+    state.pos = found.end()
+    return True
+
+
+def read_link(inner, notes):
+    """What a link between notes leads to and says, from what is between its brackets: (address,
+    text, None), or (None, None, the problem). notes: the address of each published note, by the name
+    of its file without .md. The text is the name as written, or what follows the |, as it is."""
+    name, bar, text = inner.partition('|')
+    if '#' in name:
+        return None, None, ('a link to a heading or to a block of a note; the site gives them no address: link the note itself, as [[note]] or '
+                            '[[note|text]], and name the section in the sentence')
+    if not name.strip() or (bar and not text.strip()):
+        return None, None, 'a link between notes without the name of a note, or with nothing after the |; write [[note]] or [[note|text]]'
+    if name not in notes:
+        return None, None, ('there is no published note named %s in src/articles/; a link between notes names the file of a note, without '
+                            '.md and without its folder, with the same capitals' % name)
+    return notes[name], text if bar else name, None

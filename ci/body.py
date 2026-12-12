@@ -29,7 +29,11 @@ a passage marked with any attribute besides lang, or a block of code in a langua
 does not know, or with more than the language after its ```. And if it has what would be published
 differently from what was written, or not at all (ADR 16): a footnote that nothing cites, one
 defined twice, one with no text, one defined inside a quotation or a list, one inside the text of
-a link; and markup left as text because the parser could not read it (LEFT).
+a link; and markup left as text because the parser could not read it (LEFT). And if it has what
+Obsidian reads as its own and the site does not publish (ci/obsidian_syntax.py): a link to a note
+that is not published, or to a heading; an embed, a callout, a highlight, a comment, a block
+reference or a tag. The text of the title and the alternative text of an image are checked for
+the same marks.
 """
 import math
 import re
@@ -39,6 +43,7 @@ from markdown_it.common.utils import unescapeAll
 from markupsafe import Markup
 
 from header import ArticleError
+from obsidian_syntax import CALLOUT, HOLE, REFUSED, read_link
 from parser import BREAKS, alt_text, lexer_of, paint
 
 # language tag (BCP 47) of a passage: la, grc-Latn, pt-BR...
@@ -68,9 +73,11 @@ LEFT = (
 
 
 def left_as_text(plain):
-    """The first passage of a block's plain text that is markup nobody read: (where it starts, what
-    it is, what to do), or None."""
-    found = [(match.start(), what, how) for what, pattern, how in LEFT for match in [pattern.search(plain)] if match]
+    """The first passage of a plain text that is markup nobody read (LEFT), or that Obsidian reads as
+    its own (REFUSED, in ci/obsidian_syntax.py): (where it starts, what it is with the passage as
+    written, what to do), or None. In the passage, … stands for what is not text."""
+    found = [(match.start(), '%s: %s' % (what, match.group(0).replace(HOLE, '…').replace('\n', ' ')), how)
+             for what, pattern, how in LEFT + REFUSED for match in [pattern.search(plain)] if match]
     return min(found) if found else None
 
 
@@ -91,11 +98,12 @@ def marked_wrongly(token):
     return bool(set(token.attrs) - {'lang'}) or not LANG.fullmatch(str(token.attrGet('lang') or ''))
 
 
-def check_body(tokens, env, where, first, images):
+def check_body(tokens, env, where, first, images, notes):
     """Refuses what the body may not have, with the file and the line, and returns the names of the
     images it shows. env: what the parser recorded while it read the body; first: the line of the
     file on which the body starts (split, in ci/header.py); images: the names of the images in the
-    articles' folder."""
+    articles' folder; notes: the address of each published note, by the name of its file without
+    .md."""
     lines = check_notes(env, where, first)
     shown = set()
     note = None  # the number of the footnote whose text is being read, once the body's own text is over
@@ -111,9 +119,18 @@ def check_body(tokens, env, where, first, images):
             if empty:
                 raise ArticleError('%s: a footnote with no text (line %d of the file); write the note, or delete it and what cites it'
                                    % (where, lines.get(token.meta.get('label'), first + env['written'].get(note, 0))))
+        if token.type == 'inline' and opens_a_quotation(tokens, i) and CALLOUT.match(token.meta['plain']):
+            raise ArticleError('%s: a callout: %s (line %d of the file); the site has no callouts and would publish the mark as text: '
+                               'write a quotation, or a paragraph; or, if the characters are the text, write \\[!'
+                               % (where, CALLOUT.match(token.meta['plain']).group(0), first + token.map[0]))
         if token.type == 'inline':  # the text of an inline footnote has no line of its own: it counts from where the note is written
-            shown.update(check_text(token, where, first + (token.map[0] if token.map else env['written'][note]), images))
+            shown.update(check_text(token, where, first + (token.map[0] if token.map else env['written'][note]), images, notes))
     return sorted(shown)
+
+
+def opens_a_quotation(tokens, i):
+    """Whether the block of text tokens[i] is the first paragraph of a quotation."""
+    return i > 1 and tokens[i - 1].type == 'paragraph_open' and tokens[i - 2].type == 'blockquote_open'
 
 
 def check_code(block, where, line):
@@ -180,17 +197,36 @@ def check_image(image, where, line, images):
     return name
 
 
-def check_text(block, where, start, images):
+def check_note_link(link, where, line, notes):
+    """A link between notes, [[note]] or [[note|text]]: the note is a published one, and the link
+    carries nothing but the language of its text. Keeps, for the render, where it leads and what
+    it says. line: where it is, as spot() says it."""
+    what = '%s: %s (%s)' % (where, link.markup, line)
+    if link.meta['embed']:
+        raise ArticleError('%s: an embed; the site does not embed a note or a file: for an image, write ![what it shows](figure-name.png); '
+                           'for a note, link it, as [[note]]' % what)
+    address, text, problem = read_link(link.meta['inner'], notes)
+    if problem:
+        raise ArticleError('%s: %s' % (what, problem))
+    if link.attrs and marked_wrongly(link):
+        raise ArticleError('%s: a link between notes marked with %s; only the language of its text is marked, as in '
+                           '[[note|telos]]{lang=grc-Latn}' % (what, dict(link.attrs)))
+    link.meta.update(href=address, text=text)
+
+
+def check_text(block, where, start, images, notes):
     """A block of text of the body (a paragraph, a heading, an item of a list, a footnote): its links,
     its images, its marked passages, and the markup left in it as text. start: the line of the file
-    on which the block starts; images: the names of the images in the articles' folder. Returns the
-    names of the images the block shows."""
+    on which the block starts; images and notes: as in check_body. Returns the names of the images
+    the block shows."""
     breaks, links, shown = 0, 0, []
     for token in block.children:
         if token.type in BREAKS:
             breaks += 1
         if token.type == 'image':
             shown.append(check_image(token, where, spot(start, block, breaks), images))
+        if token.type == 'notelink':
+            check_note_link(token, where, spot(start, block, breaks), notes)
         if token.type == 'link_open' and not str(token.attrGet('href') or '').startswith('https://'):
             raise ArticleError('%s: link %r in the body (%s); article links are https:// only' % (where, token.attrGet('href'), spot(start, block, breaks)))
         links += token.nesting if token.type in ('link_open', 'link_close') else 0

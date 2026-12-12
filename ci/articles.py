@@ -7,8 +7,9 @@ changes; the title and the file's name may.
 
 Each file is a header and a body: this module reads the folder, hands the header to ci/header.py
 and the body to ci/parser.py, which reads it, and to ci/body.py, which checks it, and keeps the
-rules that span the collection. It reads every header
-before any body, since a body may name another note, whichever comes first in the folder.
+rules that span the collection. It reads every header before any body, since a body may name
+another note, whichever comes first in the folder: a link between notes, [[note]], names the file
+of a note and leads to the address of its slug.
 
 The images of the articles are in the same folder, beside the notes that show them, as they are in
 the vault. Each is copied as it is to the address of every article that shows it,
@@ -57,7 +58,7 @@ def load(folder, today, categories, base, back):
     md = markdown(back)
     names = sorted(os.listdir(folder))
     images = {name for name in names if IMAGE.fullmatch(name)}
-    notes, files = [], {}
+    notes, files, by_name = [], {}, {}
     for name in names:  # first every header: a body may name another note, whichever comes first
         where = 'src/articles/' + name
         if name in images:
@@ -73,6 +74,7 @@ def load(folder, today, categories, base, back):
         if slug in files:
             raise ArticleError('%s: slug: %s is already the slug of %s; two articles cannot share an address' % (where, slug, files[slug]))
         files[slug] = where
+        by_name[name[:-3]] = base + FOLDER + slug + '/'  # a link between notes names the file, and leads to the slug
         notes.append(types.SimpleNamespace(where=where, header=header, path=FOLDER + slug + '/', body=body, first=first))
     found, shown = [], set()
     for note in notes:
@@ -81,7 +83,7 @@ def load(folder, today, categories, base, back):
         tokens = md.parse(note.body, env)
         if not tokens:
             raise ArticleError('%s: the article\'s body is empty' % where)
-        pictures = check_body(tokens, env, where, note.first, images)
+        pictures = check_body(tokens, env, where, note.first, images, by_name)
         shown.update(pictures)
         html = md.renderer.render(tokens, md.options, addresses(path, base))
         quote, text = epigraph(md, tokens, addresses(path))

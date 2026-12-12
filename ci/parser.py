@@ -21,6 +21,10 @@ An image is a file beside the note, written by its name: ![what it shows](figure
 site serves it at the article's own address, /en/articles/<slug>/figure-name.png, so nothing comes
 from elsewhere.
 
+A link between notes, [[note]] or [[note|text]], is Obsidian's (ci/obsidian_syntax.py): it becomes
+a link to the article whose file is note.md, with the site's whole address, as the links written
+by hand have. {lang=la} right after it marks the language of its text.
+
 A footnote is written as in Obsidian: [^1] in the text and, on a line of its own, [^1]: the note;
 or ^[the note] where it is cited. The footnote plugin of mdit-py-plugins numbers them and puts them
 at the end of the body, each with a link back to every place that cites it. The page writes those
@@ -43,24 +47,25 @@ from pygments.formatters import HtmlFormatter
 from pygments.lexers import get_lexer_by_name
 from pygments.util import ClassNotFound
 
+from obsidian_syntax import HOLE, note_link
+
 # A line break inside a block of text, as the parser keeps it.
 BREAKS = ('softbreak', 'hardbreak')
-# What stands, in a block's plain text, for everything in it that is not text: code, the marks of
-# emphasis, a link, a character written with a backslash. It cannot be in a note: markdown-it
-# replaces this character when it reads the source.
-HOLE = '\x00'
 
 
 def markdown(back):
     """CommonMark, with the text's HTML escaped and no automatic typographic conversion. Attributes
     in braces only after a passage in brackets ([...]{lang=la}); after links, images and code, they
-    stay as text. Code that names its language, highlighted. Footnotes, from the footnote plugin. back: the name of the link that leads from a
-    note back to the text, with {n} for the note's number."""
+    stay as text; and after a link between notes, which is recognised before the parser's own
+    links. Code that names its language, highlighted. Footnotes, from the footnote plugin. back:
+    the name of the link that leads from a note back to the text, with {n} for the note's number."""
     md = MarkdownIt('commonmark', {'html': False, 'xhtmlOut': False, 'typographer': False, 'highlight': highlight})
-    md.use(attrs_plugin, after=('span_close',), spans=True).use(footnote_plugin)
+    md.inline.ruler.before('link', 'note_link', note_link)
+    md.use(attrs_plugin, after=('span_close', 'notelink'), spans=True).use(footnote_plugin)
     md.core.ruler.before('footnote_tail', 'record_notes', record_notes)
     md.core.ruler.before('text_join', 'keep_plain', keep_plain)
     md.add_render_rule('image', picture)
+    md.add_render_rule('notelink', link_to_note)
     md.add_render_rule('footnote_ref', note_reference)
     md.add_render_rule('footnote_anchor', note_way_back(back))
     return md
@@ -99,8 +104,14 @@ def highlight(code, name, _attrs):
 
 def plain_text(tokens):
     """The text of a block as its author wrote it: the text tokens as they are, a line break for each
-    one the parser kept, and HOLE for everything else."""
-    return ''.join(token.content if token.type == 'text' else '\n' if token.type in BREAKS else HOLE for token in tokens or [])
+    one the parser kept, and HOLE for everything else. An address between < and > is a link whose
+    text is the address: it is not prose either."""
+    parts, address = [], False
+    for token in tokens or []:
+        if token.type in ('link_open', 'link_close'):
+            address = token.type == 'link_open' and token.markup == 'autolink'
+        parts.append(token.content if token.type == 'text' and not address else '\n' if token.type in BREAKS else HOLE)
+    return ''.join(parts)
 
 
 def keep_plain(state):
@@ -148,6 +159,14 @@ def alt_text(image):
 def picture(self, tokens, idx, options, env):
     """Render rule: an image, at the article's own address, with its alternative text."""
     return '<img src="%s" alt="%s">' % (escapeHtml(env['files'] + tokens[idx].attrGet('src')), escapeHtml(alt_text(tokens[idx])))
+
+
+def link_to_note(self, tokens, idx, options, env):
+    """Render rule: a link between notes, to the address and with the text that the check found
+    for it (ci/body.py), and the language of that text, if it is marked."""
+    token = tokens[idx]
+    lang = ' lang="%s"' % escapeHtml(token.attrGet('lang')) if token.attrGet('lang') else ''
+    return '<a href="%s"%s>%s</a>' % (escapeHtml(token.meta['href']), lang, escapeHtml(token.meta['text']))
 
 
 def note_number(token):
