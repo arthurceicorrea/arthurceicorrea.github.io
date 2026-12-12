@@ -21,6 +21,12 @@ The reading time, which the page shows under the date, comes from the number of 
 already transformed body (the title is left out), at WORDS_PER_MINUTE words per minute, rounded
 up, at least 1 minute.
 
+A block of code that names its language (```python) is highlighted when the site is built, by
+Pygments: each piece of the code goes inside <span class="k">, with a class and nothing else, since
+the security policy forbids style= (ADR 2); the colours of those classes are the stylesheet's. A
+block that names no language, an indented one and code inside a sentence come out as they always
+did. The build checks every highlighted block: without its tags, it must be the code as written.
+
 A footnote is written as in Obsidian: [^1] in the text and, on a line of its own, [^1]: the note;
 or ^[the note] where it is cited. The footnote plugin of mdit-py-plugins numbers them and puts them
 at the end of the body, each with a link back to every place that cites it. The page writes those
@@ -29,20 +35,26 @@ article's address in front. So the body is read once and written twice (ADR 17).
 
 The build stops, with a message that names the file and the line of the file, if the body has a
 level-1 heading (the title comes from the header), an image (not accepted yet), a link that is not
-https, or a passage marked with any attribute besides lang. And if it has what would be published
+https, a passage marked with any attribute besides lang, or a block of code in a language Pygments
+does not know, or with more than the language after its ```. And if it has what would be published
 differently from what was written, or not at all (ADR 16): a footnote that nothing cites, one
 defined twice, one with no text, one defined inside a quotation or a list, one inside the text of
 a link; and markup left as text because the parser could not read it (LEFT).
 """
+import functools
 import math
 import re
 from html import unescape
 
+import pygments
 from markdown_it import MarkdownIt
-from markdown_it.common.utils import escapeHtml
+from markdown_it.common.utils import escapeHtml, unescapeAll
 from markupsafe import Markup
 from mdit_py_plugins.attrs import attrs_plugin
 from mdit_py_plugins.footnote import footnote_plugin
+from pygments.formatters import HtmlFormatter
+from pygments.lexers import get_lexer_by_name
+from pygments.util import ClassNotFound
 
 from header import ArticleError
 
@@ -60,6 +72,9 @@ BREAKS = ('softbreak', 'hardbreak')
 # emphasis, a link, a character written with a backslash. It cannot be in a note: markdown-it
 # replaces this character when it reads the source.
 HOLE = '\x00'
+# The only tags Pygments may write around the pieces of a block of code: a span with its classes
+# (k, c1, and names such as "l l-Scalar" in some languages), and its end.
+PAINT = re.compile(r'<span class="[A-Za-z0-9 -]+">|</span>')
 # Markup the parser did not read, which would be published as it is written: what it is, its
 # pattern in a block's plain text, and what to do about it.
 LEFT = (
@@ -75,15 +90,38 @@ LEFT = (
 def markdown(back):
     """CommonMark, with the text's HTML escaped and no automatic typographic conversion. Attributes
     in braces only after a passage in brackets ([...]{lang=la}); after links, images and code, they
-    stay as text. Footnotes, from the footnote plugin. back: the name of the link that leads from a
+    stay as text. Code that names its language, highlighted. Footnotes, from the footnote plugin. back: the name of the link that leads from a
     note back to the text, with {n} for the note's number."""
-    md = MarkdownIt('commonmark', {'html': False, 'xhtmlOut': False, 'typographer': False})
+    md = MarkdownIt('commonmark', {'html': False, 'xhtmlOut': False, 'typographer': False, 'highlight': highlight})
     md.use(attrs_plugin, after=('span_close',), spans=True).use(footnote_plugin)
     md.core.ruler.before('footnote_tail', 'record_notes', record_notes)
     md.core.ruler.before('text_join', 'keep_plain', keep_plain)
     md.add_render_rule('footnote_ref', note_reference)
     md.add_render_rule('footnote_anchor', note_way_back(back))
     return md
+
+
+def lexer_of(name):
+    """The Pygments lexer for a language as a block of code names it, or None if there is none. It
+    is told to leave the code as it is: by default it would drop the blank lines that open or close
+    it, and add a line break at its end."""
+    try:
+        return get_lexer_by_name(name, stripnl=False, ensurenl=False)
+    except ClassNotFound:
+        return None
+
+
+@functools.lru_cache(maxsize=None)
+def paint(code, name):
+    """A block of code highlighted by Pygments, in HTML: its pieces inside <span class="...">, with
+    the code's own <, > and & escaped."""
+    return pygments.highlight(code, lexer_of(name), HtmlFormatter(nowrap=True))
+
+
+def highlight(code, name, _attrs):
+    """What markdown-it calls for each block of code between ``` lines: the code highlighted, or
+    nothing, and it then writes the code as it is, when the block names no language."""
+    return paint(code, name) if name and lexer_of(name) else ''
 
 
 def plain_text(tokens):
@@ -184,6 +222,8 @@ def check_body(tokens, env, where, first):
         if token.type == 'heading_open' and token.tag == 'h1':
             raise ArticleError('%s: level-1 heading in the body (line %d of the file): a line that starts with a single #, or a line of = under the text; '
                                'the article\'s title comes from the header, and the subheadings start at ##' % (where, first + token.map[0]))
+        if token.type == 'fence':
+            check_code(token, where, first + token.map[0])
         if token.type == 'footnote_open':
             note = token.meta['id']
             empty = tokens[i + 1].type == 'footnote_anchor' or (tokens[i + 1].type == 'paragraph_open' and not tokens[i + 2].content.strip())
@@ -192,6 +232,25 @@ def check_body(tokens, env, where, first):
                                    % (where, lines.get(token.meta.get('label'), first + env['written'].get(note, 0))))
         if token.type == 'inline':  # the text of an inline footnote has no line of its own: it counts from where the note is written
             check_text(token, where, first + (token.map[0] if token.map else env['written'][note]))
+
+
+def check_code(block, where, line):
+    """A block of code between ``` lines: after them, a language Pygments knows, or nothing; and,
+    highlighted, it is still the code as written, in spans with a class and nothing else."""
+    named = unescapeAll(block.info).split()
+    if not named:
+        return
+    if len(named) > 1:
+        raise ArticleError('%s: a block of code with more than its language after the ``` (%s, line %d of the file); only the language goes '
+                           'there, as in ```python' % (where, block.info.strip(), line))
+    if lexer_of(named[0]) is None:
+        raise ArticleError('%s: a block of code in a language Pygments does not know: %s (line %d of the file); name one it knows, as in '
+                           '```python (python -m pygments -L lexers lists them), or leave the block without a language'
+                           % (where, named[0], line))
+    html = paint(block.content, named[0])
+    if unescape(PAINT.sub('', html)) != block.content or '<' in PAINT.sub('', html):
+        raise ArticleError('%s: the block of code in %s (line %d of the file) cannot be highlighted without changing it; leave the block '
+                           'without a language' % (where, named[0], line))
 
 
 def check_notes(env, where, first):

@@ -467,6 +467,12 @@ REFUSED = {
     'class': ('an-article.md', GOOD_HEADER + 'One.\n\nTwo, [x]{.highlight}\n', '(line 16 of the file); in the articles, only the language'),
     'attribute besides lang': ('an-article.md', GOOD_HEADER + '[x]{lang=la title="t"}\n', '(line 14 of the file); in the articles, only the language'),
     'not a language tag': ('an-article.md', GOOD_HEADER + '[x]{lang=Latin}\n', '(line 14 of the file); in the articles, only the language'),
+    # code
+    'a code block in an unknown language': ('an-article.md', GOOD_HEADER + 'Text.\n\n```dataview\nLIST\n```\n',
+                                            'a block of code in a language Pygments does not know: dataview (line 16 of the file)'),
+    'a code block with a language in braces': ('an-article.md', GOOD_HEADER + '~~~{python}\nx = 1\n~~~\n', 'does not know: {python} (line 14 of the file)'),
+    'a code block with more than its language': ('an-article.md', GOOD_HEADER + '> Quoted.\n>\n> ```python title="x.py"\n> x = 1\n> ```\n',
+                                                 'a block of code with more than its language after the ``` (python title="x.py", line 16 of the file)'),
     # footnotes: what the plugin would leave out, or publish as it is written, without a word
     'a footnote cited and not defined': ('an-article.md', GOOD_HEADER + 'Text.[^missing] More.\n', 'a footnote that is cited and not defined (line 14 of the file)'),
     'a footnote never cited': ('an-article.md', GOOD_HEADER + 'Text.\n\n[^orphan]: Never cited.\n', 'the footnote [^orphan] is defined and never cited (line 16 of the file)'),
@@ -528,6 +534,46 @@ def test_build_escapes_html_written_in_an_article(tmp_path):
     html = str(found[0].html)
     assert '<script' not in html and '<b ' not in html and '<div' not in html and '&lt;script&gt;' in html
     assert 'onclick=' not in html.replace('onclick=&quot;', ''), 'an on…= attribute got into the HTML: %s' % html
+
+
+# ---------- articles: code ----------
+
+CODE = '\n\ndef f(x):\n    \'\'\'A <b> & "c".\'\'\'\n\treturn x < 1 and x > 0  # 100%\n\n'
+
+
+def painted(html):
+    """The text and the tags of the first block of code in a piece of HTML."""
+    inside = re.search(r'<pre><code[^>]*>(.*?)</code></pre>', str(html), flags=re.S).group(1)
+    return html_text(re.sub(r'<[^>]+>', '', inside)), sorted(set(re.findall(r'<[^>]+>', inside)))
+
+
+def html_text(text):
+    import html
+    return html.unescape(text)
+
+
+def test_code_is_highlighted_with_classes_and_nothing_else(tmp_path):
+    """The security policy forbids style= (ADR 2): Pygments writes classes, and the stylesheet colours them."""
+    found = load_one(tmp_path, GOOD_HEADER + 'Text.\n\n```python\n' + CODE + '```\n')[0]
+    text, tags = painted(found.text)
+    assert '<pre><code class="language-python">' in str(found.text) and text == CODE, 'the code changed: %r; written: %r' % (text, CODE)
+    assert '</span>' in tags and len(tags) > 3 and all(re.fullmatch(r'<span class="[A-Za-z0-9 -]+">|</span>', tag) for tag in tags), \
+        'the code should be in <span class="..."> and nothing else: %s' % tags
+    assert 'style=' not in str(found.html) and str(found.html) == str(found.text), 'the feed carries the same code, with no style='
+
+
+@pytest.mark.parametrize('language', ['python', 'js', 'html', 'css', 'bash', 'powershell', 'yaml', 'toml', 'json', 'c++', 'text', 'console', 'diff', 'Python'])
+def test_highlighted_code_is_the_code_as_written(tmp_path, language):
+    code = '\n<a href="x">&amp; %% == ^id #tag [[note]]</a>\n  two  spaces, a tab\tand \'quotes\' "double"\n\n'
+    text, tags = painted(load_one(tmp_path, GOOD_HEADER + '```' + language + '\n' + code + '```\n')[0].text)
+    assert text == code, '%s: the code changed: %r; written: %r' % (language, text, code)
+
+
+def test_code_without_a_language_is_written_as_before(tmp_path):
+    """A block with no language, an indented one and code inside a sentence: no span, as before highlighting."""
+    found = load_one(tmp_path, GOOD_HEADER + 'A `<b> & x` here.\n\n```\nif a < b:\n```\n\n    indented & kept\n')[0]
+    assert str(found.text) == ('<p>A <code>&lt;b&gt; &amp; x</code> here.</p>\n<pre><code>if a &lt; b:\n</code></pre>\n'
+                               '<pre><code>indented &amp; kept\n</code></pre>\n'), found.text
 
 
 # ---------- articles: footnotes ----------
