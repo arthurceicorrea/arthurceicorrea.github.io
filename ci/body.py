@@ -21,17 +21,28 @@ The reading time, which the page shows under the date, comes from the number of 
 already transformed body (the title is left out), at WORDS_PER_MINUTE words per minute, rounded
 up, at least 1 minute.
 
+A footnote is written as in Obsidian: [^1] in the text and, on a line of its own, [^1]: the note;
+or ^[the note] where it is cited. The footnote plugin of mdit-py-plugins numbers them and puts them
+at the end of the body, each with a link back to every place that cites it. The page writes those
+links as #fn1 and #fnref1; in the feed, whose reader is not on the article's page, they carry the
+article's address in front. So the body is read once and written twice (ADR 17).
+
 The build stops, with a message that names the file and the line of the file, if the body has a
 level-1 heading (the title comes from the header), an image (not accepted yet), a link that is not
-https, or a passage marked with any attribute besides lang.
+https, or a passage marked with any attribute besides lang. And if it has what would be published
+differently from what was written, or not at all (ADR 16): a footnote that nothing cites, one
+defined twice, one with no text, one defined inside a quotation or a list, one inside the text of
+a link; and markup left as text because the parser could not read it (LEFT).
 """
 import math
 import re
 from html import unescape
 
 from markdown_it import MarkdownIt
+from markdown_it.common.utils import escapeHtml
 from markupsafe import Markup
 from mdit_py_plugins.attrs import attrs_plugin
+from mdit_py_plugins.footnote import footnote_plugin
 
 from header import ArticleError
 
@@ -45,23 +56,114 @@ WORD = re.compile(r"\w+(?:[’'-]\w+)*")
 DASH = '—'
 # A line break inside a block of text, as the parser keeps it.
 BREAKS = ('softbreak', 'hardbreak')
+# What stands, in a block's plain text, for everything in it that is not text: code, the marks of
+# emphasis, a link, a character written with a backslash. It cannot be in a note: markdown-it
+# replaces this character when it reads the source.
+HOLE = '\x00'
+# Markup the parser did not read, which would be published as it is written: what it is, its
+# pattern in a block's plain text, and what to do about it.
+LEFT = (
+    ('a footnote that is cited and not defined', re.compile(r'\[\^[^\]\n]*\]'),
+     'define it on a line of its own, as [^1]: the note, with a label without spaces; or write \\[^1] if the characters are the text'),
+    ('an inline footnote that is not closed', re.compile(r'\^\['), 'close it, as in ^[the note]; or write \\^[ if the characters are the text'),
+    ('a link or an image that could not be read', re.compile(r'\]\('),
+     'look at its address (a space in it?) and at its text (a footnote, a marked passage or another link inside it?); '
+     'or write ]\\( if the characters are the text'),
+)
 
 
-def markdown():
+def markdown(back):
     """CommonMark, with the text's HTML escaped and no automatic typographic conversion. Attributes
     in braces only after a passage in brackets ([...]{lang=la}); after links, images and code, they
-    stay as text."""
+    stay as text. Footnotes, from the footnote plugin. back: the name of the link that leads from a
+    note back to the text, with {n} for the note's number."""
     md = MarkdownIt('commonmark', {'html': False, 'xhtmlOut': False, 'typographer': False})
-    return md.use(attrs_plugin, after=('span_close',), spans=True)
+    md.use(attrs_plugin, after=('span_close',), spans=True).use(footnote_plugin)
+    md.core.ruler.before('footnote_tail', 'record_notes', record_notes)
+    md.core.ruler.before('text_join', 'keep_plain', keep_plain)
+    md.add_render_rule('footnote_ref', note_reference)
+    md.add_render_rule('footnote_anchor', note_way_back(back))
+    return md
 
 
-def spot(first, block, breaks):
+def plain_text(tokens):
+    """The text of a block as its author wrote it: the text tokens as they are, a line break for each
+    one the parser kept, and HOLE for everything else."""
+    return ''.join(token.content if token.type == 'text' else '\n' if token.type in BREAKS else HOLE for token in tokens or [])
+
+
+def keep_plain(state):
+    """Parser rule that only records: each block's plain text, in meta['plain']. It runs before the
+    rule that merges the characters written with a backslash into the text (text_join): after it,
+    \\[^1], which is text, could not be told from [^1], which is a footnote left undefined."""
+    for token in state.tokens:
+        if token.type == 'inline':
+            token.meta = {**token.meta, 'plain': plain_text(token.children)}
+
+
+def record_notes(state):
+    """Parser rule that only records, for check_notes: where each footnote is defined, in
+    env['defined'] (label, line, inside a quotation or a list), and where each inline one is written,
+    in env['written'] (by its number), since its text has no line of its own. Lines count from the
+    body's first, which is 0. It runs before the plugin moves the notes to the end of the body
+    (footnote_tail), which is also where it drops, without a word, a note that nothing cites."""
+    defined, written = state.env.setdefault('defined', []), state.env.setdefault('written', {})
+    notes = state.env.get('footnotes', {}).get('list', {})
+
+    def inline_notes(tokens, line):
+        for token in tokens or []:
+            if token.type in BREAKS:
+                line += 1
+            if token.type == 'footnote_ref' and 'label' not in token.meta:
+                written[token.meta['id']] = line
+                inline_notes(notes[token.meta['id']]['tokens'], line)
+
+    for token in state.tokens:
+        if token.type == 'footnote_reference_open':
+            defined.append((token.meta['label'], token.map[0], token.level > 0))
+        if token.type == 'inline':
+            inline_notes(token.children, token.map[0])
+
+
+def note_number(token):
+    """A footnote's number as its reference shows it: 1, and 1:1 where the note is cited a second time."""
+    again = token.meta.get('subId', 0)
+    return '%d:%d' % (token.meta['id'] + 1, again) if again > 0 else str(token.meta['id'] + 1)
+
+
+def note_reference(self, tokens, idx, options, env):
+    """Render rule: the number that cites a footnote, as the plugin writes it, with the article's
+    address before the # when the body goes into the feed (env['page']): there, #fn1 alone would
+    lead to the feed's own address, or nowhere."""
+    return '<sup class="footnote-ref"><a href="%s#fn%s" id="fnref%s">%s</a></sup>' % (
+        escapeHtml(env.get('page', '')), self.rules['footnote_anchor_name'](tokens, idx, options, env), note_number(tokens[idx]),
+        self.rules['footnote_caption'](tokens, idx, options, env))
+
+
+def note_way_back(back):
+    """The render rule for the link from a footnote back to where it is cited, as the plugin writes
+    it, with a name: the arrow alone says nothing to whoever does not see the page."""
+    def rule(self, tokens, idx, options, env):
+        number = note_number(tokens[idx])
+        return ' <a href="%s#fnref%s" class="footnote-backref" aria-label="%s">\u21a9\ufe0e</a>' % (
+            escapeHtml(env.get('page', '')), number, escapeHtml(back.replace('{n}', number)))
+    return rule
+
+
+def left_as_text(plain):
+    """The first passage of a block's plain text that is markup nobody read: (where it starts, what
+    it is, what to do), or None."""
+    found = [(match.start(), what, how) for what, pattern, how in LEFT for match in [pattern.search(plain)] if match]
+    return min(found) if found else None
+
+
+def spot(start, block, breaks):
     """Where in the file a passage of a block of text is, for the messages: 'line 21 of the file'.
-    first: the line of the file on which the body starts; block: the block's inline token; breaks: the
+    start: the line of the file on which the block starts; block: its inline token; breaks: the
     line breaks of the block before the passage, as the parser kept them. The parser keeps no line
     break that falls inside a code span or inside a link's address: in a block that has one, the
     line cannot be told, and the message names the block's lines."""
-    start, written = first + block.map[0], block.content.count('\n')
+    written = block.content.count('\n')
     if written == sum(1 for child in block.children if child.type in BREAKS):
         return 'line %d of the file' % (start + breaks)
     return 'lines %d to %d of the file' % (start, start + written)
@@ -72,35 +174,79 @@ def marked_wrongly(token):
     return bool(set(token.attrs) - {'lang'}) or not LANG.fullmatch(str(token.attrGet('lang') or ''))
 
 
-def check_body(tokens, where, first):
-    """Refuses what the body may not have, with the file and the line. first: the line of the file on
-    which the body starts (split, in ci/header.py)."""
-    for token in tokens:
+def check_body(tokens, env, where, first):
+    """Refuses what the body may not have, with the file and the line. env: what the parser recorded
+    while it read the body; first: the line of the file on which the body starts (split, in
+    ci/header.py)."""
+    lines = check_notes(env, where, first)
+    note = None  # the number of the footnote whose text is being read, once the body's own text is over
+    for i, token in enumerate(tokens):
         if token.type == 'heading_open' and token.tag == 'h1':
             raise ArticleError('%s: level-1 heading in the body (line %d of the file): a line that starts with a single #, or a line of = under the text; '
                                'the article\'s title comes from the header, and the subheadings start at ##' % (where, first + token.map[0]))
-        if token.type == 'inline':
-            check_text(token, where, first)
+        if token.type == 'footnote_open':
+            note = token.meta['id']
+            empty = tokens[i + 1].type == 'footnote_anchor' or (tokens[i + 1].type == 'paragraph_open' and not tokens[i + 2].content.strip())
+            if empty:
+                raise ArticleError('%s: a footnote with no text (line %d of the file); write the note, or delete it and what cites it'
+                                   % (where, lines.get(token.meta.get('label'), first + env['written'].get(note, 0))))
+        if token.type == 'inline':  # the text of an inline footnote has no line of its own: it counts from where the note is written
+            check_text(token, where, first + (token.map[0] if token.map else env['written'][note]))
 
 
-def check_text(block, where, first):
-    """A block of text of the body (a paragraph, a heading, an item of a list): its links and its marked passages."""
-    breaks = 0
+def check_notes(env, where, first):
+    """What the footnote plugin would leave out or change without a word (ADR 16): a note that
+    nothing cites, which it drops with everything in it; a label defined twice, of which it keeps the
+    last; and a note defined inside a quotation, a list or another note, which it takes out of there.
+    Returns the line of the file on which each label is defined."""
+    cited = env.get('footnotes', {}).get('refs', {})
+    lines = {}
+    for label, line, nested in env.get('defined', []):
+        if label in lines:
+            raise ArticleError('%s: the footnote [^%s] is defined twice (lines %d and %d of the file); only the last would be published'
+                               % (where, label, lines[label], first + line))
+        lines[label] = first + line
+        if nested:
+            raise ArticleError('%s: the footnote [^%s] is defined inside a quotation, a list or another footnote (line %d of the file); '
+                               'define it on a line of its own, outside them' % (where, label, first + line))
+        if cited[':' + label] < 0:
+            raise ArticleError('%s: the footnote [^%s] is defined and never cited (line %d of the file); it would be left out, with everything '
+                               'in it: cite it in the text, as [^%s], or delete it' % (where, label, first + line, label))
+    return lines
+
+
+def check_text(block, where, start):
+    """A block of text of the body (a paragraph, a heading, an item of a list, a footnote): its links,
+    its marked passages, and the markup left in it as text. start: the line of the file on which
+    the block starts."""
+    breaks, links = 0, 0
     for token in block.children:
         if token.type in BREAKS:
             breaks += 1
         if token.type == 'image':
-            raise ArticleError('%s: image in the body (%s, %s); images in articles are not accepted yet' % (where, token.attrGet('src'), spot(first, block, breaks)))
+            raise ArticleError('%s: image in the body (%s, %s); images in articles are not accepted yet' % (where, token.attrGet('src'), spot(start, block, breaks)))
         if token.type == 'link_open' and not str(token.attrGet('href') or '').startswith('https://'):
-            raise ArticleError('%s: link %r in the body (%s); article links are https:// only' % (where, token.attrGet('href'), spot(first, block, breaks)))
+            raise ArticleError('%s: link %r in the body (%s); article links are https:// only' % (where, token.attrGet('href'), spot(start, block, breaks)))
+        links += token.nesting if token.type in ('link_open', 'link_close') else 0
+        if token.type == 'footnote_ref' and links:
+            raise ArticleError('%s: a footnote inside the text of a link (%s); the page would have a link inside a link: put the footnote after the link'
+                               % (where, spot(start, block, breaks)))
         if token.type == 'span_open' and marked_wrongly(token):
             raise ArticleError('%s: passage marked with %s (%s); in the articles, only the language of a passage is marked, as in '
-                               '[Sapientis est ordinare]{lang=la}' % (where, dict(token.attrs), spot(first, block, breaks)))
+                               '[Sapientis est ordinare]{lang=la}' % (where, dict(token.attrs), spot(start, block, breaks)))
+    plain = block.meta['plain']
+    left = left_as_text(plain)
+    if left:
+        raise ArticleError('%s: %s (%s); %s' % (where, left[1], spot(start, block, plain.count('\n', 0, left[0])), left[2]))
 
 
 def title_of(md, title, where):
     """The title as text and as HTML: only text and passages marked with their language."""
-    tokens = md.parseInline(title)[0].children or []
+    block = md.parseInline(title, {})[0]
+    tokens = block.children or []
+    left = left_as_text(block.meta['plain'])
+    if left:
+        raise ArticleError('%s: title: %s: %s; %s' % (where, title, left[1], left[2]))
     for token in tokens:
         if token.type not in ('text', 'span_open', 'span_close'):
             raise ArticleError('%s: title: %s: in the title, only the markup for the language of a passage, '

@@ -33,16 +33,19 @@ ZONE = datetime.timezone(datetime.timedelta(hours=-3))
 AUTHOR = 'Arthur Cei Corrêa'
 
 
-def load(folder, today, categories):
+def load(folder, today, categories, base, back):
     """The articles in folder, newest to oldest. categories: the categories an article may have (the
-    keys of [categories] in the language files, from ci/content.py). Each article has slug (from the
+    keys of [categories] in the language files, from ci/content.py); base: the site's address, which
+    the body's addresses carry in the feed; back: the name of the link from a footnote back to the
+    text (ci/body.py). Each article has slug (from the
     header, not the file's name), title (text), title_html (with the language of passages marked), date,
     updated (or None), modified (updated or date), kind (article or research), category, tags (a list,
     shown nowhere yet), linkedin (or None), cv (goes in the CV), summary (per language),
-    path (/en/articles/<slug>/, without the leading slash), html, the already transformed body (the feed's),
+    path (/en/articles/<slug>/, without the leading slash), html, the already transformed body as the feed
+    carries it (whole, with the article's address in front of what the page writes as #fn1),
     epigraph, the epigraph set apart (or None), text, the body without the epigraph, words, the number of
     words in the body, and minutes, the reading time."""
-    md = markdown()
+    md = markdown(back)
     found, files = [], {}
     for name in sorted(os.listdir(folder)):
         where = 'src/articles/' + name
@@ -56,11 +59,12 @@ def load(folder, today, categories):
         if slug in files:
             raise ArticleError('%s: slug: %s is already the slug of %s; two articles cannot share an address' % (where, slug, files[slug]))
         files[slug] = where
-        tokens = md.parse(body)
+        env = {}  # what the parser records while it reads this body: one of its own per article
+        tokens = md.parse(body, env)
         if not tokens:
             raise ArticleError('%s: the article\'s body is empty' % where)
-        check_body(tokens, where, first)
-        html = md.renderer.render(tokens, md.options, {})
+        check_body(tokens, env, where, first)
+        html = md.renderer.render(tokens, md.options, {'page': base + FOLDER + slug + '/'})
         quote, text = epigraph(md, tokens)
         count = words(html)
         title, title_html = title_of(md, header.title, where)

@@ -382,7 +382,8 @@ def main(argv=None):
     try:
         content = load_content(options.content)
         # today in São Paulo's time zone: an article dated today in Brazil is not refused as future
-        posts = articles.load(options.articles, datetime.datetime.now(articles.ZONE).date(), texts.categories(content))
+        posts = articles.load(options.articles, datetime.datetime.now(articles.ZONE).date(), texts.categories(content), BASE,
+                              content[DEFAULT]['articles']['note_back'])
         table = page_table(content, posts)
     except texts.ContentError as error:
         sys.exit(str(error))

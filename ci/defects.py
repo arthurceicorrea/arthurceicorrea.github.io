@@ -40,6 +40,7 @@ ARTICLE = 'src/articles/built-like-a-production-system.md'
 ARTICLE_SENTENCE = 'The first version went live on November 16, 2026, hosted on GitHub Pages.'
 ARTICLES = 'ci/articles.py'
 HEADER = 'ci/header.py'
+BODY = 'ci/body.py'
 REFUSED_ARTICLE = CONTENT + 'test_build_refuses_a_bad_article'
 SKIP_LINK = ('<a class="skip" href="#content">\n{% for e in editions %}\n  <span class="t" lang="{{ e.tag }}">{{ e.ui.skip }}</span>\n'
              '{% endfor %}\n</a>\n')
@@ -145,6 +146,33 @@ DEFECTS = [
            [(HEADER, "            return '\\n'.join(lines[1:i]), '\\n'.join(lines[i + 1:]), i + 2\n",
              "            return '\\n'.join(lines[1:i]), '\\n'.join(lines[i + 1:]), 1\n")],
            [REFUSED_ARTICLE], build=False),
+    defect('28', 'A footnote that nothing cites left out without a word',
+           [(BODY, "        if cited[':' + label] < 0:\n", '        if False:\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('29', 'A footnote defined twice accepted, and only the last one published',
+           [(BODY, '        if label in lines:\n', '        if False:\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('30', 'A footnote cited and never defined published as [^1]',
+           [(BODY, "re.compile(r'\\[\\^[^\\]\\n]*\\]')", "re.compile(r'(?!)')")],
+           [REFUSED_ARTICLE], build=False),
+    defect('31', 'A footnote with no text accepted',
+           [(BODY, '            if empty:\n', '            if False:\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('32', 'A footnote defined inside a quotation or a list taken out of it without a word',
+           [(BODY, '        if nested:\n', '        if False:\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('33', 'A footnote inside the text of a link accepted: a link inside a link',
+           [(BODY, "        if token.type == 'footnote_ref' and links:\n", '        if False:\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('34', 'A link the parser could not read published as it is written',
+           [(BODY, "re.compile(r'\\]\\(')", "re.compile(r'(?!)')")],
+           [REFUSED_ARTICLE], build=False),
+    defect('35', "The feed's body written as the page's: its footnote links lead nowhere",
+           [(ARTICLES, "{'page': base + FOLDER + slug + '/'}", '{}')],
+           [CONTENT + 'test_footnote_links_carry_the_article_address_in_the_feed'], build=False),
+    defect('36', 'The link from a footnote back to the text without a name',
+           [(BODY, "escapeHtml(back.replace('{n}', number)))", "'')")],
+           [CONTENT + 'test_footnotes_are_numbered_and_linked_both_ways'], build=False),
 ]
 
 

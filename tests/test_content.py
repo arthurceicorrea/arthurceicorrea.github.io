@@ -43,6 +43,10 @@ import build
 import content as texts
 
 CONTENT = os.path.join(helpers.REPO, 'src', 'content')
+# The site's address and the name of a footnote's way back, which the build hands to the articles: written here
+# again, and not read from ci/build.py or from the language files.
+SITE = 'https://arthurceicorrea.dev/'
+BACK = 'Back to reference {n}'
 # Texts empty on purpose, written here again, and not read from ci/content.py.
 EMPTY_ON_PURPOSE = {('en', 'articles.written_in')}
 
@@ -164,7 +168,7 @@ def table_with(change):
     """build.page_table on the real texts and articles, with change(content) applied first."""
     content = copy.deepcopy(build.load_content())
     change(content)
-    return build.page_table(content, articles.load(ARTICLES, datetime.date.today(), CATEGORIES))
+    return build.page_table(content, articles.load(ARTICLES, datetime.date.today(), CATEGORIES, SITE, BACK))
 
 
 def test_build_accepts_the_page_table():
@@ -341,11 +345,11 @@ def also(line):
 
 def load_one(tmp_path, text, name='an-article.md'):
     (tmp_path / name).write_text(text, encoding='utf-8')
-    return articles.load(str(tmp_path), TODAY, CATEGORIES)
+    return articles.load(str(tmp_path), TODAY, CATEGORIES, SITE, BACK)
 
 
 def test_build_accepts_the_articles():
-    found = {a.slug: (a.kind, a.category) for a in articles.load(ARTICLES, datetime.date.today(), CATEGORIES)}
+    found = {a.slug: (a.kind, a.category) for a in articles.load(ARTICLES, datetime.date.today(), CATEGORIES, SITE, BACK)}
     assert sorted(found) == sorted(helpers.article_headers()) and DECIDED.items() <= found.items(), \
         'the build read the articles %s; expected those in src/articles/, with what was decided: %s' % (found, DECIDED)
 
@@ -463,6 +467,32 @@ REFUSED = {
     'class': ('an-article.md', GOOD_HEADER + 'One.\n\nTwo, [x]{.highlight}\n', '(line 16 of the file); in the articles, only the language'),
     'attribute besides lang': ('an-article.md', GOOD_HEADER + '[x]{lang=la title="t"}\n', '(line 14 of the file); in the articles, only the language'),
     'not a language tag': ('an-article.md', GOOD_HEADER + '[x]{lang=Latin}\n', '(line 14 of the file); in the articles, only the language'),
+    # footnotes: what the plugin would leave out, or publish as it is written, without a word
+    'a footnote cited and not defined': ('an-article.md', GOOD_HEADER + 'Text.[^missing] More.\n', 'a footnote that is cited and not defined (line 14 of the file)'),
+    'a footnote never cited': ('an-article.md', GOOD_HEADER + 'Text.\n\n[^orphan]: Never cited.\n', 'the footnote [^orphan] is defined and never cited (line 16 of the file)'),
+    'a footnote defined twice': ('an-article.md', GOOD_HEADER + 'T.[^a]\n\n[^a]: One.\n\n[^a]: Two.\n', 'the footnote [^a] is defined twice (lines 16 and 18 of the file)'),
+    'a footnote defined inside a quotation': ('an-article.md', GOOD_HEADER + 'T.[^a]\n\n> [^a]: In a quotation.\n',
+                                              'the footnote [^a] is defined inside a quotation, a list or another footnote (line 16 of the file)'),
+    'a footnote defined inside a list': ('an-article.md', GOOD_HEADER + '- T.[^a]\n\n  [^a]: In a list.\n',
+                                         'the footnote [^a] is defined inside a quotation, a list or another footnote (line 16 of the file)'),
+    'a marked passage inside a link': ('an-article.md', GOOD_HEADER + 'The [end, or [telos]{lang=grc-Latn}, of it](https://example.org/).\n',
+                                       'a link or an image that could not be read (line 14 of the file)'),
+    'a footnote with no text': ('an-article.md', GOOD_HEADER + 'T.[^a]\n\n[^a]:\n', 'a footnote with no text (line 16 of the file)'),
+    'an inline footnote with no text': ('an-article.md', GOOD_HEADER + 'One.\nTwo ^[] three.\n', 'a footnote with no text (line 15 of the file)'),
+    'an inline footnote left open': ('an-article.md', GOOD_HEADER + 'An open ^[note here.\n', 'an inline footnote that is not closed (line 14 of the file)'),
+    'an inline footnote inside a link': ('an-article.md', GOOD_HEADER + 'See [the text^[note]](https://example.org/).\n',
+                                         'a footnote inside the text of a link (line 14 of the file)'),
+    'a footnote inside a link': ('an-article.md', GOOD_HEADER + 'See [the text[^1]](https://example.org/) here.\n\n[^1]: The note.\n',
+                                 'a link or an image that could not be read (line 14 of the file)'),
+    'a link with a space in its address': ('an-article.md', GOOD_HEADER + 'One.\n\n[text](https://example.org/a b)\n',
+                                           'a link or an image that could not be read (line 16 of the file)'),
+    'a bad link inside a footnote': ('an-article.md', GOOD_HEADER + 'T.[^a]\n\n[^a]: See [x](http://example.org/).\n',
+                                     "link 'http://example.org/' in the body (line 16 of the file)"),
+    'a bad link inside an inline footnote': ('an-article.md', GOOD_HEADER + 'One.\nTwo.^[See [x](http://example.org/).]\n',
+                                             '(line 15 of the file); article links are https'),
+    'a bad link inside a footnote inside a footnote': ('an-article.md', GOOD_HEADER + 'One.\n\nTwo.\nThree.^[See ^[the [x](http://example.org/)] there.]\n',
+                                                       '(line 17 of the file); article links are https'),
+    'a footnote in the title': ('an-article.md', header('title: A title', 'title: "A title[^1]"') + 'Text.\n', 'title: A title[^1]: a footnote that is cited and not defined'),
 }
 
 
@@ -476,7 +506,7 @@ def test_build_refuses_a_bad_article(tmp_path, case):
 
 def test_build_refuses_a_folder_without_articles(tmp_path):
     with pytest.raises(articles.ArticleError) as error:
-        articles.load(str(tmp_path), TODAY, CATEGORIES)
+        articles.load(str(tmp_path), TODAY, CATEGORIES, SITE, BACK)
     assert 'no article' in str(error.value)
 
 
@@ -485,10 +515,10 @@ def test_build_refuses_more_than_two_articles_in_the_cv(tmp_path):
         (tmp_path / (slug + '.md')).write_text(also('cv: true').replace('slug: an-article', 'slug: ' + slug) + 'Text.\n', encoding='utf-8')
     marked('one')
     marked('two')
-    assert [a.slug for a in articles.load(str(tmp_path), TODAY, CATEGORIES) if a.cv] == ['two', 'one']
+    assert [a.slug for a in articles.load(str(tmp_path), TODAY, CATEGORIES, SITE, BACK) if a.cv] == ['two', 'one']
     marked('three')
     with pytest.raises(articles.ArticleError) as error:
-        articles.load(str(tmp_path), TODAY, CATEGORIES)
+        articles.load(str(tmp_path), TODAY, CATEGORIES, SITE, BACK)
     assert 'cv: true' in str(error.value) and 'three' in str(error.value), 'message without the field or the articles: %s' % error.value
 
 
@@ -498,6 +528,50 @@ def test_build_escapes_html_written_in_an_article(tmp_path):
     html = str(found[0].html)
     assert '<script' not in html and '<b ' not in html and '<div' not in html and '&lt;script&gt;' in html
     assert 'onclick=' not in html.replace('onclick=&quot;', ''), 'an on…= attribute got into the HTML: %s' % html
+
+
+# ---------- articles: footnotes ----------
+
+NOTES = 'One.[^b] Two.^[An inline one.] Three.[^b]\n\n[^b]: The *note*.\n\n    Its second paragraph.\n'
+
+
+def test_footnotes_are_numbered_and_linked_both_ways(tmp_path):
+    """On the page: each reference leads to its note, and each note back to every place that cites it, by name."""
+    page = str(load_one(tmp_path, GOOD_HEADER + NOTES)[0].text)
+    assert ('<p>One.<sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup> Two.<sup class="footnote-ref"><a href="#fn2" id="fnref2">[2]</a></sup>'
+            ' Three.<sup class="footnote-ref"><a href="#fn1" id="fnref1:1">[1:1]</a></sup></p>\n') in page, 'the references: %s' % page
+    assert ('<li id="fn1" class="footnote-item"><p>The <em>note</em>.</p>\n<p>Its second paragraph. '
+            '<a href="#fnref1" class="footnote-backref" aria-label="Back to reference 1">\u21a9\ufe0e</a> '
+            '<a href="#fnref1:1" class="footnote-backref" aria-label="Back to reference 1:1">\u21a9\ufe0e</a></p>\n</li>\n'
+            '<li id="fn2" class="footnote-item"><p>An inline one. <a href="#fnref2" class="footnote-backref" aria-label="Back to reference 2">\u21a9\ufe0e</a></p>\n</li>\n') in page, \
+        'the notes: %s' % page
+
+
+def addresses(html):
+    """Every href and src of a piece of HTML, read with the HTML parser: code that shows an attribute is text, not one."""
+    parser = helpers.Parser()
+    parser.feed(str(html))
+    return [url for tag, attrs, line in parser.tags for key, url in attrs.items() if key in ('href', 'src')]
+
+
+def test_footnote_links_carry_the_article_address_in_the_feed(tmp_path):
+    """In the feed, #fn1 alone leads to the feed's own address, or nowhere: the article's address goes in front."""
+    found = load_one(tmp_path, GOOD_HEADER + NOTES)[0]
+    there = 'https://arthurceicorrea.dev/en/articles/an-article/#'
+    assert addresses(found.html) == [there + 'fn1', there + 'fn2', there + 'fn1', there + 'fnref1', there + 'fnref1:1', there + 'fnref2'], \
+        'the addresses of the body in the feed: %s' % addresses(found.html)
+    assert addresses(found.text) == ['#fn1', '#fn2', '#fn1', '#fnref1', '#fnref1:1', '#fnref2'], 'the addresses of the body on the page: %s' % addresses(found.text)
+
+
+def test_footnote_cited_in_the_epigraph_has_its_note_after_the_text(tmp_path):
+    found = load_one(tmp_path, GOOD_HEADER + '> A quotation.[^1]\n\nText.\n\n[^1]: Its source.\n')[0]
+    assert 'href="#fn1"' in str(found.epigraph) and '<li id="fn1"' in str(found.text) and str(found.text).startswith('<p>Text.</p>\n<hr class="footnotes-sep">'), \
+        'the epigraph: %s; the rest: %s' % (found.epigraph, found.text)
+
+
+def test_footnote_marks_in_code_or_after_a_backslash_are_text(tmp_path):
+    found = load_one(tmp_path, GOOD_HEADER + 'Write `[^1]` and `^[x]`, or \\[^1], \\^[x] and ]\\(, as text; 2^[10] is one.\n\n    [^1]: in a code block\n')[0]
+    assert '<code>[^1]</code> and <code>^[x]</code>, or [^1], ^[x] and ](, as text' in str(found.text) and '<hr' in str(found.text), found.text
 
 
 # ---------- articles: epigraph and reading time ----------
@@ -533,6 +607,12 @@ def test_reading_time_counts_words_not_markup(tmp_path):
     """Hyphens and apostrophes stay inside the word; dashes, addresses and markup do not count."""
     found = load_one(tmp_path, GOOD_HEADER + "It’s an [Aristotelian-Thomistic](https://example.org/a-b-c/) view — **really**.\n")[0]
     assert found.words == 5, 'expected 5 words (It’s, an, Aristotelian-Thomistic, view, really): %d' % found.words
+
+
+def test_reading_time_counts_a_footnote_and_the_number_that_cites_it(tmp_path):
+    """The text of a note is read, and so is the number in the text; the arrow back and its name are not."""
+    found = load_one(tmp_path, GOOD_HEADER + 'One.[^1]\n\n[^1]: Two words.\n')[0]
+    assert found.words == 4, 'expected 4 words (One, 1, Two, words): %d' % found.words
 
 
 # ---------- articles: the LinkedIn line ----------
