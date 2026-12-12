@@ -33,11 +33,9 @@ lint:
 
 # Validates the built site, in the pipeline's order: complete texts and static validation (pytest),
 # the W3C validator, the browser test (pytest) and accessibility (pytest). The tests are in tests/.
-# The W3C validator ignores only the two messages about recent CSS properties, as in the pipeline.
-# LC_ALL=C.UTF-8 makes sure Java reads the filter's curly quotes even where the machine has no UTF-8 locale.
 test:
 	$(PYTHON) -m pytest tests/test_content.py tests/test_static.py tests/test_forged.py
-	LC_ALL=C.UTF-8 $(JAVA) -jar $(VNU) --errors-only --format gnu --skip-non-html --filterpattern '.*(“interpolate-size”|“allow-discrete”).*' $(SITE)
+	$(JAVA) -jar $(VNU) --errors-only --format gnu --skip-non-html $(SITE)
 	$(PYTHON) -m pytest tests/test_browser.py
 	$(PYTHON) -m pytest tests/test_a11y.py
 

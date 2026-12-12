@@ -75,9 +75,7 @@ jobs:
         run: python -m pytest tests/test_content.py tests/test_static.py tests/test_forged.py
 
       - name: The W3C's official HTML validator (Nu Html Checker)
-        # The validator does not know interpolate-size and transition-behavior (allow-discrete) yet, recent CSS
-        # properties used only in the animated opening of the details; the filter ignores only those two messages.
-        run: java -jar ci/node_modules/vnu-jar/build/dist/vnu.jar --errors-only --format gnu --skip-non-html --filterpattern '.*(“interpolate-size”|“allow-discrete”).*' _site
+        run: java -jar ci/node_modules/vnu-jar/build/dist/vnu.jar --errors-only --format gnu --skip-non-html _site
 
       - name: Browser test (languages, countries, phone and wide screen, without JavaScript)
         run: python -m pytest tests/test_browser.py
