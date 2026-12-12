@@ -22,7 +22,14 @@ One stage is in progress at a time. The order of the queue is Arthur's, and chan
 
 Ideas not yet triaged, one per line: date, idea, origin.
 
-None right now.
+- 2026-12-12: an image's metadata (EXIF: the place, the device, the date) is published unseen, since the image is copied as it is; refuse it in the build, or strip it in the importer. From pull request 2 of stage C.
+- 2026-12-12: Markdown that is not CommonMark is published as the characters it is written with, and nothing refuses it: `~~strike~~`, a task list, a pipe table, `$math$`, an HTML tag. From pull request 2 of stage C.
+- 2026-12-12: when pull request 3 of stage C turns tables on, refuse a row with more cells than the header: the parser drops the excess without a word. From pull request 2 of stage C.
+- 2026-12-12: an image on the page has no width and height, so the text moves when it loads; the build could read them from the file. For pull request 3 of stage C, from pull request 2.
+- 2026-12-12: the phone detector lives in `tests/helpers.py`; the importer (pull request 5 of stage C) needs it in `ci/`. From pull request 2 of stage C.
+- 2026-12-12: ADR 18 says a package is worth it "when there are more modules than this table", which lists five; the build now has six besides `build.py`. From pull request 2 of stage C.
+- 2026-12-12: nothing checks that every test file in `tests/` is named in the test command of the `Makefile`, of `make.ps1` and of the workflow: a new one would run here and not in the pipeline. From pull request 2 of stage C.
+- 2026-12-12: the README's Decisions list stops at ADR 14 of 18, and its listing of `ci/` lacks `content.py` and `defects.py`. From pull request 2 of stage C.
 
 ## Queue
 
