@@ -2,7 +2,7 @@
 
 DEFECTS is the table written in stage B of docs/ROADMAP.md, kept here as code once the stage was done
 (#58), and it grows: every new rule adds its row (rows 18 on are the rules of the articles' header,
-ADR 17). Each row is one small, deliberate defect: the edits that plant it (a file, a text that must occur in it exactly once, and what replaces it; or a file deleted), whether
+ADR 17; a row follows its line when the code moves to another module). Each row is one small, deliberate defect: the edits that plant it (a file, a text that must occur in it exactly once, and what replaces it; or a file deleted), whether
 the site must be built before the tests run, and the tests that must catch it. For each row, in turn,
 this script makes a temporary git worktree of HEAD, plants the defect there, builds the site if the row
 asks for it (without the CVs), runs the row's tests and reports:
@@ -39,6 +39,7 @@ PHONE_TEST = STATIC + 'test_no_phone_number_in_published_file'
 ARTICLE = 'src/articles/built-like-a-production-system.md'
 ARTICLE_SENTENCE = 'The first version went live on November 16, 2026, hosted on GitHub Pages.'
 ARTICLES = 'ci/articles.py'
+HEADER = 'ci/header.py'
 REFUSED_ARTICLE = CONTENT + 'test_build_refuses_a_bad_article'
 SKIP_LINK = ('<a class="skip" href="#content">\n{% for e in editions %}\n  <span class="t" lang="{{ e.tag }}">{{ e.ui.skip }}</span>\n'
              '{% endfor %}\n</a>\n')
@@ -119,22 +120,22 @@ DEFECTS = [
            [(ARTICLES, '        slug = header.slug\n', '        slug = name[:-3]\n')],
            [CONTENT + 'test_address_comes_from_the_slug_field_not_the_file_name'], build=False),
     defect('20', 'A value YAML read as another type accepted (an unquoted no, a day in quotes)',
-           [(ARTICLES, '    if type(value) is not TYPES[expected]:\n', '    if False:\n')],
+           [(HEADER, '    if type(value) is not TYPES[expected]:\n', '    if False:\n')],
            [REFUSED_ARTICLE], build=False),
     defect('21', 'A YAML tag in the header accepted',
-           [(ARTICLES, "            if getattr(event, 'tag', None):\n", '            if False:\n')],
+           [(HEADER, "            if getattr(event, 'tag', None):\n", '            if False:\n')],
            [REFUSED_ARTICLE], build=False),
     defect('22', 'A field written twice in the header accepted',
-           [(ARTICLES, '                if key.value in names:\n', '                if False:\n')],
+           [(HEADER, '                if key.value in names:\n', '                if False:\n')],
            [REFUSED_ARTICLE], build=False),
     defect('23', 'A kind that is neither article nor research accepted',
-           [(ARTICLES, '    if kind not in KINDS:\n', '    if False:\n')],
+           [(HEADER, '    if kind not in KINDS:\n', '    if False:\n')],
            [REFUSED_ARTICLE], build=False),
     defect('24', 'A category that is not in the language files accepted',
-           [(ARTICLES, '    if category not in categories:\n', '    if False:\n')],
+           [(HEADER, '    if category not in categories:\n', '    if False:\n')],
            [REFUSED_ARTICLE], build=False),
     defect('25', 'An article without publish: true accepted',
-           [(ARTICLES, "    if field(header, 'publish', where, 'true or false') is not True:\n", '    if False:\n')],
+           [(HEADER, "    if field(header, 'publish', where, 'true or false') is not True:\n", '    if False:\n')],
            [REFUSED_ARTICLE], build=False),
     defect('26', 'A category in one language only',
            [('src/content/en.toml', 'devops = "DevOps"\n', 'devops = "DevOps"\nsecurity = "Security"\n')],

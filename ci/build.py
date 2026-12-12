@@ -22,8 +22,8 @@
   - src/article.html, each article: /en/articles/<slug>/, in English only and with no versions
     in other languages (no hreflang); the language switcher leads to the lists in the other
     languages.
-- Reads the articles from src/articles/ (ci/articles.py), each with its address in the slug field
-  of its header, and stops, with a message that names the file and the field, if one of them has a
+- Reads the articles from src/articles/ (ci/articles.py, with ci/header.py and ci/body.py), each with
+  its address in the slug field of its header, and stops, with a message that names the file and the field, if one of them has a
   problem. Writes the Atom feed, /feed.xml, with all of them.
 - Builds the 404 page from src/404.html, with the four editions: the language script shows
   the visitor's.
@@ -40,7 +40,8 @@
   writes version.txt with the published commit, which the monitoring checks on the live site.
 
 The build is split into modules, one per responsibility (ADR 18): ci/content.py (the texts, their
-parity, the addresses, the anchors and the categories), ci/articles.py (the articles and the feed), and this script, which
+parity, the addresses, the anchors and the categories), ci/articles.py (the collection of articles and
+the feed), ci/header.py (the header of an article), ci/body.py (its body), and this script, which
 still holds the rest and calls them in order. A part leaves this script when a stage changes it.
 
 Usage: python ci/build.py [--content FOLDER] [--articles FOLDER] [--out FOLDER] [--no-cv]

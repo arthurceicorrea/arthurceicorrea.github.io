@@ -17,14 +17,14 @@
   Variables, besides those of layout.html: post, the article, with title, date, updated (or None),
   modified (updated or date), linkedin (or None), summary (by language), path, minutes (the reading
   time), epigraph (the epigraph, or None) and text (the rest of the body), already transformed and
-  escaped by ci/articles.py, which go in as they are.
+  escaped by ci/body.py, which go in as they are.
 
   Look (stage 14), with only elements the site already has: the frontispiece ("Article" in Cinzel,
   the title, the motto's gold rule and, under it, the date and the reading time); the epigraph, when
   the text opens with a quotation, set like the one in Gratiarum actio; the drop cap in gold Cinzel,
   on the text's first letter; the subheadings, which hang in the left margin on a wide screen; and
   the closing, the gold rule followed by the links to the lists. All of it is CSS
-  (src/css/components.css), except the epigraph and the reading time, which ci/articles.py prepares.
+  (src/css/components.css), except the epigraph and the reading time, which ci/body.py prepares.
 
   The interface texts are in src/content/en.toml: in [ui], trail and trail_home (the trail); in
   [articles], kicker (above the title), reading (the reading time), heading (the trail's second

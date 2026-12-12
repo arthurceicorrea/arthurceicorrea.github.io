@@ -301,7 +301,7 @@ linkedin = "Originally published on {linkedin} on {date}."
 # Name, read by screen readers, of the links at the end of each article's page to the lists in the other languages.
 others = "Summaries in other languages"
 # Frontispiece of each article's page: the word above the title, in Cinzel, and the reading time,
-# under the date ({minutes}: computed by the build from the number of words, in ci/articles.py).
+# under the date ({minutes}: computed by the build from the number of words, in ci/body.py).
 kicker = "Article"
 reading = "{minutes} min read"
 

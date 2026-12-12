@@ -1,0 +1,201 @@
+"""The header of an article or research note: read as YAML, each field checked.
+
+Used by ci/articles.py. The file starts with a header in YAML between two --- lines, as Obsidian
+writes it:
+
+    ---
+    title: "Title, in English"     # in quotes if it has a colon or starts with [
+    slug: from-purism-to-prudence  # the address: lowercase letters, digits and hyphens; one per article
+    date: 2026-08-24               # publication date, without quotes
+    # updated: 2026-…             (optional: date of the last revision)
+    kind: article                  # article or research
+    category: devops               # one of the keys of [categories] in src/content/<language>.toml
+    # tags: [one, two]            (optional: a list of texts; checked and kept, shown nowhere yet)
+    summary:                       # summary in the four languages: it is presentation
+      en: "…"
+      pt: "…"
+      es: "…"
+      it: "…"
+    publish: true                  # required: only a note that says so is published
+    # cv: true                    (optional: the article goes in the CV; two at most)
+    # linkedin: "https://www.linkedin.com/pulse/…"   (optional: where the text also came out)
+    ---
+
+The header is read with PyYAML's safe loader, and the type of each field is checked, since YAML
+reads some values differently from what was meant: an unquoted no is false, 2026 is a number, a
+day in quotes is a text. A value of another type, an empty field, a YAML tag (!!str) and a field
+written twice are refused, never repaired (ADR 16).
+
+The build stops, with a message that names the file and the field, if: the header is missing or
+is not valid YAML; a required field is missing; a field is empty or of another type; the slug does
+not follow its rule; the kind is neither article nor research; the category is not in the language
+files; publish is not true; the date is in the future; or there is an unknown field.
+
+ArticleError is defined here, in the module the others import, so that the header, the body
+(ci/body.py) and the collection (ci/articles.py) raise one and the same error.
+"""
+import datetime
+import re
+import types
+
+import yaml
+
+# the slug field: lowercase letters without accents and digits, words separated by hyphens
+SLUG = re.compile(r'[a-z0-9]+(-[a-z0-9]+)*')
+FENCE = '---'
+SUMMARY_CODES = ('en', 'pt', 'es', 'it')
+# The header's fields (ADR 17), and what each required one is, for the message that says it is missing.
+REQUIRED = {
+    'title': 'the title, in English, as in title: "A title"',
+    'slug': 'the address, as in slug: from-purism-to-prudence',
+    'date': 'the day of publication, as in date: 2026-08-24, without quotes',
+    'kind': 'kind: article or kind: research',
+    'category': 'one of the categories in src/content/',
+    'summary': 'the summary in en, pt, es and it',
+    'publish': 'publish: true, which only a note meant to be published has',
+}
+FIELDS = (*REQUIRED, 'updated', 'tags', 'cv', 'linkedin')
+KINDS = ('article', 'research')
+# The types a field may have, by the name the messages give them (a day is a date without a time),
+# and how to write each, for the message that refuses a value YAML read as another type.
+TYPES = {'a text': str, 'a day': datetime.date, 'true or false': bool, 'a list': list, 'a table': dict}
+HOW = {'a text': 'put it in quotes (without them, YAML reads no, yes, on and off as true or false, and 2026 as a number)', 'a day': 'write only the day, without quotes, as 2026-08-24',
+       'true or false': 'write true or false, without quotes', 'a list': 'write it as [one, two]',
+       'a table': 'write each of its fields on a line of its own, indented'}
+# linkedin field: only LinkedIn articles (the prefix is also in ALLOWED_EXTERNAL, in tests/helpers.py)
+LINKEDIN = 'https://www.linkedin.com/pulse/'
+
+
+class ArticleError(Exception):
+    """An article with a problem; the message names the file and the field."""
+
+
+def split(text, where):
+    """Separates the header (YAML between --- lines) from the body."""
+    lines = text.split('\n')
+    if not lines or lines[0].strip() != FENCE:
+        raise ArticleError('%s: the file must start with the header, in YAML between two %s lines' % (where, FENCE))
+    for i, line in enumerate(lines[1:], 1):
+        if line.strip() == FENCE:
+            return '\n'.join(lines[1:i]), '\n'.join(lines[i + 1:])
+    raise ArticleError('%s: the %s line that closes the header is missing' % (where, FENCE))
+
+
+def twice(node, where, seen):
+    """Refuses a field written twice, in the header or in a table inside it: YAML would keep the last."""
+    if id(node) in seen:  # a node reached again through an alias
+        return
+    seen.add(id(node))
+    if isinstance(node, yaml.MappingNode):
+        names = set()
+        for key, value in node.value:
+            if isinstance(key, yaml.ScalarNode):
+                if key.value in names:
+                    raise ArticleError('%s: %s is written twice in the header (line %d of the file); YAML would keep only the last'
+                                       % (where, key.value, key.start_mark.line + 2))
+                names.add(key.value)
+            twice(value, where, seen)
+    elif isinstance(node, yaml.SequenceNode):
+        for item in node.value:
+            twice(item, where, seen)
+
+
+def read_header(text, where):
+    """The header as YAML reads it, with the safe loader: a table of fields. A YAML tag and a field
+    written twice, which the loader would take in silence, are refused. The header's first line is
+    the file's second."""
+    try:
+        for event in yaml.parse(text, Loader=yaml.SafeLoader):
+            if getattr(event, 'tag', None):
+                raise ArticleError('%s: YAML tag %s in the header (line %d of the file); the header takes no tags, only values'
+                                   % (where, event.tag, event.start_mark.line + 2))
+        twice(yaml.compose(text, Loader=yaml.SafeLoader), where, set())
+        header = yaml.safe_load(text)
+    except yaml.YAMLError as error:
+        mark = getattr(error, 'problem_mark', None)
+        raise ArticleError('%s: the header is not valid YAML%s: %s; a text with a colon, or one that starts with [ or {, goes in quotes'
+                           % (where, ' (line %d of the file)' % (mark.line + 2) if mark else '', getattr(error, 'problem', None) or error)) from None
+    if not isinstance(header, dict):
+        raise ArticleError('%s: the header should be a table of fields, as in title: "A title", and is %s' % (where, read_as(header)))
+    return header
+
+
+def read_as(value):
+    """What YAML read a value as, as the messages name it."""
+    if value is None:
+        return 'empty'
+    if isinstance(value, datetime.datetime):  # before date: a date with a time is also a date
+        return 'a date with a time'
+    if isinstance(value, bool):  # before int: in Python, a bool is also an int
+        return 'true or false'
+    for name, kind in TYPES.items():
+        if isinstance(value, kind):
+            return name
+    return 'a number'
+
+
+def checked(value, label, where, expected, required=True):
+    """A value of the type it must have (a name in TYPES). Refuses an empty one, and one that YAML
+    read as another type: an unquoted no is false, 2026 is a number, a day in quotes is a text."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        raise ArticleError('%s: %s is empty; write its value%s' % (where, label, '' if required else ' or delete the line'))
+    if type(value) is not TYPES[expected]:
+        shown = str(value).lower() if isinstance(value, (bool, datetime.date)) else repr(value)  # false, 2026-08-24 10:00:00
+        raise ArticleError('%s: %s should be %s, and YAML read it as %s: %s; %s' % (where, label, expected, read_as(value), shown, HOW[expected]))
+    return value
+
+
+def field(table, name, where, expected, required=True, label=None):
+    """The value of a field of the header, or of a table in it, checked; None if it is optional and absent."""
+    if name in table:
+        return checked(table[name], label or name, where, expected, required)
+    if required:
+        raise ArticleError('%s: the field %s is missing%s' % (where, label or name, ' (%s)' % REQUIRED[name] if name in REQUIRED else ''))
+    return None
+
+
+def day(header, name, where, today, required=True):
+    value = field(header, name, where, 'a day', required)
+    if value and value > today:
+        raise ArticleError('%s: %s: %s is in the future' % (where, name, value.isoformat()))
+    return value
+
+
+def check_header(header, where, today, categories):
+    """The header's fields, checked: a namespace with title, slug, date, updated, kind, category, tags,
+    summary, cv and linkedin. categories: the categories an article may have (ci/content.py)."""
+    unknown = sorted(str(name) for name in header if name not in FIELDS)
+    if unknown:
+        raise ArticleError('%s: unknown field in the header: %s (the fields are %s)' % (where, ', '.join(unknown), ', '.join(FIELDS)))
+    title = field(header, 'title', where, 'a text').strip()
+    slug = field(header, 'slug', where, 'a text')
+    if not SLUG.fullmatch(slug):
+        raise ArticleError('%s: slug: %s is the article\'s address; use only lowercase letters without accents, digits and '
+                           'hyphens between the words, as in from-purism-to-prudence' % (where, slug))
+    date = day(header, 'date', where, today)
+    updated = day(header, 'updated', where, today, required=False)
+    if updated and updated < date:
+        raise ArticleError('%s: updated: %s is earlier than date: %s' % (where, updated, date))
+    kind = field(header, 'kind', where, 'a text')
+    if kind not in KINDS:
+        raise ArticleError('%s: kind: %s should be one of: %s' % (where, kind, ', '.join(KINDS)))
+    category = field(header, 'category', where, 'a text')
+    if category not in categories:
+        raise ArticleError('%s: category: %s is not a category; those in [categories], in src/content/<language>.toml, are: %s'
+                           % (where, category, ', '.join(categories)))
+    tags = field(header, 'tags', where, 'a list', required=False) or []
+    for i, tag in enumerate(tags, 1):
+        checked(tag, 'tags[%d]' % i, where, 'a text')
+    summary = field(header, 'summary', where, 'a table')
+    extra = sorted(str(code) for code in summary if code not in SUMMARY_CODES)
+    if extra:
+        raise ArticleError('%s: summary in an unknown language: summary.%s' % (where, ', summary.'.join(extra)))
+    summary = {code: field(summary, code, where, 'a text', label='summary.' + code).strip() for code in SUMMARY_CODES}
+    if field(header, 'publish', where, 'true or false') is not True:
+        raise ArticleError('%s: publish: false; only a note with publish: true is published, and one without it stays out of src/articles/' % where)
+    cv = field(header, 'cv', where, 'true or false', required=False) or False
+    linkedin = field(header, 'linkedin', where, 'a text', required=False)
+    if linkedin is not None and not linkedin.startswith(LINKEDIN):
+        raise ArticleError('%s: linkedin: %s should be a LinkedIn article, %s…' % (where, linkedin, LINKEDIN))
+    return types.SimpleNamespace(title=title, slug=slug, date=date, updated=updated, kind=kind, category=category, tags=tags,
+                                 summary=summary, cv=cv, linkedin=linkedin)
