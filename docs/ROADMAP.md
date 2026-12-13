@@ -30,6 +30,10 @@ Ideas not yet triaged, one per line: date, idea, origin.
 - 2026-12-12: ADR 18 says a package is worth it "when there are more modules than this table", which lists five; the build now has six besides `build.py`. From pull request 2 of stage C.
 - 2026-12-12: nothing checks that every test file in `tests/` is named in the test command of the `Makefile`, of `make.ps1` and of the workflow: a new one would run here and not in the pipeline. From pull request 2 of stage C.
 - 2026-12-12: the README's Decisions list stops at ADR 14 of 18, and its listing of `ci/` lacks `content.py` and `defects.py`. From pull request 2 of stage C.
+- 2026-12-13: a control character written as a YAML escape in a field of the header (`title: "a\x1bb"`) is accepted, and the feed is not XML with it; the body refuses one, and the header's text fields do not. From the review of pull request 2 of stage C.
+- 2026-12-13: a symbolic link in `src/articles/`, named as a note or an image, would be followed, and the file it points to published; refuse a link among the articles. From the review of pull request 2 of stage C, where it could not be run on Windows.
+- 2026-12-13: the two tests of the whole page for inline styles and handlers read the page's code, text included: an article that writes `<p style="…">` in code inside a sentence fails them; read the attributes, as the body's rules do. From the review of pull request 2 of stage C.
+- 2026-12-13: twenty refusals older than stage C, in the header, the body and the collection, have a test and no row in `ci/defects.py`, and no test gives the feed a title or a summary with `&`, `<` or a quotation mark. From the review of pull request 2 of stage C.
 
 ## Queue
 
