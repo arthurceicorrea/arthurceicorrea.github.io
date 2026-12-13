@@ -25,11 +25,12 @@ must be the code as written.
 The build stops, with a message that names the file and the line of the file, if the body has a
 level-1 heading (the title comes from the header), a link that is not https, an image that is not
 a file beside the note, or without alternative text, or with a title or with markup in that text,
-a passage marked with any attribute besides lang, or a block of code in a language Pygments
-does not know, or with more than the language after its ```. And if it has what would be published
-differently from what was written, or not at all (ADR 16): a footnote that nothing cites, one
-defined twice, one with no text, one defined inside a quotation or a list, one inside the text of
-a link; and markup left as text because the parser could not read it (LEFT). And if it has what
+a passage or a link between notes followed by braces that are not exactly {lang=…}, or a block of
+code in a language Pygments does not know, or with more than the language after its ```. And if
+it has what would be published differently from what was written, or not at all (ADR 16): a
+control character; a footnote that nothing cites, one defined twice, one with no text, one defined
+inside a quotation or a list, one inside the text of a link; and markup left as text because the
+parser could not read it (LEFT). And if it has what
 Obsidian reads as its own and the site does not publish (ci/obsidian_syntax.py): a link to a note
 that is not published, or to a heading; an embed, a callout, a highlight, a comment, a block
 reference or a tag. The text of the title and the alternative text of an image are checked for
@@ -39,7 +40,7 @@ import math
 import re
 from html import unescape
 
-from markdown_it.common.utils import unescapeAll
+from markdown_it.common.utils import MD_TRIM_RE, mdTrim, unescapeAll
 from markupsafe import Markup
 
 from header import ArticleError
@@ -48,6 +49,18 @@ from parser import BREAKS, alt_text, lexer_of, paint
 
 # language tag (BCP 47) of a passage: la, grc-Latn, pt-BR...
 LANG = re.compile(r'[a-z]{2,3}(-[A-Za-z0-9]{2,8})*')
+# What may be written in braces after a passage or a link between notes: the language of its text,
+# exactly so. The braces are compared as they are written, and not as the attrs plugin reads them:
+# it drops part of what it reads without a word (ci/parser.py).
+BRACES = re.compile(r'\{lang=%s\}' % LANG.pattern)
+# What the body may not have: a control character, but for the tab and the line break. It is not
+# shown; the parser turns one of them, U+0000, into another character without a word; and with
+# most of them the feed is no longer XML, which only a test of the built site would say, without
+# the note or the line. The ones from U+0080 to U+009F are what is left of a text read in the wrong
+# encoding.
+CONTROL = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ufffe\uffff]')
+# A block of code in the body's HTML, for the word count.
+BLOCK = re.compile(r'<pre><code[^>]*>.*?</code></pre>', flags=re.S)
 # Reading: words per minute, for each article's reading time. A word is letters or digits, with
 # apostrophes and hyphens inside it (it’s, Aristotelian-Thomistic: one word each).
 WORDS_PER_MINUTE = 230
@@ -72,6 +85,15 @@ LEFT = (
 )
 
 
+def check_characters(text, where, first):
+    """Refuses a control character in the body as it is in the file, before the parser reads it.
+    first: the line of the file on which the body starts."""
+    found = CONTROL.search(text)
+    if found:
+        raise ArticleError('%s: a control character, U+%04X, in the body (line %d of the file); it is not shown, and it would break the '
+                           'feed or be replaced without a word: delete it' % (where, ord(found.group(0)), first + text.count('\n', 0, found.start())))
+
+
 def left_as_text(plain):
     """The first passage of a plain text that is markup nobody read (LEFT), or that Obsidian reads as
     its own (REFUSED, in ci/obsidian_syntax.py): (where it starts, what it is with the passage as
@@ -94,8 +116,15 @@ def spot(start, block, breaks):
 
 
 def marked_wrongly(token):
-    """A passage in brackets marked with anything besides its language, or with a language that is not a tag."""
-    return bool(set(token.attrs) - {'lang'}) or not LANG.fullmatch(str(token.attrGet('lang') or ''))
+    """A passage in brackets, or a link between notes, marked with anything but its language: the
+    braces after it, as they are written, are not {lang=...} with a language tag, once."""
+    braces = token.meta.get('braces', ())
+    return len(braces) != 1 or not BRACES.fullmatch(braces[0])
+
+
+def braces_of(token):
+    """The braces after a passage or a link between notes, as they are written, for the messages."""
+    return ''.join(token.meta.get('braces', ()))
 
 
 def check_body(tokens, env, where, first, images, notes):
@@ -136,7 +165,8 @@ def opens_a_quotation(tokens, i):
 def check_code(block, where, line):
     """A block of code between ``` lines: after them, a language Pygments knows, or nothing; and,
     highlighted, it is still the code as written, in spans with a class and nothing else."""
-    named = unescapeAll(block.info).split()
+    info = mdTrim(unescapeAll(block.info))  # read as markdown-it reads it when it writes the block: the name
+    named = MD_TRIM_RE.split(info, maxsplit=1) if info else []  # checked here is the name looked up there
     if not named:
         return
     if len(named) > 1:
@@ -208,9 +238,9 @@ def check_note_link(link, where, line, notes):
     address, text, problem = read_link(link.meta['inner'], notes)
     if problem:
         raise ArticleError('%s: %s' % (what, problem))
-    if link.attrs and marked_wrongly(link):
-        raise ArticleError('%s: a link between notes marked with %s; only the language of its text is marked, as in '
-                           '[[note|telos]]{lang=grc-Latn}' % (what, dict(link.attrs)))
+    if link.meta.get('braces') and marked_wrongly(link):
+        raise ArticleError('%s: a link between notes marked with %s; only the language of its text is marked, written as in '
+                           '[[note|telos]]{lang=grc-Latn}' % (what, braces_of(link)))
     link.meta.update(href=address, text=text)
 
 
@@ -234,8 +264,8 @@ def check_text(block, where, start, images, notes):
             raise ArticleError('%s: a footnote inside the text of a link (%s); the page would have a link inside a link: put the footnote after the link'
                                % (where, spot(start, block, breaks)))
         if token.type == 'span_open' and marked_wrongly(token):
-            raise ArticleError('%s: passage marked with %s (%s); in the articles, only the language of a passage is marked, as in '
-                               '[Sapientis est ordinare]{lang=la}' % (where, dict(token.attrs), spot(start, block, breaks)))
+            raise ArticleError('%s: passage marked with %s (%s); in the articles, only the language of a passage is marked, written as in '
+                               '[Sapientis est ordinare]{lang=la}' % (where, braces_of(token), spot(start, block, breaks)))
     plain = block.meta['plain']
     left = left_as_text(plain)
     if left:
@@ -255,15 +285,18 @@ def title_of(md, title, where):
             raise ArticleError('%s: title: %s: in the title, only the markup for the language of a passage, '
                                'as in [Sapientis est ordinare]{lang=la}' % (where, title))
         if token.type == 'span_open' and marked_wrongly(token):
-            raise ArticleError('%s: title: passage marked with %s; only the language of a passage is marked, as in '
-                               '[Sapientis est ordinare]{lang=la}' % (where, dict(token.attrs)))
+            raise ArticleError('%s: title: passage marked with %s; only the language of a passage is marked, written as in '
+                               '[Sapientis est ordinare]{lang=la}' % (where, braces_of(token)))
     text = ''.join(t.content for t in tokens if t.type == 'text')
     return text, Markup(md.renderer.render(tokens, md.options, {}))  # noqa: S704 -- markdown-it escapes the text and refuses raw HTML ('html': False)
 
 
 def words(html):
-    """The number of words in a piece of HTML: the text, without the tags."""
-    return len(WORD.findall(unescape(re.sub(r'<[^>]+>', ' ', str(html)))))
+    """The number of words in a piece of HTML: the text, without the tags. A tag separates two words,
+    except in a block of code, where the tags are the pieces of the highlighting and fall inside
+    words: there they are taken out, so that a block counts the same with a language and without."""
+    text = BLOCK.sub(lambda block: ' %s ' % re.sub(r'<[^>]+>', '', block.group(0)), str(html))
+    return len(WORD.findall(unescape(re.sub(r'<[^>]+>', ' ', text))))
 
 
 def reading_minutes(count):

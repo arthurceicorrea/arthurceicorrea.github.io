@@ -475,12 +475,41 @@ REFUSED = {
     'class': ('an-article.md', GOOD_HEADER + 'One.\n\nTwo, [x]{.highlight}\n', '(line 16 of the file); in the articles, only the language'),
     'attribute besides lang': ('an-article.md', GOOD_HEADER + '[x]{lang=la title="t"}\n', '(line 14 of the file); in the articles, only the language'),
     'not a language tag': ('an-article.md', GOOD_HEADER + '[x]{lang=Latin}\n', '(line 14 of the file); in the articles, only the language'),
+    # what the attrs plugin reads and drops without a word: the braces are compared as they are written
+    'a handler, which the plugin drops': ('an-article.md', GOOD_HEADER + '[x]{lang=la onclick="go()"}\n',
+                                          'passage marked with {lang=la onclick="go()"} (line 14 of the file)'),
+    'an address that runs a script, which the plugin drops': ('an-article.md', GOOD_HEADER + '[x]{lang=la href="javascript:alert(1)"}\n',
+                                                              'passage marked with {lang=la href="javascript:alert(1)"}'),
+    'a comment of the plugin, which is not published': ('an-article.md', GOOD_HEADER + 'One.\n[x]{lang=la %a private note%}\n',
+                                                        'passage marked with {lang=la %a private note%} (line 15 of the file)'),
+    'a language written twice, of which the plugin keeps the last': ('an-article.md', GOOD_HEADER + '[x]{lang=la lang=grc}\n',
+                                                                     'passage marked with {lang=la lang=grc}'),
+    'two pairs of braces': ('an-article.md', GOOD_HEADER + '[x]{lang=la}{lang=grc}\n', 'passage marked with {lang=la}{lang=grc}'),
+    'an empty id': ('an-article.md', GOOD_HEADER + '[x]{lang=la #}\n', 'passage marked with {lang=la #}'),
+    'empty braces': ('an-article.md', GOOD_HEADER + '[x]{}\n', 'passage marked with {} (line 14 of the file)'),
+    'a language in quotes': ('an-article.md', GOOD_HEADER + '[x]{lang="la"}\n', 'passage marked with {lang="la"} (line 14 of the file); in the articles'),
+    'a language with spaces around it': ('an-article.md', GOOD_HEADER + '[x]{ lang=la }\n', 'written as in [Sapientis est ordinare]{lang=la}'),
+    'a handler on a passage of the title': ('an-article.md', header('title: A title', 'title: "[x]{lang=la onclick=x} and more"') + 'Text.\n',
+                                            'title: passage marked with {lang=la onclick=x}'),
     # code
     'a code block in an unknown language': ('an-article.md', GOOD_HEADER + 'Text.\n\n```dataview\nLIST\n```\n',
                                             'a block of code in a language Pygments does not know: dataview (line 16 of the file)'),
     'a code block with a language in braces': ('an-article.md', GOOD_HEADER + '~~~{python}\nx = 1\n~~~\n', 'does not know: {python} (line 14 of the file)'),
+    'a block of code that highlighting would change': ('an-article.md', GOOD_HEADER + 'Text.\n\n```robotframework\n*** Test Cases ***\nA\tB\n```\n',
+                                                       'the block of code in robotframework (line 16 of the file) cannot be highlighted without changing it'),
+    'a block of code that starts with a byte order mark': ('an-article.md', GOOD_HEADER + '```python\n\ufeffx = 1\n```\n',
+                                                           'the block of code in python (line 14 of the file) cannot be highlighted without changing it'),
     'a code block with more than its language': ('an-article.md', GOOD_HEADER + '> Quoted.\n>\n> ```python title="x.py"\n> x = 1\n> ```\n',
                                                  'a block of code with more than its language after the ``` (python title="x.py", line 16 of the file)'),
+    # control characters: not shown, and the feed is not XML with them
+    'a control character': ('an-article.md', GOOD_HEADER + 'One.\n\nText \x0b end.\n', 'a control character, U+000B, in the body (line 16 of the file)'),
+    'an escape pasted from a terminal, in code': ('an-article.md', GOOD_HEADER + 'Run `\x1b[0m` now.\n', 'a control character, U+001B, in the body (line 14 of the file)'),
+    'a page break in a block of code': ('an-article.md', GOOD_HEADER + '```\na\x0cb\n```\n', 'a control character, U+000C, in the body (line 15 of the file)'),
+    'the character the parser would replace': ('an-article.md', GOOD_HEADER + 'Text \x00 end.\n', 'a control character, U+0000, in the body (line 14 of the file)'),
+    'a quotation mark read in the wrong encoding': ('an-article.md', GOOD_HEADER + 'A \x93quoted\x94 word.\n', 'a control character, U+0093, in the body'),
+    'a control character after the language of a block of code': ('an-article.md', GOOD_HEADER + '```python\x85\nx = 1\n```\n',
+                                                                  'a control character, U+0085, in the body (line 14 of the file)'),
+    'a character that is no character': ('an-article.md', GOOD_HEADER + 'Text \ufffe end.\n', 'a control character, U+FFFE, in the body'),
     # footnotes: what the plugin would leave out, or publish as it is written, without a word
     'a footnote cited and not defined': ('an-article.md', GOOD_HEADER + 'Text.[^missing] More.\n', 'a footnote that is cited and not defined: [^missing] (line 14 of the file)'),
     'a footnote never cited': ('an-article.md', GOOD_HEADER + 'Text.\n\n[^orphan]: Never cited.\n', 'the footnote [^orphan] is defined and never cited (line 16 of the file)'),
@@ -561,7 +590,13 @@ REFUSED = {
     'a link between notes over two lines': ('an-article.md', GOOD_HEADER + 'See [[an-article|two\nlines]] here.\n',
                                             'a link between notes that could not be read: [[ (line 14 of the file)'),
     'a link between notes with a bracket inside': ('an-article.md', GOOD_HEADER + '[[an-article|a [b] c]]\n', 'a link between notes that could not be read: [['),
-    'a class on a link between notes': ('an-article.md', GOOD_HEADER + '[[an-article]]{.big}\n', "(line 14 of the file): a link between notes marked with {'class': 'big'}"),
+    'a class on a link between notes': ('an-article.md', GOOD_HEADER + '[[an-article]]{.big}\n', '(line 14 of the file): a link between notes marked with {.big}'),
+    'a handler on a link between notes, which the plugin drops': ('an-article.md', GOOD_HEADER + '[[an-article]]{onclick=x}\n',
+                                                                  'a link between notes marked with {onclick=x}'),
+    'a comment of the plugin on a link between notes': ('an-article.md', GOOD_HEADER + '[[an-article]]{%private%}\n', 'a link between notes marked with {%private%}'),
+    'empty braces on a link between notes': ('an-article.md', GOOD_HEADER + '[[an-article]]{}\n', 'a link between notes marked with {}'),
+    'two pairs of braces on a link between notes': ('an-article.md', GOOD_HEADER + '[[an-article|x]]{lang=la}{lang=grc}\n',
+                                                    'a link between notes marked with {lang=la}{lang=grc}'),
     'a link between notes marked with more than its language': ('an-article.md', GOOD_HEADER + '[[an-article]]{lang=la title=x}\n', 'a link between notes marked with'),
     'a link between notes with a language that is not a tag': ('an-article.md', GOOD_HEADER + '[[an-article]]{lang=Latin}\n', 'a link between notes marked with'),
     'a link between notes inside a link': ('an-article.md', GOOD_HEADER + '[see [[an-article]] here](https://example.org/)\n',
@@ -599,11 +634,20 @@ def test_build_refuses_more_than_two_articles_in_the_cv(tmp_path):
 
 
 def test_build_escapes_html_written_in_an_article(tmp_path):
-    found = load_one(tmp_path, GOOD_HEADER + 'A <script>alert(1)</script> and <b style="x" onclick="y">bold</b>.\n\n<div>block</div>\n\n'
-                     '[x]{lang=la onclick="go()"}\n')
+    found = load_one(tmp_path, GOOD_HEADER + 'A <script>alert(1)</script> and <b style="x" onclick="y">bold</b>.\n\n<div>block</div>\n')
     html = str(found[0].html)
     assert '<script' not in html and '<b ' not in html and '<div' not in html and '&lt;script&gt;' in html
     assert 'onclick=' not in html.replace('onclick=&quot;', ''), 'an on…= attribute got into the HTML: %s' % html
+
+
+def test_braces_mark_only_a_passage_in_brackets_and_a_link_between_notes(tmp_path):
+    """After a link, an image, code or emphasis, braces are text, published as they are written: nothing but the language of
+    a passage in brackets, or of the text of a link between notes, becomes an attribute."""
+    found = with_image(tmp_path, 'A [link](https://example.org/){.vh lang=la}, `code`{.t}, *emphasis*{lang=la}, ![A figure](figure-one.png){.x} '
+                       'and <https://example.org/>{target=_blank}.\n')[0]
+    assert str(found.text) == ('<p>A <a href="https://example.org/">link</a>{.vh lang=la}, <code>code</code>{.t}, <em>emphasis</em>{lang=la}, '
+                               '<img src="/en/articles/an-article/figure-one.png" alt="A figure">{.x} '
+                               'and <a href="https://example.org/">https://example.org/</a>{target=_blank}.</p>\n'), found.text
 
 
 # ---------- articles: Obsidian's own syntax (ci/obsidian_syntax.py) ----------
@@ -750,11 +794,34 @@ def test_build_refuses_a_bad_image(tmp_path, case):
         'message without the file or %r: %s' % (message, error.value)
 
 
-def test_build_refuses_a_folder_among_the_articles(tmp_path):
-    (tmp_path / 'drafts.md').mkdir()
+@pytest.mark.parametrize('name, body', [('drafts.md', 'Text.\n'), ('figure-one.png', '![A figure](figure-one.png)\n'), ('figure-one.png', 'Text.\n')])
+def test_build_refuses_a_folder_among_the_articles(tmp_path, name, body):
+    """A folder is neither a note nor an image, whatever its name: one named as an image is, and shown by the article, would
+    pass every check of the image and stop the build only when it came to be copied, with the site half written."""
+    (tmp_path / name).mkdir()
     with pytest.raises(articles.ArticleError) as error:
-        load_one(tmp_path, GOOD_HEADER + 'Text.\n')
-    assert 'src/articles/drafts.md: src/articles/ holds only the articles' in str(error.value), error.value
+        load_one(tmp_path, GOOD_HEADER + body)
+    assert 'src/articles/%s: src/articles/ holds only the articles' % name in str(error.value) and 'no folder' in str(error.value), error.value
+
+
+def test_build_reports_an_image_it_cannot_copy_as_a_problem_of_the_article(tmp_path, monkeypatch):
+    """The images are copied after the pages are written. If the site already has a file at the address of one (a file of
+    static/), the build stops with its message, as for every other problem of an article, and not with a traceback."""
+    source = tmp_path / 'articles'
+    source.mkdir()
+    with_image(source, '![A figure](figure-one.png)\n')
+    kept = articles.copy_images
+
+    def copy_onto_a_file_of_the_site(found, folder, out):
+        with open(os.path.join(out, 'en', 'articles', 'an-article', 'figure-one.png'), 'wb') as f:  # beside the page, already written
+            f.write(PNG)
+        kept(found, folder, out)
+    monkeypatch.setattr(build, 'OUT', build.OUT)  # main() sets it: as it was, after the test
+    monkeypatch.setattr(articles, 'copy_images', copy_onto_a_file_of_the_site)
+    with pytest.raises(SystemExit) as stopped:
+        build.main(['--no-cv', '--articles', str(source), '--out', str(tmp_path / 'site')])
+    assert str(stopped.value) == ('Article with a problem: src/articles/figure-one.png: the site already has a file at '
+                                  '/en/articles/an-article/figure-one.png'), stopped.value
 
 
 # ---------- articles: code ----------
@@ -814,6 +881,13 @@ def test_footnotes_are_numbered_and_linked_both_ways(tmp_path):
         'the notes: %s' % page
 
 
+def test_footnote_way_back_has_its_name_escaped(tmp_path):
+    """The name comes from the language files: whatever characters it has, it stays inside its attribute."""
+    (tmp_path / 'an-article.md').write_text(GOOD_HEADER + 'One.[^1]\n\n[^1]: The note.\n', encoding='utf-8')
+    found = articles.load(str(tmp_path), TODAY, CATEGORIES, SITE, 'Back "to" <the> reference & {n}')[0]
+    assert ' aria-label="Back &quot;to&quot; &lt;the&gt; reference &amp; 1">' in str(found.text), found.text
+
+
 def addresses(html):
     """Every href and src of a piece of HTML, read with the HTML parser: code that shows an attribute is text, not one."""
     parser = helpers.Parser()
@@ -857,8 +931,9 @@ def test_page_rules_accept_a_body_with_every_component(tmp_path):
     problems = helpers.body_link_problems(tags) + helpers.body_resource_problems(tags, '/en/articles/an-article/') + helpers.body_markup_problems(tags)
     assert not problems, 'the page rules refuse what the build writes:\n  %s' % '\n  '.join(problems)
     assert {'img', 'sup', 'li', 'span', 'pre', 'figure'} <= {tag for tag, a, line, inside in tags}, 'the body should have every component'
-    assert helpers.feed_address_problems(str(found.html)) == [], 'the feed rule refuses the feed form: %s' % helpers.feed_address_problems(str(found.html))
-    on_the_page = helpers.feed_address_problems(str(found.epigraph) + str(found.text))
+    in_the_feed = helpers.feed_body_problems(str(found.html), SITE, 'en/articles/an-article/')
+    assert in_the_feed == [], 'the feed rule refuses the feed form: %s' % in_the_feed
+    on_the_page = helpers.feed_body_problems(str(found.epigraph) + str(found.text), SITE, 'en/articles/an-article/')
     assert len(on_the_page) == 7, 'the feed rule should refuse the page form, for the image and the six links of the footnotes: %s' % on_the_page
 
 
@@ -895,6 +970,13 @@ def test_reading_time_counts_words_not_markup(tmp_path):
     """Hyphens and apostrophes stay inside the word; dashes, addresses and markup do not count."""
     found = load_one(tmp_path, GOOD_HEADER + "It’s an [Aristotelian-Thomistic](https://example.org/a-b-c/) view — **really**.\n")[0]
     assert found.words == 5, 'expected 5 words (It’s, an, Aristotelian-Thomistic, view, really): %d' % found.words
+
+
+def test_reading_time_counts_a_block_of_code_the_same_with_a_language_and_without(tmp_path):
+    """Highlighting puts tags inside words (a-b, don't): in a block of code they are taken out, not counted as spaces."""
+    code = "a-b don't x.y\n"
+    counts = [load_one(tmp_path, GOOD_HEADER + 'Two words.\n\n```%s\n%s```\n' % (language, code))[0].words for language in ('', 'python', 'text')]
+    assert counts == [6, 6, 6], 'expected 6 words (Two, words, a-b, don\'t, x, y) in each: %s' % counts
 
 
 def test_reading_time_counts_a_footnote_and_the_number_that_cites_it(tmp_path):

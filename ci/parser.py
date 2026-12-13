@@ -8,8 +8,10 @@ policy holds with no exception.
 Beyond CommonMark, the body has five things. The first is the language of a passage that is not in
 English, required by WCAG (3.1.2, language of parts): [Sapientis est ordinare]{lang=la} becomes
 <span lang="la">Sapientis est ordinare</span>, and *[telos]{lang=grc-Latn}*, the same in italics.
-It comes from the attrs plugin of mdit-py-plugins, which would accept any attribute; ci/body.py
-accepts only lang.
+It comes from the attrs plugin of mdit-py-plugins, which reads more than the site accepts, and
+drops part of what it reads without a word: an on…= attribute, a comment between two %, the first
+of two lang=. So its two rules are made to keep the braces as they are written (keep_braces), and
+ci/body.py accepts them only if they are exactly {lang=…}.
 
 A block of code that names its language (```python) is highlighted when the site is built, by
 Pygments: each piece of the code goes inside <span class="k">, with a class and nothing else, since
@@ -62,6 +64,7 @@ def markdown(back):
     md = MarkdownIt('commonmark', {'html': False, 'xhtmlOut': False, 'typographer': False, 'highlight': highlight})
     md.inline.ruler.before('link', 'note_link', note_link)
     md.use(attrs_plugin, after=('span_close', 'notelink'), spans=True).use(footnote_plugin)
+    keep_braces(md)
     md.core.ruler.before('footnote_tail', 'record_notes', record_notes)
     md.core.ruler.before('text_join', 'keep_plain', keep_plain)
     md.add_render_rule('image', picture)
@@ -69,6 +72,47 @@ def markdown(back):
     md.add_render_rule('footnote_ref', note_reference)
     md.add_render_rule('footnote_anchor', note_way_back(back))
     return md
+
+
+def keep_braces(md):
+    """Has the two inline rules of the attrs plugin (span: [text]{...}; attr: braces right after a
+    passage or a link between notes) keep the braces as they are written, in meta['braces'] of the
+    token they mark: one text for each pair of braces. The rules themselves run as they are."""
+    rules = md.inline.ruler
+    for name, marked in (('span', passage_marked), ('attr', token_marked)):
+        rule = rules.__rules__[rules.__find__(name)].fn  # the rule as the plugin registered it
+        rules.at(name, functools.partial(recording, rule, marked))
+
+
+def recording(rule, marked, state, silent):
+    """An inline rule of the attrs plugin, and then, if it read braces, their text kept on the
+    token that marked() says they mark."""
+    start, count = state.pos, len(state.tokens)
+    if not rule(state, silent):
+        return False
+    if not silent:
+        token, braces = marked(state, start, count)
+        token.meta = {**token.meta, 'braces': (*token.meta.get('braces', ()), braces)}
+    return True
+
+
+def passage_marked(state, start, count):
+    """The passage that the plugin's rule has just read at start, [text]{...}, and its braces as
+    written: what follows the bracket that closes the text."""
+    opened = next(token for token in state.tokens[count:] if token.type == 'span_open')
+    return opened, state.src[state.md.helpers.parseLinkLabel(state, start, False) + 1:state.pos]
+
+
+def token_marked(state, start, count):
+    """The token that the braces just read at start mark, and the braces as written: the link
+    between notes right before them, or the passage that ends right before them, found by its
+    opening token."""
+    depth = 0
+    for token in reversed(state.tokens):
+        depth += token.nesting
+        if depth == 0:
+            return token, state.src[start:state.pos]
+    raise ValueError('braces that mark no token')
 
 
 def addresses(path, base=''):

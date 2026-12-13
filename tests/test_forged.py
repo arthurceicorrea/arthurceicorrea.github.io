@@ -135,7 +135,7 @@ def test_body_of_each_forged_page_keeps_the_rules(site, slug):
 def test_feed_addresses_of_each_forged_entry_are_whole_and_exist(site, slug):
     body = feed_entries(site)[slug]
     ours = re.findall(r'(?:href|src)="%s([^"#]*)' % re.escape(BASE), body)
-    missing = [path for path in ours if not os.path.isfile(os.path.join(site, path, 'index.html' if path.endswith('/') else ''))]
-    assert not helpers.feed_address_problems(body) and not missing, 'feed.xml: the entry for %s: %s; addresses that do not exist: %s' % (
-        slug, helpers.feed_address_problems(body), missing)
+    missing = [path for path in ours if not os.path.isfile(os.path.join(site, path + ('index.html' if path.endswith('/') else '')))]
+    problems = helpers.feed_body_problems(body, BASE, 'en/articles/%s/' % slug)
+    assert not problems and not missing, 'feed.xml: the entry for %s: %s; addresses that do not exist: %s' % (slug, problems, missing)
     assert slug not in (NOTE, LINKED) or ours, 'feed.xml: the entry for %s should carry its link to the other note' % slug

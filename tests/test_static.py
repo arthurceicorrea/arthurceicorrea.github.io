@@ -1282,15 +1282,15 @@ def test_body_loads_nothing(name):
 @pytest.mark.parametrize('name', list(ARTICLE_PAGES))
 def test_body_marks_only_languages(name):
     """A <span> is the language of a passage (<span lang="...">); or, in a block of code, a piece of code
-    highlighted when the site was built, with a class and never a style (ADR 17). The rule is
-    helpers.body_markup_problems."""
+    highlighted when the site was built, with a class and never a style (ADR 17). And the body has no tag and
+    no attribute but those the build writes there. The rule is helpers.body_markup_problems."""
     problems = helpers.body_markup_problems(page(name).body_tags())
-    assert not problems, '%s: <span> in the body:\n  %s' % (name, '\n  '.join(problems))
+    assert not problems, '%s: the markup of the body:\n  %s' % (name, '\n  '.join(problems))
 
 
 # The body's rules can fail: each fragment breaks one, and that rule must report it. The two real articles have no
 # footnote, no code and no image, so without these the rules above would pass whatever they said (ADR 16).
-HERE = '/en/articles/an-article/'
+SITE, HERE = 'https://arthurceicorrea.dev/', '/en/articles/an-article/'
 NOTE = '<sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup>'
 NOTES = '<section class="footnotes"><ol class="footnotes-list"><li id="fn1" class="footnote-item"><p>A note. %s</p></li></ol></section>'
 BACK = '<a href="#fnref1" class="footnote-backref" aria-label="Back to reference 1">\u21a9\ufe0e</a>'
@@ -1319,12 +1319,31 @@ BAD_BODIES = {
     'a way back that leads nowhere': ('link', NOTES % BACK, 'not the way back from a footnote'),
     'a way back outside its footnote': ('link', '<p>Text.' + NOTE + BACK + '</p>' + NOTES % '', 'not the way back from a footnote'),
     'a way back to the number of another footnote': (
-        'link', '<p>Text.' + NOTE + '<sup><a href="#fn2" id="fnref2">[2]</a></sup></p><ol><li id="fn1"><p>One. <a href="#fnref2">back</a></p></li>'
-        '<li id="fn2"><p>Two. <a href="#fnref2">back</a></p></li></ol>', '<a href="#fnref2">: not the way back from a footnote'),
+        'link', '<p>Text.' + NOTE + '<sup><a href="#fn2" id="fnref2">[2]</a></sup></p><ol><li id="fn1"><p>One. ' + BACK.replace('fnref1', 'fnref2')
+        + '</p></li><li id="fn2"><p>Two. ' + BACK.replace('fnref1', 'fnref2') + '</p></li></ol>', '<a href="#fnref2">: not the way back from a footnote'),
     'an id on a paragraph': ('link', '<p id="content">Text.</p>', 'only a footnote'),
     'an id on a heading': ('link', '<h2 id="fn1">Text.</h2>', 'only a footnote'),
     'an id that is not a footnote on a link': ('link', '<p><a href="https://example.org/" id="top">x</a></p>', 'only a footnote'),
     'an address on a tag that is not a link': ('link', '<p><area href="https://example.org/"></p>', 'only <a> has an address'),
+    'a link to https and nothing': ('link', '<p><a href="https://">x</a></p>', 'a link in the body is https'),
+    'a link that also reports where it was clicked': ('link', '<p><a href="https://example.org/" ping="https://example.org/p">x</a></p>',
+                                                      'this one has ping="https://example.org/p"'),
+    'a link that opens another window': ('link', '<p><a href="https://example.org/" rel="opener">x</a></p>', 'this one has rel="opener"'),
+    'a link with a class': ('link', '<p><a href="https://example.org/" class="vh">x</a></p>', 'this one has class="vh"'),
+    'a link with a language that is not one': ('link', '<p><a href="https://example.org/" lang="Latin!">x</a></p>', 'this one has lang="Latin!"'),
+    'an https link with the id of the number of a footnote': ('link', '<p><sup><a href="https://example.org/#fn1" id="fnref1">[1]</a></sup></p>',
+                                                               'this one has id="fnref1"'),
+    'the number of a footnote with a class': ('link', '<p>Text.<sup><a href="#fn1" id="fnref1" class="vh">[1]</a></sup></p>' + NOTES % BACK,
+                                              'not the number of a footnote'),
+    'a way back without its name': ('link', '<p>Text.' + NOTE + '</p>' + NOTES % '<a href="#fnref1" class="footnote-backref">back</a>',
+                                    'not the way back from a footnote'),
+    'a way back with an empty name': ('link', '<p>Text.' + NOTE + '</p>' + NOTES % '<a href="#fnref1" class="footnote-backref" aria-label=" ">back</a>',
+                                      'not the way back from a footnote'),
+    'a way back with another class': ('link', '<p>Text.' + NOTE + '</p>' + NOTES % '<a href="#fnref1" class="vh" aria-label="Back">back</a>',
+                                      'not the way back from a footnote'),
+    'an id on two tags': ('link', '<p>Text.' + NOTE + ' More.' + NOTE + '</p>' + NOTES % BACK, 'the id fnref1 is on 2 tags of the body'),
+    'an address written twice, the first to run a script': ('link', '<p><a href="javascript:alert(1)" href="https://example.org/">x</a></p>',
+                                                            'a link in the body is https'),
     'an image from another site': ('resource', '<p><img src="https://example.org/x.png" alt="x"></p>', "an image comes from the article's own address"),
     'an image of another article': ('resource', '<p><img src="/en/articles/other/x.png" alt="x"></p>', "an image comes from the article's own address"),
     'an image from the site root': ('resource', '<p><img src="/og.png" alt="x"></p>', "an image comes from the article's own address"),
@@ -1335,6 +1354,8 @@ BAD_BODIES = {
     'an image with an empty alt': ('resource', '<p><img src="/en/articles/an-article/x.png" alt=" "></p>', 'without alternative text'),
     'an image with a title': ('resource', '<p><img src="/en/articles/an-article/x.png" alt="x" title="t"></p>', 'an image has src and alt'),
     'an image with other sizes': ('resource', '<p><img src="/en/articles/an-article/x.png" alt="x" srcset="https://example.org/x.png 2x"></p>', 'an image has src and alt'),
+    'an image with two addresses, the first from another site': (
+        'resource', '<p><img src="https://example.org/x.png" src="/en/articles/an-article/x.png" alt="x"></p>', "an image comes from the article's own address"),
     'a script': ('resource', '<script src="/assets/x.js"></script>', '<script>: the body loads nothing but its own images'),
     'a frame': ('resource', '<iframe src="https://example.org/"></iframe>', '<iframe>: the body loads nothing'),
     'a video': ('resource', '<video src="/x.mp4"></video>', '<video>: the body loads nothing'),
@@ -1352,16 +1373,40 @@ BAD_BODIES = {
     'highlighted code with a style and no class': ('markup', '<pre><code><span style="color: #008000">def</span></code></pre>', 'highlighted code has a class'),
     'highlighted code with a class and an id': ('markup', '<pre><code><span class="k" id="x">def</span></code></pre>', 'highlighted code has a class'),
     'highlighted code with a language': ('markup', '<pre><code><span lang="la">def</span></code></pre>', 'highlighted code has a class'),
+    'a span with a language that is not one': ('markup', '<p><span lang="not a language!!">x</span></p>', 'outside a block of code'),
+    # a tag or an attribute that the build does not write, whatever it is: the rule lists what the body has
+    'an image under the name browsers also read': ('markup', '<p><image src="https://example.org/x.png"></image></p>', '<image>: not a tag the build writes'),
+    'a button that is an image': ('markup', '<p><input type="image" src="https://example.org/x.png" alt="x"></p>', '<input>: not a tag the build writes'),
+    'a drawing': ('markup', '<svg></svg>', '<svg>: not a tag the build writes'),
+    'a page that sends its reader elsewhere': ('markup', '<meta http-equiv="refresh" content="0;url=https://example.org/">', '<meta>: not a tag the build writes'),
+    'every link in another tab': ('markup', '<base target="_blank">', '<base>: not a tag the build writes'),
+    'a table': ('markup', '<table></table>', '<table>: not a tag the build writes'),
+    'a division': ('markup', '<div></div>', '<div>: not a tag the build writes'),
+    'a level-1 heading': ('markup', '<h1>Text.</h1>', '<h1>: not a tag the build writes'),
+    'a paragraph hidden by a class of the site': ('markup', '<p class="vh">Text.</p>', '<p> with class="vh"; in the body of an article, <p> has no attribute'),
+    'a heading with a language': ('markup', '<h2 lang="la">Text.</h2>', '<h2> with lang="la"'),
+    'a list with a class that is not the footnotes\'': ('markup', '<ol class="vh"><li>One.</li></ol>', '<ol> with class="vh"; in the body of an article, <ol> has class, start'),
+    'code with a class that is not a language': ('markup', '<pre><code class="t">x</code></pre>', '<code> with class="t"'),
+    'an item with an id that is not a footnote\'s': ('markup', '<ul><li id="content">One.</li></ul>', '<li> with id="content"'),
+    'a quotation with its source in an attribute': ('markup', '<blockquote cite="https://example.org/"><p>Text.</p></blockquote>', '<blockquote> with cite='),
     'a footnote link as the feed may not carry it': ('feed', '<p>Text.' + NOTE + '</p>', '<a href="#fn1">: not a whole https address'),
     'an image as the feed may not carry it': ('feed', '<p><img src="/en/articles/an-article/x.png" alt="x"></p>', '<img src="/en/articles/an-article/x.png">: not a whole'),
     'an http link in the feed': ('feed', '<p><a href="http://example.org/">x</a></p>', 'not a whole https address'),
+    # whole, and still not the site's: the feed's body is the page's, and keeps its rules
+    'an image from another site in the feed': ('feed', '<p><img src="https://example.org/x.png" alt="x"></p>', "an image comes from the article's own address"),
+    'an image of another article in the feed': ('feed', '<p><img src="https://arthurceicorrea.dev/en/articles/other/x.png" alt="x"></p>',
+                                                "an image comes from the article's own address"),
+    'a way back to another site in the feed': (
+        'feed', '<p>Text.' + NOTE.replace('"#', '"%s%s#' % (SITE, HERE[1:])) + '</p>'
+        + NOTES % '<a href="https://example.org/#fnref1" class="footnote-backref" aria-label="Back to reference 1">back</a>', 'this one has aria-label='),
+    'a link in another tab in the feed': ('feed', '<p><a href="https://example.org/" target="_blank">x</a></p>', 'opens in the same tab'),
 }
 
 
 def body_problems(rule, body):
     tags = helpers.body_tags('<div class="body prose">%s</div>' % body)
     return {'link': lambda: helpers.body_link_problems(tags), 'resource': lambda: helpers.body_resource_problems(tags, HERE),
-            'markup': lambda: helpers.body_markup_problems(tags), 'feed': lambda: helpers.feed_address_problems(body)}[rule]()
+            'markup': lambda: helpers.body_markup_problems(tags), 'feed': lambda: helpers.feed_body_problems(body, SITE, HERE[1:])}[rule]()
 
 
 @pytest.mark.parametrize('case', list(BAD_BODIES))
@@ -1374,7 +1419,7 @@ def test_body_rule_reports(case):
 @pytest.mark.parametrize('rule', ['link', 'resource', 'markup'])
 def test_body_rule_accepts_what_the_build_writes(rule):
     assert body_problems(rule, GOOD_BODY) == [], 'the %s rule refuses a body as the build writes it' % rule
-    whole = GOOD_BODY.replace('"#fn', '"https://arthurceicorrea.dev/en/articles/an-article/#fn').replace('"/en/', '"https://arthurceicorrea.dev/en/')
+    whole = GOOD_BODY.replace('"#fn', '"%s%s#fn' % (SITE, HERE[1:])).replace('"/en/', '"%sen/' % SITE)
     assert body_problems('feed', whole) == [] and len(body_problems('feed', GOOD_BODY)) == 5, 'the feed rule: %s' % body_problems('feed', GOOD_BODY)
 
 
@@ -1530,10 +1575,11 @@ def test_feed_entry_matches_the_article_header(slug):
 @pytest.mark.parametrize('slug', list(helpers.article_headers()))
 def test_feed_addresses_are_whole_and_those_of_the_site_exist(slug):
     """Whoever reads the feed is not on the article's page: an image and the links of a footnote carry the whole
-    address there (ADR 17); and each address of the site leads to a file of the site."""
+    address there (ADR 17), and with it the body keeps the rules of the page's (helpers.feed_body_problems); and
+    each address of the site leads to a file of the site."""
     entry = [e for e in feed().findall('a:entry', ATOM) if e.find('a:id', ATOM).text == TAG + slug][0]
     body = entry.find('a:content', ATOM).text
-    problems = helpers.feed_address_problems(body)
+    problems = helpers.feed_body_problems(body, helpers.base(), 'en/articles/%s/' % slug)
     parser = helpers.Parser()
     parser.feed(body)
     ours = [a[key] for tag, a, line in parser.tags for key in ('href', 'src') if (a.get(key) or '').startswith(helpers.base())]

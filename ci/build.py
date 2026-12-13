@@ -22,11 +22,11 @@
   - src/article.html, each article: /en/articles/<slug>/, in English only and with no versions
     in other languages (no hreflang); the language switcher leads to the lists in the other
     languages.
-- Reads the articles from src/articles/ (ci/articles.py, with ci/header.py, ci/parser.py, ci/body.py and
-  ci/obsidian_syntax.py), each with
-  its address in the slug field of its header, and stops, with a message that names the file and the
-  field or the line, if one of them has a problem. Copies each article's images to its address, and
-  writes the Atom feed, /feed.xml, with all the articles.
+- Reads the articles from src/articles/ (ci/articles.py, with ci/header.py, ci/parser.py,
+  ci/body.py and ci/obsidian_syntax.py), each with its address in the slug field of its header,
+  and stops, with a message that names the file and the field or the line, if one of them has a
+  problem. Copies each article's images to its address, and writes the Atom feed, /feed.xml, with
+  all the articles.
 - Builds the 404 page from src/404.html, with the four editions: the language script shows
   the visitor's.
 - Copies the files in static/ as they are: fonts, images, vCard and indexing files.
@@ -406,7 +406,10 @@ def main(argv=None):
     with open(os.path.join(OUT, 'version.txt'), 'w', encoding='utf-8', newline='\n') as f:
         f.write(version + '\n')
     pages(content, day, table, posts)
-    articles.copy_images(posts, options.articles, OUT)
+    try:
+        articles.copy_images(posts, options.articles, OUT)
+    except articles.ArticleError as error:  # an image at an address where the site already has a file
+        sys.exit('Article with a problem: %s' % error)
     if options.cv:
         cvs(content, posts, table)
     sitemap(table, posts)

@@ -17,8 +17,9 @@ the vault. Each is copied as it is to the address of every article that shows it
 
 The build stops, with a message that names the file and the field, if two articles have the same
 slug; if more than two articles have cv: true; if the folder has no article, since the home page
-shows the newest one; or if the folder holds anything that is neither an article nor an image, or
-an image that no article shows. What the header and the body refuse is in their modules.
+shows the newest one; or if the folder holds anything that is neither an article nor an image (a
+folder included, whatever its name), or an image that no article shows. What the header and the
+body refuse is in their modules.
 """
 import datetime
 import os
@@ -28,7 +29,7 @@ from xml.sax.saxutils import escape, quoteattr
 
 from markupsafe import Markup
 
-from body import IMAGE, check_body, epigraph, reading_minutes, title_of, words
+from body import IMAGE, check_body, check_characters, epigraph, reading_minutes, title_of, words
 from header import ArticleError, check_header, read_header, split
 from parser import addresses, markdown
 
@@ -62,11 +63,11 @@ def load(folder, today, categories, base, back):
     notes, files, by_name = [], {}, {}
     for name in names:  # first every header: a body may name another note, whichever comes first
         where = 'src/articles/' + name
+        if not (name in images or name.endswith('.md')) or not os.path.isfile(os.path.join(folder, name)):
+            raise ArticleError('%s: src/articles/ holds only the articles, one .md file each, and their images, with names in lowercase '
+                               'letters, digits and hyphens that end in .png, .jpg, .jpeg or .webp; and no folder' % where)
         if name in images:
             continue
-        if not name.endswith('.md') or not os.path.isfile(os.path.join(folder, name)):
-            raise ArticleError('%s: src/articles/ holds only the articles, one .md file each, and their images, with names in lowercase '
-                               'letters, digits and hyphens that end in .png, .jpg, .jpeg or .webp' % where)
         with open(os.path.join(folder, name), encoding='utf-8') as f:
             text = f.read()
         header_text, body, first = split(text, where)
@@ -80,6 +81,7 @@ def load(folder, today, categories, base, back):
     found, shown = [], set()
     for note in notes:
         where, header, path = note.where, note.header, note.path
+        check_characters(note.body, where, note.first)
         env = {}  # what the parser records while it reads this body: one of its own per article
         tokens = md.parse(note.body, env)
         if not tokens:

@@ -3,8 +3,11 @@
 DEFECTS is the table written in stage B of docs/ROADMAP.md, kept here as code once the stage was done
 (#58), and it grows: every new rule adds its row (rows 18 on are the rules of the articles' header and,
 from 27 on, of their body, ADR 17; a row follows its line when the code moves to another module;
-rows 67 on are defects of the build that only the rules the tests apply to a built page catch). Each row is one small, deliberate defect: the edits that plant it (a file, a text that must occur in it exactly once, and what replaces it; or a file deleted), whether
-the site must be built before the tests run, and the tests that must catch it. For each row, in turn,
+rows 67 to 72 are defects of the build that only the rules the tests apply to a built page catch;
+rows 73 on are the rules that the review of the body found without a row, or added). Each row is one
+small, deliberate defect: the edits that plant it (a file, a text that must occur in it exactly once,
+and what replaces it; or a file deleted), whether the site must be built before the tests run, and
+the tests that must catch it. For each row, in turn,
 this script makes a temporary git worktree of HEAD, plants the defect there, builds the site if the row
 asks for it (without the CVs), runs the row's tests and reports:
 
@@ -180,7 +183,7 @@ DEFECTS = [
            [(PARSER, "escapeHtml(back.replace('{n}', number)))", "'')")],
            [CONTENT + 'test_footnotes_are_numbered_and_linked_both_ways'], build=False),
     defect('37', 'A block of code in a language Pygments does not know published without highlighting',
-           [(BODY, '    if lexer_of(named[0]) is None:\n', '    if False:\n')],
+           [(BODY, '    if lexer_of(named[0]) is None:\n', '    if lexer_of(named[0]) is None:\n        return\n    if False:\n')],
            [REFUSED_ARTICLE], build=False),
     defect('38', 'A block of code with more than its language after the ``` accepted, and the rest dropped',
            [(BODY, '    if len(named) > 1:\n', '    if False:\n')],
@@ -259,7 +262,7 @@ DEFECTS = [
            [CONTENT + 'test_link_between_notes_names_the_file_and_leads_to_the_slug',
             'tests/test_forged.py::test_link_between_forged_notes_leads_to_a_page_that_exists'], build=False),
     defect('62', 'A link between notes with a class, or any attribute besides the language of its text',
-           [(BODY, '    if link.attrs and marked_wrongly(link):\n', '    if False:\n')],
+           [(BODY, "    if link.meta.get('braces') and marked_wrongly(link):\n", '    if False:\n')],
            [REFUSED_ARTICLE], build=False),
     defect('63', "The title not checked for Obsidian's syntax",
            [(BODY, "    left = left_as_text(block.meta['plain'])\n", '    left = None\n')],
@@ -295,6 +298,52 @@ DEFECTS = [
     defect('72', "A link between notes that leads to the slug at the site's root, where there is no page",
            [(ARTICLES, "        by_name[name[:-3]] = base + FOLDER + slug + '/'", "        by_name[name[:-3]] = base + slug + '/'")],
            ['tests/test_forged.py::test_feed_addresses_of_each_forged_entry_are_whole_and_exist'], build=False),
+    # what the review of the body found without a row, and the rules it added
+    defect('73', 'What the attrs plugin drops without a word (a handler, a comment between two %) accepted: only what it kept is compared',
+           [(BODY, '    return len(braces) != 1 or not BRACES.fullmatch(braces[0])\n',
+             "    return bool(set(token.attrs) - {'lang'}) or not LANG.fullmatch(str(token.attrGet('lang') or ''))\n")],
+           [REFUSED_ARTICLE], build=False),
+    defect('74', 'Braces after a link, an image or code read as attributes: a class or a language of the author\'s choosing on them',
+           [(PARSER, "after=('span_close', 'notelink')", "after=('image', 'code_inline', 'link_close', 'span_close', 'notelink')")],
+           [CONTENT + 'test_braces_mark_only_a_passage_in_brackets_and_a_link_between_notes'], build=False),
+    defect('75', 'Code that highlighting changes (a tab made a space, a first character lost) published as it changed it',
+           [(BODY, "    if unescape(PAINT.sub('', html)) != block.content or '<' in PAINT.sub('', html):\n", '    if False:\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('76', 'A control character in the body published: the feed is no longer XML',
+           [(BODY, '    found = CONTROL.search(text)\n', '    found = None\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('77', 'A folder named as an image is taken for one, and stops the build when it comes to be copied',
+           [(ARTICLES, "        if not (name in images or name.endswith('.md')) or not os.path.isfile(os.path.join(folder, name)):\n",
+             "        if not (name in images or name.endswith('.md')) or (name.endswith('.md') and not os.path.isfile(os.path.join(folder, name))):\n")],
+           [CONTENT + 'test_build_refuses_a_folder_among_the_articles'], build=False),
+    defect('78', 'An image copied over a file the site already has at its address',
+           [(ARTICLES, '            if os.path.exists(target):\n', '            if False:\n')],
+           [CONTENT + 'test_build_copies_each_image_to_the_address_of_its_article',
+            CONTENT + 'test_build_reports_an_image_it_cannot_copy_as_a_problem_of_the_article'], build=False),
+    defect('79', 'An image the build cannot copy stops it with a traceback, not with a message about the article',
+           [('ci/build.py', "    try:\n        articles.copy_images(posts, options.articles, OUT)\n    except articles.ArticleError as error:  "
+             "# an image at an address where the site already has a file\n        sys.exit('Article with a problem: %s' % error)\n",
+             '    articles.copy_images(posts, options.articles, OUT)\n')],
+           [CONTENT + 'test_build_reports_an_image_it_cannot_copy_as_a_problem_of_the_article'], build=False),
+    defect('80', 'An inline footnote that was left open published as ^[',
+           [(BODY, "re.compile(r'\\^\\[')", "re.compile(r'(?!)')")],
+           [REFUSED_ARTICLE], build=False),
+    defect('81', 'A link to a note that is not published turned into a link all the same, to a page that does not exist',
+           [(OBSIDIAN, '    if name not in notes:\n',
+             "    if name not in notes:\n        return 'https://arthurceicorrea.dev/en/articles/%s/' % name, text if bar else name, None\n    if False:\n")],
+           [REFUSED_ARTICLE, CONTENT + 'test_link_between_notes_does_not_find_a_note_by_its_slug'], build=False),
+    defect('82', 'The pieces of highlighted code counted as words: a block of code is longer to read with a language than without',
+           [(BODY, "    text = BLOCK.sub(lambda block: ' %s ' % re.sub(r'<[^>]+>', '', block.group(0)), str(html))\n", '    text = str(html)\n')],
+           [CONTENT + 'test_reading_time_counts_a_block_of_code_the_same_with_a_language_and_without'], build=False),
+    defect('83', 'The name of the link from a footnote back to the text written without escaping it',
+           [(PARSER, "escapeHtml(back.replace('{n}', number))", "back.replace('{n}', number)")],
+           [CONTENT + 'test_footnote_way_back_has_its_name_escaped'], build=False),
+    defect('84', 'An image in the feed served from another site',
+           [(PARSER, "{'page': base + path, 'files': base + path} if base", "{'page': base + path, 'files': 'https://example.org/' + path} if base")],
+           [PAGE_RULES], build=False),
+    defect('85', "The links of a footnote in the feed lead to another site's page",
+           [(PARSER, "{'page': base + path, 'files': base + path} if base", "{'page': 'https://example.org/' + path, 'files': base + path} if base")],
+           [PAGE_RULES], build=False),
 ]
 
 
