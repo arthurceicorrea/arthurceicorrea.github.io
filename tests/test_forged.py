@@ -69,6 +69,16 @@ def test_the_forged_articles_are_the_ones_listed_here():
     assert sorted(os.listdir(FORGED)) == sorted([NOTE_FILE] + [slug + '.md' for slug in NEWEST_FIRST if slug != NOTE])
 
 
+def test_the_forged_note_is_a_research_note_and_the_links_are_links_between_notes():
+    """Read in the sources, since no page shows the kind yet and a link written by hand gives the same page."""
+    with open(os.path.join(FORGED, NOTE_FILE), encoding='utf-8') as f:
+        note = f.read()
+    with open(os.path.join(FORGED, LINKED + '.md'), encoding='utf-8') as f:
+        linked = f.read()
+    assert '\nkind: research\n' in note and '[[%s|' % LINKED in note, 'the forged note should be a research note that links %s with [[ ]]' % LINKED
+    assert '[[%s]]' % NOTE_FILE[:-3] in linked, '%s should link the note by the name of its file, with [[ ]]' % LINKED
+
+
 @pytest.mark.parametrize('name, code', list(PORTFOLIO.items()))
 def test_home_shows_exactly_the_three_newest(site, name, code):
     shown = slugs(articles_section(site, name, code))

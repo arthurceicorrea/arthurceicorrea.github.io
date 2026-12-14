@@ -479,16 +479,16 @@ REFUSED = {
     'a handler, which the plugin drops': ('an-article.md', GOOD_HEADER + '[x]{lang=la onclick="go()"}\n',
                                           'passage marked with {lang=la onclick="go()"} (line 14 of the file)'),
     'an address that runs a script, which the plugin drops': ('an-article.md', GOOD_HEADER + '[x]{lang=la href="javascript:alert(1)"}\n',
-                                                              'passage marked with {lang=la href="javascript:alert(1)"}'),
+                                                              'passage marked with {lang=la href="javascript:alert(1)"} (line 14 of the file)'),
     'a comment of the plugin, which is not published': ('an-article.md', GOOD_HEADER + 'One.\n[x]{lang=la %a private note%}\n',
                                                         'passage marked with {lang=la %a private note%} (line 15 of the file)'),
     'a language written twice, of which the plugin keeps the last': ('an-article.md', GOOD_HEADER + '[x]{lang=la lang=grc}\n',
-                                                                     'passage marked with {lang=la lang=grc}'),
-    'two pairs of braces': ('an-article.md', GOOD_HEADER + '[x]{lang=la}{lang=grc}\n', 'passage marked with {lang=la}{lang=grc}'),
-    'an empty id': ('an-article.md', GOOD_HEADER + '[x]{lang=la #}\n', 'passage marked with {lang=la #}'),
+                                                                     'passage marked with {lang=la lang=grc} (line 14 of the file)'),
+    'two pairs of braces': ('an-article.md', GOOD_HEADER + '[x]{lang=la}{lang=grc}\n', 'passage marked with {lang=la}{lang=grc} (line 14 of the file)'),
+    'an empty id': ('an-article.md', GOOD_HEADER + '[x]{lang=la #}\n', 'passage marked with {lang=la #} (line 14 of the file)'),
     'empty braces': ('an-article.md', GOOD_HEADER + '[x]{}\n', 'passage marked with {} (line 14 of the file)'),
     'a language in quotes': ('an-article.md', GOOD_HEADER + '[x]{lang="la"}\n', 'passage marked with {lang="la"} (line 14 of the file); in the articles'),
-    'a language with spaces around it': ('an-article.md', GOOD_HEADER + '[x]{ lang=la }\n', 'written as in [Sapientis est ordinare]{lang=la}'),
+    'a language with spaces around it': ('an-article.md', GOOD_HEADER + '[x]{ lang=la }\n', 'passage marked with { lang=la } (line 14 of the file); in the articles, only the language of a passage is marked, written as in [Sapientis est ordinare]{lang=la}'),
     'a handler on a passage of the title': ('an-article.md', header('title: A title', 'title: "[x]{lang=la onclick=x} and more"') + 'Text.\n',
                                             'title: passage marked with {lang=la onclick=x}'),
     # code
@@ -506,10 +506,16 @@ REFUSED = {
     'an escape pasted from a terminal, in code': ('an-article.md', GOOD_HEADER + 'Run `\x1b[0m` now.\n', 'a control character, U+001B, in the body (line 14 of the file)'),
     'a page break in a block of code': ('an-article.md', GOOD_HEADER + '```\na\x0cb\n```\n', 'a control character, U+000C, in the body (line 15 of the file)'),
     'the character the parser would replace': ('an-article.md', GOOD_HEADER + 'Text \x00 end.\n', 'a control character, U+0000, in the body (line 14 of the file)'),
-    'a quotation mark read in the wrong encoding': ('an-article.md', GOOD_HEADER + 'A \x93quoted\x94 word.\n', 'a control character, U+0093, in the body'),
+    'a quotation mark read in the wrong encoding': ('an-article.md', GOOD_HEADER + 'A \x93quoted\x94 word.\n', 'a control character, U+0093, in the body (line 14 of the file)'),
     'a control character after the language of a block of code': ('an-article.md', GOOD_HEADER + '```python\x85\nx = 1\n```\n',
                                                                   'a control character, U+0085, in the body (line 14 of the file)'),
-    'a character that is no character': ('an-article.md', GOOD_HEADER + 'Text \ufffe end.\n', 'a control character, U+FFFE, in the body'),
+    'the first control character after U+0000': ('an-article.md', GOOD_HEADER + 'Text \x01 end.\n', 'a control character, U+0001, in the body (line 14 of the file)'),
+    'the last control character before the space': ('an-article.md', GOOD_HEADER + 'Text \x1f end.\n', 'a control character, U+001F, in the body (line 14 of the file)'),
+    'the delete character': ('an-article.md', GOOD_HEADER + 'Text \x7f end.\n', 'a control character, U+007F, in the body (line 14 of the file)'),
+    'the first control character after U+007F': ('an-article.md', GOOD_HEADER + 'Text \x80 end.\n', 'a control character, U+0080, in the body (line 14 of the file)'),
+    'the last control character before the no-break space': ('an-article.md', GOOD_HEADER + 'Text \x9f end.\n', 'a control character, U+009F, in the body (line 14 of the file)'),
+    'the last character that is no character': ('an-article.md', GOOD_HEADER + 'Text \uffff end.\n', 'a control character, U+FFFF, in the body (line 14 of the file)'),
+    'a character that is no character': ('an-article.md', GOOD_HEADER + 'Text \ufffe end.\n', 'a control character, U+FFFE, in the body (line 14 of the file)'),
     # footnotes: what the plugin would leave out, or publish as it is written, without a word
     'a footnote cited and not defined': ('an-article.md', GOOD_HEADER + 'Text.[^missing] More.\n', 'a footnote that is cited and not defined: [^missing] (line 14 of the file)'),
     'a footnote never cited': ('an-article.md', GOOD_HEADER + 'Text.\n\n[^orphan]: Never cited.\n', 'the footnote [^orphan] is defined and never cited (line 16 of the file)'),
@@ -535,6 +541,26 @@ REFUSED = {
                                              '(line 15 of the file); article links are https'),
     'a bad link inside a footnote inside a footnote': ('an-article.md', GOOD_HEADER + 'One.\n\nTwo.\nThree.^[See ^[the [x](http://example.org/)] there.]\n',
                                                        '(line 17 of the file); article links are https'),
+    # an inline footnote has no line of its own: it is counted in the source, where a line break may have no token (ci/parser.py, keep_lines)
+    'a tag in an inline footnote after a code span broken over lines': ('an-article.md', GOOD_HEADER + 'A `code\nspan` and ^[a note with a #tag]\n',
+                                                                        'a tag: #tag (line 15 of the file)'),
+    'a tag in an inline footnote after another over two lines': ('an-article.md', GOOD_HEADER + 'A ^[one\ntwo] and ^[a #tag in the second]\n',
+                                                                 'a tag: #tag (line 15 of the file)'),
+    'a bad link in an inline footnote after a code span broken over lines': (
+        'an-article.md', GOOD_HEADER + 'One.\nTwo `a\nb` three.\nFour ^[with an [x](http://example.org/) link]\n', '(line 17 of the file); article links are https'),
+    'an inline footnote with no text after a code span broken over lines': ('an-article.md', GOOD_HEADER + 'A `code\nspan` and ^[] empty\n',
+                                                                            'a footnote with no text (line 15 of the file)'),
+    'an inline footnote of spaces': ('an-article.md', GOOD_HEADER + 'One.\nTwo ^[ ] three.\n', 'a footnote with no text (line 15 of the file)'),
+    'a citation with no label': ('an-article.md', GOOD_HEADER + 'An empty one [^] here.\n', 'a footnote that is cited and not defined: [^] (line 14 of the file)'),
+    'a citation with a space in its label': ('an-article.md', GOOD_HEADER + 'See [^not a note] here.\n', 'a footnote that is cited and not defined: [^not a note] (line 14 of the file)'),
+    'an inline footnote inside a link on the second line': ('an-article.md', GOOD_HEADER + 'One.\nSee [the text^[note]](https://example.org/).\n', 'a footnote inside the text of a link (line 15 of the file)'),
+    'a link that is https without the slashes': ('an-article.md', GOOD_HEADER + 'A [link](https:example.org) here.\n', "link 'https:example.org' in the body (line 14 of the file); article links are https"),
+    'a link that is https with no host': ('an-article.md', GOOD_HEADER + 'A [link](https://) here.\n', "link 'https://' in the body (line 14 of the file); article links are https"),
+    'an http address between < >': ('an-article.md', GOOD_HEADER + 'See <http://example.org/> here.\n', "link 'http://example.org/' in the body (line 14 of the file); article links are https"),
+    'an e-mail address between < >': ('an-article.md', GOOD_HEADER + 'Write to <mailto:someone@example.org>.\n', "link 'mailto:someone@example.org' in the body (line 14 of the file); article links are https"),
+    'a language that is a word': ('an-article.md', GOOD_HEADER + '[x]{lang=latin}\n', 'passage marked with {lang=latin} (line 14 of the file)'),
+    'a language in capitals': ('an-article.md', GOOD_HEADER + '[x]{lang=LA}\n', 'passage marked with {lang=LA} (line 14 of the file)'),
+    'a language with a part that is too long': ('an-article.md', GOOD_HEADER + '[x]{lang=grc-Latnabcdefgh}\n', 'passage marked with {lang=grc-Latnabcdefgh} (line 14 of the file)'),
     'a footnote in the title': ('an-article.md', header('title: A title', 'title: "A title[^1]"') + 'Text.\n', 'title: A title[^1]: a footnote that is cited and not defined'),
     # Obsidian's own syntax (ci/obsidian_syntax.py): refused where Obsidian reads it, or might
     'a highlight': ('an-article.md', GOOD_HEADER + 'Some ==highlight== here.\n', 'a highlight: ==highlight== (line 14 of the file)'),
@@ -542,6 +568,10 @@ REFUSED = {
     'a highlight inside bold': ('an-article.md', GOOD_HEADER + '**==bold highlight==**\n', 'a highlight: ==bold highlight== (line 14 of the file)'),
     'a highlight beside code': ('an-article.md', GOOD_HEADER + 'One.\n\nA word ==a== and `==code==`.\n', 'a highlight: ==a== (line 16 of the file)'),
     'a highlight over two lines': ('an-article.md', GOOD_HEADER + 'One ==starts\nand ends== here.\n', 'a highlight: ==starts and ends== (line 14 of the file)'),
+    'a highlight with a comparison inside': ('an-article.md', GOOD_HEADER + 'Is ==a == b== right?\n', 'a highlight: ==a == b== (line 14 of the file)'),
+    'a highlight between three signs': ('an-article.md', GOOD_HEADER + 'A ===word=== here.\n', 'a highlight: ===word=== (line 14 of the file)'),
+    'the first of two marks, by where it is and not by the order of the list': (
+        'an-article.md', GOOD_HEADER + 'Line one has a #tag.\nLine two has a %%comment%%.\n', 'a tag: #tag (line 14 of the file)'),
     'a comment': ('an-article.md', GOOD_HEADER + 'A %%comment%% here.\n', 'a comment: %% (line 14 of the file)'),
     'a comment over lines': ('an-article.md', GOOD_HEADER + 'Text.\n\n%%\nblock comment\n%%\n', 'a comment: %% (line 16 of the file)'),
     'a comment around a block of code': ('an-article.md', GOOD_HEADER + 'Text.\n\n```\ncode\n```\n\n%%\n', 'a comment: %% (line 20 of the file)'),
@@ -562,12 +592,49 @@ REFUSED = {
     'a tag in a footnote': ('an-article.md', GOOD_HEADER + 'T.[^1]\n\n[^1]: A #tag.\n', 'a tag: #tag (line 16 of the file)'),
     'a tag in the text of a link': ('an-article.md', GOOD_HEADER + '[the #tag](https://example.org/)\n', 'a tag: #tag (line 14 of the file)'),
     'a tag after a code span broken over lines': ('an-article.md', GOOD_HEADER + 'A `code\nspan` and\na #tag\n', 'a tag: #tag (lines 14 to 16 of the file)'),
+    'a tag written with underscores, which the parser reads as emphasis': ('an-article.md', GOOD_HEADER + 'A #_tag_ here.\n', 'a tag: #_tag (line 14 of the file)'),
+    'a tag between double underscores': ('an-article.md', GOOD_HEADER + 'The #__init__ method.\n', 'a tag: #__init (line 14 of the file)'),
+    'a tag before emphasis written with underscores': ('an-article.md', GOOD_HEADER + 'About #_private and snake_case_ here.\n',
+                                                       'a tag: #_private (line 14 of the file)'),
+    'a tag after emphasis written with underscores': ('an-article.md', GOOD_HEADER + '_a_#b\n', 'a tag: #b (line 14 of the file)'),
+    'a tag in emphasis written with underscores': ('an-article.md', GOOD_HEADER + '_#tag_\n', 'a tag: #tag (line 14 of the file)'),
+    'a tag after an address in quotation marks': ('an-article.md', GOOD_HEADER + 'See "https://example.org/"#tag here.\n', 'a tag: #tag (line 14 of the file)'),
+    'a tag after an address written as text': ('an-article.md', GOOD_HEADER + 'See https://example.org/page_(one)#part and a #tag here.\n',
+                                               'a tag: #tag (line 14 of the file)'),
+    'a tag after a colon': ('an-article.md', GOOD_HEADER + 'key:#tag here\n', 'a tag: #tag (line 14 of the file)'),
+    'a tag after an equals sign': ('an-article.md', GOOD_HEADER + 'x=#tag\n', 'a tag: #tag (line 14 of the file)'),
+    'a tag after a caret': ('an-article.md', GOOD_HEADER + 'a ^#tag\n', 'a tag: #tag (line 14 of the file)'),
+    'a tag after a brace': ('an-article.md', GOOD_HEADER + 'a {#tag}\n', 'a tag: #tag (line 14 of the file)'),
+    'a tag after a bar': ('an-article.md', GOOD_HEADER + 'a|#tag\n', 'a tag: #tag (line 14 of the file)'),
+    'a tag after a backtick that opens no code': ('an-article.md', GOOD_HEADER + 'a `#tag\n', 'a tag: #tag (line 14 of the file)'),
+    'a tag in curly quotation marks': ('an-article.md', GOOD_HEADER + 'A “#tag” here.\n', 'a tag: #tag (line 14 of the file)'),
+    'a tag after a dash': ('an-article.md', GOOD_HEADER + 'One—#tag\n', 'a tag: #tag (line 14 of the file)'),
+    'a tag after a mark of the supplemental punctuation': ('an-article.md', GOOD_HEADER + 'One⸺#tag\n', 'a tag: #tag (line 14 of the file)'),
+    'a tag after an address between < >': ('an-article.md', GOOD_HEADER + 'See <https://example.org/> and a #tag here.\n', 'a tag: #tag (line 14 of the file)'),
+    'a comment after an address between < >': ('an-article.md', GOOD_HEADER + 'See <https://example.org/> and %%a private comment%% here.\n', 'a comment: %% (line 14 of the file)'),
+    'a tag after a hard break written with two spaces': ('an-article.md', GOOD_HEADER + 'One.  \nTwo #tag\n', 'a tag: #tag (line 15 of the file)'),
+    'a tag after a hard break written with a backslash': ('an-article.md', GOOD_HEADER + 'One.\\\nTwo #tag\n', 'a tag: #tag (line 15 of the file)'),
+    'a tag under a header with one more line': ('an-article.md', also('updated: 2026-08-25') + 'One.\nText with #tag here.\n', 'a tag: #tag (line 16 of the file)'),
     'a colour written in prose': ('an-article.md', GOOD_HEADER + 'The gold is #c9a227.\n', 'a tag: #c9a227 (line 14 of the file)'),
     'a block reference': ('an-article.md', GOOD_HEADER + 'A paragraph. ^abc123\n', 'a block reference: ^abc123 (line 14 of the file)'),
     'a block reference in a list': ('an-article.md', GOOD_HEADER + '- one\n- item ^id-1\n', 'a block reference: ^id-1 (line 15 of the file)'),
     'a block reference on its own line': ('an-article.md', GOOD_HEADER + '> quote\n\n^quote-id\n', 'a block reference: ^quote-id (line 16 of the file)'),
     'a block reference in the middle of a paragraph': ('an-article.md', GOOD_HEADER + 'One line ^abc\nand another.\n', 'a block reference: ^abc (line 14 of the file)'),
+    'a block reference that is a control key': ('an-article.md', GOOD_HEADER + 'To stop it, press ^C\n', 'a block reference: ^C (line 14 of the file)'),
+    'a block reference in capitals': ('an-article.md', GOOD_HEADER + 'A paragraph. ^ABC\n', 'a block reference: ^ABC (line 14 of the file)'),
+    'a block reference of one character': ('an-article.md', GOOD_HEADER + 'A paragraph. ^a\n', 'a block reference: ^a (line 14 of the file)'),
+    'a block reference after a tab': ('an-article.md', GOOD_HEADER + 'A paragraph.\t^abc123\n', 'a block reference: ^abc123 (line 14 of the file)'),
+    'a block reference before a tab that ends the line': ('an-article.md', GOOD_HEADER + 'A paragraph. ^abc123\t\nmore text\n', 'a block reference: ^abc123 (line 14 of the file)'),
+    'a block reference before a hard break': ('an-article.md', GOOD_HEADER + 'A paragraph. ^abc123  \nmore text\n', 'a block reference: ^abc123 (line 14 of the file)'),
+    'a block reference after a no-break space': ('an-article.md', GOOD_HEADER + 'A paragraph.\u00a0^abc123\n', 'a block reference: ^abc123 (line 14 of the file)'),
     'a callout': ('an-article.md', GOOD_HEADER + '> [!note]\n> text\n', 'a callout: [!note] (line 14 of the file)'),
+    'a callout with no type': ('an-article.md', GOOD_HEADER + '> [!]\n> text\n', 'a callout: [!] (line 14 of the file)'),
+    'a callout with a hyphen in its type': ('an-article.md', GOOD_HEADER + '> [!my-callout]\n> text\n', 'a callout: [!my-callout] (line 14 of the file)'),
+    'a callout with a space in its type': ('an-article.md', GOOD_HEADER + '> [!note title]\n> text\n', 'a callout: [!note title] (line 14 of the file)'),
+    # a line of - under the title makes it a heading for the parser, and for Obsidian it is still a callout
+    'a callout with a line under its title': ('an-article.md', GOOD_HEADER + '> [!note] Title\n> ---\n> Content\n', 'a callout: [!note] (line 14 of the file)'),
+    'a folded callout with a line under its title': ('an-article.md', GOOD_HEADER + 'Text.\n\n> [!tip]- Folded\n> ---\n> Content.\n',
+                                                     'a callout: [!tip] (line 16 of the file)'),
     'a folded callout with a title': ('an-article.md', GOOD_HEADER + 'Text.\n\n> [!TIP]- Title\n> text\n', 'a callout: [!TIP] (line 16 of the file)'),
     'a callout inside a quotation': ('an-article.md', GOOD_HEADER + '> Quoted.\n>\n> > [!warning] Careful\n', 'a callout: [!warning] (line 16 of the file)'),
     'an embed of a file': ('an-article.md', GOOD_HEADER + '![[file.png]]\n', '![[file.png]] (line 14 of the file): an embed'),
@@ -575,30 +642,33 @@ REFUSED = {
     'an embed with a size': ('an-article.md', GOOD_HEADER + 'See ![[file.png|300]] here\n', '![[file.png|300]] (line 14 of the file): an embed'),
     'a link to a note that is not published': ('an-article.md', GOOD_HEADER + 'One.\nSee [[A Draft]].\n',
                                                '[[A Draft]] (line 15 of the file): there is no published note named A Draft in src/articles/'),
-    'a link to a note in other capitals': ('an-article.md', GOOD_HEADER + '[[An-Article]]\n', 'there is no published note named An-Article'),
-    'a link to a note with its folder': ('an-article.md', GOOD_HEADER + '[[articles/an-article]]\n', 'there is no published note named articles/an-article'),
-    'a link to a note with .md': ('an-article.md', GOOD_HEADER + '[[an-article.md]]\n', 'there is no published note named an-article.md'),
-    'a link to a note with spaces around its name': ('an-article.md', GOOD_HEADER + '[[ an-article ]]\n', 'there is no published note named  an-article '),
+    'a link to a note in other capitals': ('an-article.md', GOOD_HEADER + '[[An-Article]]\n', '[[An-Article]] (line 14 of the file): there is no published note named An-Article'),
+    'a link to a note with its folder': ('an-article.md', GOOD_HEADER + '[[articles/an-article]]\n', '[[articles/an-article]] (line 14 of the file): there is no published note named articles/an-article'),
+    'a link to a note with .md': ('an-article.md', GOOD_HEADER + '[[an-article.md]]\n',
+                                  '[[an-article.md]] (line 14 of the file): a link between notes names the file of a note without its .md: write [[an-article]]'),
+    'a link to a note with spaces around its name': ('an-article.md', GOOD_HEADER + '[[ an-article ]]\n', '[[ an-article ]] (line 14 of the file): there is no published note named  an-article '),
     'a link to a heading': ('an-article.md', GOOD_HEADER + '[[an-article#A heading]]\n', '[[an-article#A heading]] (line 14 of the file): a link to a heading or to a block'),
     'a link to a heading with text': ('an-article.md', GOOD_HEADER + '[[an-article#A heading|text]]\n', '(line 14 of the file): a link to a heading or to a block'),
     'a link to a heading of the same note': ('an-article.md', GOOD_HEADER + '[[#A heading]]\n', '(line 14 of the file): a link to a heading or to a block'),
     'a link to a block': ('an-article.md', GOOD_HEADER + '[[an-article#^abc123]]\n', '(line 14 of the file): a link to a heading or to a block'),
     'a link between notes with nothing in it': ('an-article.md', GOOD_HEADER + '[[]]\n', '[[]] (line 14 of the file): a link between notes without the name of a note'),
     'a link between notes with no note': ('an-article.md', GOOD_HEADER + '[[|text]]\n', '(line 14 of the file): a link between notes without the name of a note'),
-    'a link between notes with no text after the bar': ('an-article.md', GOOD_HEADER + '[[an-article|]]\n', 'or with nothing after the |'),
+    'a link between notes with no text after the bar': ('an-article.md', GOOD_HEADER + '[[an-article|]]\n', '[[an-article|]] (line 14 of the file): a link between notes without the name of a note, or with nothing after the |'),
+    'a link between notes with a bracket that opens in its text': ('an-article.md', GOOD_HEADER + 'See [[an-article|a [b c]] here.\n', 'a link between notes that could not be read: [[ (line 14 of the file)'),
+    'a link between notes with a space after the bar': ('an-article.md', GOOD_HEADER + 'See [[an-article| ]] here.\n', '[[an-article| ]] (line 14 of the file): a link between notes without the name of a note, or with nothing after the |'),
     'a link between notes left open': ('an-article.md', GOOD_HEADER + 'See [[an-article here.\n', 'a link between notes that could not be read: [[ (line 14 of the file)'),
     'a link between notes over two lines': ('an-article.md', GOOD_HEADER + 'See [[an-article|two\nlines]] here.\n',
                                             'a link between notes that could not be read: [[ (line 14 of the file)'),
-    'a link between notes with a bracket inside': ('an-article.md', GOOD_HEADER + '[[an-article|a [b] c]]\n', 'a link between notes that could not be read: [['),
+    'a link between notes with a bracket inside': ('an-article.md', GOOD_HEADER + '[[an-article|a [b] c]]\n', 'a link between notes that could not be read: [[ (line 14 of the file)'),
     'a class on a link between notes': ('an-article.md', GOOD_HEADER + '[[an-article]]{.big}\n', '(line 14 of the file): a link between notes marked with {.big}'),
     'a handler on a link between notes, which the plugin drops': ('an-article.md', GOOD_HEADER + '[[an-article]]{onclick=x}\n',
-                                                                  'a link between notes marked with {onclick=x}'),
-    'a comment of the plugin on a link between notes': ('an-article.md', GOOD_HEADER + '[[an-article]]{%private%}\n', 'a link between notes marked with {%private%}'),
-    'empty braces on a link between notes': ('an-article.md', GOOD_HEADER + '[[an-article]]{}\n', 'a link between notes marked with {}'),
+                                                                  '[[an-article]] (line 14 of the file): a link between notes marked with {onclick=x}'),
+    'a comment of the plugin on a link between notes': ('an-article.md', GOOD_HEADER + '[[an-article]]{%private%}\n', '[[an-article]] (line 14 of the file): a link between notes marked with {%private%}'),
+    'empty braces on a link between notes': ('an-article.md', GOOD_HEADER + '[[an-article]]{}\n', '[[an-article]] (line 14 of the file): a link between notes marked with {}'),
     'two pairs of braces on a link between notes': ('an-article.md', GOOD_HEADER + '[[an-article|x]]{lang=la}{lang=grc}\n',
-                                                    'a link between notes marked with {lang=la}{lang=grc}'),
-    'a link between notes marked with more than its language': ('an-article.md', GOOD_HEADER + '[[an-article]]{lang=la title=x}\n', 'a link between notes marked with'),
-    'a link between notes with a language that is not a tag': ('an-article.md', GOOD_HEADER + '[[an-article]]{lang=Latin}\n', 'a link between notes marked with'),
+                                                    '[[an-article|x]] (line 14 of the file): a link between notes marked with {lang=la}{lang=grc}'),
+    'a link between notes marked with more than its language': ('an-article.md', GOOD_HEADER + '[[an-article]]{lang=la title=x}\n', '[[an-article]] (line 14 of the file): a link between notes marked with'),
+    'a link between notes with a language that is not a tag': ('an-article.md', GOOD_HEADER + '[[an-article]]{lang=Latin}\n', '[[an-article]] (line 14 of the file): a link between notes marked with'),
     'a link between notes inside a link': ('an-article.md', GOOD_HEADER + '[see [[an-article]] here](https://example.org/)\n',
                                            'a link or an image that could not be read: ]( (line 14 of the file)'),
     'a tag in the title': ('an-article.md', header('title: A title', 'title: "A #tag title"') + 'Text.\n', 'title: A #tag title: a tag: #tag'),
@@ -663,6 +733,9 @@ TEXT_NOT_SYNTAX = [
     '100% sure, 50%', 'e-mail a@b', 'CVE-2025-30066 and SHA-256', 'The ^ character alone', 'e = mc^2.', 'press ^C to stop',
     '\\#tag escaped', 'a \\=\\=b\\=\\= c', '\\%\\% and \\%%', 'at the end \\^id', '\\[\\[not a link]]', '!\\[\\[not an embed]]', 'A \\<!-- as text',
     '> [He] said so!', '> \\[!note] as text', '> A quote.\n>\n> — Someone', 'Text.\n\n- [!note] in a list is not a callout', '[x]{lang=la}',
+    'Use === instead of ==.', 'if (a === b && c === d)', 'a ==b and c == d', 'A #*word* with asterisks, which are no character of a tag',
+    'Fixed in issue #62.', '(see #62) and #63, #64!', 'a ==== b', 'See [[an-article|issue #62]] here.', 'Version #1.2 of it',
+    'See https://en.wikipedia.org/wiki/Prudence_(virtue)#History for more.', 'An address with a query: https://example.org/a?b=#part there.',
 ]
 
 
@@ -675,6 +748,50 @@ def test_build_accepts_text_that_only_looks_like_obsidian_syntax(tmp_path, text)
 def test_a_mark_written_with_a_backslash_is_published_as_the_mark(tmp_path):
     found = load_one(tmp_path, GOOD_HEADER + 'A \\#tag, \\%\\%, \\=\\=x\\=\\=, \\[\\[note]] and C#.\n')[0]
     assert str(found.text) == '<p>A #tag, %%, ==x==, [[note]] and C#.</p>\n', found.text
+
+
+def refusal(tmp_path, text, *files):
+    """The message with which the build refuses an article with this text, beside these images."""
+    with pytest.raises(articles.ArticleError) as error:
+        with_image(tmp_path, text, *files) if files else load_one(tmp_path, text)
+    return str(error.value)
+
+
+def test_message_about_a_mark_says_how_to_write_it_as_text_where_it_is(tmp_path):
+    """In the body, a mark that is the text takes a backslash or goes in code. The title and an alternative text have no
+    code, and in a title between double quotes YAML keeps a backslash for itself: each message says what works there."""
+    assert refusal(tmp_path, GOOD_HEADER + 'A #tag here.\n').endswith(
+        'a tag goes in the header, under tags; or, if the characters are the text, write \\# or put them in code')
+    in_title = refusal(tmp_path, header('title: A title', 'title: "A #tag title"') + 'Text.\n')
+    assert in_title.endswith('if the characters are the text, write \\#, or \\\\# in a title between double quotes') and 'in code' not in in_title, in_title
+    for written in ('title: "A \\\\#tag title"', "title: 'A \\#tag title'", 'title: A \\#tag title'):  # what the message says to write is accepted
+        assert load_one(tmp_path, header('title: A title', written) + 'Text.\n')[0].title == 'A #tag title', written
+    in_alt = refusal(tmp_path, GOOD_HEADER + '![A ==big== chart](figure-one.png)\n', 'figure-one.png')
+    assert in_alt.endswith('if the characters are the text, write \\=\\=') and 'in code' not in in_alt and 'emphasis' not in in_alt, in_alt
+
+
+def test_title_of_a_link_and_text_of_a_link_between_notes_are_published_as_written(tmp_path):
+    """Nothing is looked for in the title of a link, which is an attribute, or in the text after the | of a link between
+    notes, which Obsidian shows as it is written and where a backslash is a backslash: the page says what the note says."""
+    found = linked(tmp_path, '[text](https://example.org/ "a #tag and %%more%%") and [[Zulu, the Last One|  a #tag, ==b==, \\# and %%c%%  ]].\n')
+    assert str(found['an-article'].text) == (
+        '<p><a href="https://example.org/" title="a #tag and %%more%%">text</a> and '
+        '<a href="https://arthurceicorrea.dev/en/articles/zulu-note/">  a #tag, ==b==, \\# and %%c%%  </a>.</p>\n'), found['an-article'].text
+
+
+def test_link_between_notes_is_converted_inside_a_footnote(tmp_path):
+    found = linked(tmp_path, 'One.^[See [[Zulu, the Last One]].] Two.[^a]\n\n[^a]: And [[Zulu, the Last One|the other]].\n')
+    there = '<a href="https://arthurceicorrea.dev/en/articles/zulu-note/">'
+    text = str(found['an-article'].text)
+    assert '<p>See %sZulu, the Last One</a>. <a href="#fnref1"' % there in text and '<p>And %sthe other</a>. <a href="#fnref2"' % there in text, text
+
+
+def test_link_between_notes_written_with_md_never_finds_another_file(tmp_path):
+    """For Obsidian, [[note.md]] is the file note.md. Here a name is the file's without .md, so it could only be a file named
+    note.md.md, another note: the link is refused before any note is looked for."""
+    (tmp_path / 'an-article.md.md').write_text(header(slug='other') + 'Text.\n', encoding='utf-8')
+    assert ('src/articles/an-article.md: [[an-article.md|the note]] (line 14 of the file): a link between notes names the file of a note without '
+            'its .md: write [[an-article|the note]]') in refusal(tmp_path, GOOD_HEADER + 'See [[an-article.md|the note]].\n')
 
 
 def linked(tmp_path, body, back='Back to [[A Note, With Its Title|the first]].'):
@@ -730,6 +847,17 @@ def test_image_is_served_from_the_article_address_with_its_alternative_text(tmp_
     assert found.images == ['figure-one.png'] and found.words == 1, 'the images of the article, and its words: %s, %d' % (found.images, found.words)
 
 
+def test_image_may_be_a_jpg_a_jpeg_or_a_webp(tmp_path):
+    found = with_image(tmp_path, '![One](figure-one.jpg) ![Two](figure-two.jpeg) ![Three](figure-3.webp) ![Four](figure-four.png)\n',
+                       'figure-one.jpg', 'figure-two.jpeg', 'figure-3.webp', 'figure-four.png')[0]
+    assert found.images == ['figure-3.webp', 'figure-four.png', 'figure-one.jpg', 'figure-two.jpeg'], found.images
+
+
+def test_image_alternative_text_may_have_a_bar_that_is_no_size(tmp_path):
+    found = with_image(tmp_path, '![A or B | C](figure-one.png) and ![Load at 300\\|300](figure-one.png) and ![Ratio 3|2 of the sides](figure-one.png)\n')[0]
+    assert [alt for alt in re.findall(r'alt="([^"]*)"', str(found.text))] == ['A or B | C', 'Load at 300|300', 'Ratio 3|2 of the sides'], found.text
+
+
 def test_image_may_be_shown_twice_inside_a_link_and_by_two_articles(tmp_path):
     (tmp_path / 'other.md').write_text(header(slug='other') + '![The same figure](figure-one.png)\n', encoding='utf-8')
     found = with_image(tmp_path, '[![A figure](figure-one.png)](https://example.org/) and ![again](figure-one.png) ![two](figure-2.webp)\n',
@@ -767,6 +895,16 @@ IMAGES_REFUSED = {
     'an svg': ('![x](figure.svg)\n', [], 'image figure.svg (line 14 of the file): the address of an image is the name'),
     'a gif': ('![x](figure.gif)\n', [], 'image figure.gif (line 14 of the file): the address of an image is the name'),
     'a name with a space': ('![x](<figure one.png>)\n', [], '(line 14 of the file): the address of an image is the name'),
+    'a name that goes on after its ending': ('![x](figure-one.png.svg)\n', [], 'image figure-one.png.svg (line 14 of the file): the address of an image is the name'),
+    'a name with an underscore': ('![x](figure_one.png)\n', [], 'image figure_one.png (line 14 of the file): the address of an image is the name'),
+    'a name that starts with a hyphen': ('![x](-figure.png)\n', [], 'image -figure.png (line 14 of the file): the address of an image is the name'),
+    'a name with two endings': ('![x](figure.svg.png)\n', [], 'image figure.svg.png (line 14 of the file): the address of an image is the name'),
+    'a file in the folder whose name goes on after its ending': ('Text.\n', ['figure-one.png.svg'], 'src/articles/figure-one.png.svg: src/articles/ holds only the articles'),
+    'a file in the folder with an underscore in its name': ('Text.\n', ['figure_one.png'], 'src/articles/figure_one.png: src/articles/ holds only the articles'),
+    'a link in the alternative text': ('![a [chart](https://example.org/) here](figure-one.png)\n', [], '(line 14 of the file): its alternative text'),
+    'bold in the alternative text': ('![a **chart** here](figure-one.png)\n', [], '(line 14 of the file): its alternative text (a **chart** here) has markup'),
+    'a hard break in the alternative text': ('![a chart\\\nhere](figure-one.png)\n', [], '(lines 14 to 15 of the file): its alternative text'),
+    'an image in the alternative text': ('![a ![chart](figure-one.png) here](figure-one.png)\n', [], '(line 14 of the file): its alternative text'),
     'a title': ('![x](figure-one.png "A title")\n', [], 'image figure-one.png (line 14 of the file): an image with a title, the text in quotes after its address (A title)'),
     'emphasis in the alternative text': ('![a *chart*](figure-one.png)\n', [], 'image figure-one.png (line 14 of the file): its alternative text (a *chart*) has markup'),
     'code in the alternative text': ('![a `chart`](figure-one.png)\n', [], '(line 14 of the file): its alternative text (a `chart`) has markup'),
@@ -775,6 +913,10 @@ IMAGES_REFUSED = {
     'an undefined footnote in the alternative text': ('![a chart[^1]](figure-one.png)\n', [], 'in its alternative text, a footnote that is cited and not defined'),
     'a tag in the alternative text': ('![a chart of #devops](figure-one.png)\n', [], '(line 14 of the file): in its alternative text, a tag: #devops'),
     'a highlight in the alternative text': ('![a ==big== chart](figure-one.png)\n', [], 'in its alternative text, a highlight: ==big=='),
+    'a size as Obsidian writes it': ('![A figure|300](figure-one.png)\n', [],
+                                     'image figure-one.png (line 14 of the file): its alternative text ends with a size, as Obsidian writes one (|300)'),
+    'a width and a height as Obsidian writes them': ('![A figure|100x145](figure-one.png)\n', [], 'its alternative text ends with a size, as Obsidian writes one (|100x145)'),
+    'a size after a space': ('One.\n![A figure | 300](figure-one.png)\n', [], '(line 15 of the file): its alternative text ends with a size, as Obsidian writes one (| 300)'),
     'a link between notes in the alternative text': ('![see [[an-article]]](figure-one.png)\n', [], '(line 14 of the file): its alternative text'),
     'an image in a footnote that is not there': ('Text.[^1]\n\n[^1]: See ![x](figure-two.png).\n', [], 'image figure-two.png (line 16 of the file): there is no file'),
     'an image that no article shows': ('![x](figure-one.png)\n', ['figure-one.png', 'figure-two.png'], 'src/articles/figure-two.png: an image that no article shows'),
@@ -824,6 +966,26 @@ def test_build_reports_an_image_it_cannot_copy_as_a_problem_of_the_article(tmp_p
                                   '/en/articles/an-article/figure-one.png'), stopped.value
 
 
+def test_build_writes_each_form_of_the_body_where_it_belongs(tmp_path, monkeypatch):
+    """Through the whole build, with an article that has an epigraph, a footnote and an image: the page has the epigraph
+    once, set apart, the links of the page, the image copied to the article's address, and the way back named by the
+    English text of the site; the feed has the quotation first, as a quotation, and whole addresses."""
+    source, site = tmp_path / 'articles', tmp_path / 'site'
+    source.mkdir()
+    with_image(source, '> A quotation that opens.\n>\n> \u2014 Its author\n\nThe text.[^1]\n\n![A figure](figure-one.png)\n\n[^1]: The note.\n')
+    monkeypatch.setattr(build, 'OUT', build.OUT)  # main() sets it: as it was, after the test
+    build.main(['--no-cv', '--articles', str(source), '--out', str(site)])
+    page = (site / 'en' / 'articles' / 'an-article' / 'index.html').read_text(encoding='utf-8')
+    assert page.count('A quotation that opens.') == 1 and page.count('<figure class="epigraph">') == 1, 'the page shows the epigraph once, set apart'
+    assert '<a href="#fn1" id="fnref1">[1]</a>' in page and '<img src="/en/articles/an-article/figure-one.png" alt="A figure">' in page, page
+    assert '<a href="#fnref1" class="footnote-backref" aria-label="Back to reference 1">' in page, 'the way back is named by articles.note_back, in English'
+    assert (site / 'en' / 'articles' / 'an-article' / 'figure-one.png').read_bytes() == PNG, 'the image is copied to the address the page gives it'
+    entry = html_text((site / 'feed.xml').read_text(encoding='utf-8'))
+    assert '<blockquote>\n<p>A quotation that opens.</p>\n<p>\u2014 Its author</p>\n</blockquote>\n<p>The text.' in entry and '<figure' not in entry, entry
+    there = 'https://arthurceicorrea.dev/en/articles/an-article/'
+    assert '<a href="%s#fn1" id="fnref1">' % there in entry and '<img src="%sfigure-one.png" alt="A figure">' % there in entry, entry
+
+
 # ---------- articles: code ----------
 
 CODE = '\n\ndef f(x):\n    \'\'\'A <b> & "c".\'\'\'\n\treturn x < 1 and x > 0  # 100%\n\n'
@@ -855,6 +1017,26 @@ def test_highlighted_code_is_the_code_as_written(tmp_path, language):
     code = '\n<a href="x">&amp; %% == ^id #tag [[note]]</a>\n  two  spaces, a tab\tand \'quotes\' "double"\n\n'
     text, tags = painted(load_one(tmp_path, GOOD_HEADER + '```' + language + '\n' + code + '```\n')[0].text)
     assert text == code, '%s: the code changed: %r; written: %r' % (language, text, code)
+    assert ('</span>' in tags) == (language != 'text'), '%s: only plain text comes out without a span: %s' % (language, tags)
+
+
+def test_code_may_be_empty_and_name_its_language_with_a_backslash(tmp_path):
+    """An empty block stays empty (Pygments would add a line break to it), and the language is read as the parser reads
+    it when it writes the block: c\\+\\+ is c++."""
+    found = load_one(tmp_path, GOOD_HEADER + '```python\n```\n\n```c\\+\\+\nint x;\n```\n')[0]
+    assert str(found.text).startswith('<pre><code class="language-python"></code></pre>\n<pre><code class="language-c++"><span'), found.text
+
+
+def test_addresses_the_build_writes_are_escaped(tmp_path):
+    """The site's address is the build's own, and has nothing to escape; if it had, each address written from it would
+    still be an attribute and no more."""
+    (tmp_path / 'figure-one.png').write_bytes(PNG)
+    (tmp_path / 'an-article.md').write_text(GOOD_HEADER + 'A note.[^1] ![A figure](figure-one.png) [[an-article|here]]{lang=la}\n\n[^1]: The note.\n', encoding='utf-8')
+    found = articles.load(str(tmp_path), TODAY, CATEGORIES, 'https://example.org/?a=1&b="2"/', BACK)[0]
+    there = 'https://example.org/?a=1&amp;b=&quot;2&quot;/en/articles/an-article/'
+    for written in ('<a href="%s#fn1" id="fnref1">' % there, '<img src="%sfigure-one.png" alt="A figure">' % there, '<a href="%s" lang="la">here</a>' % there,
+                    '<a href="%s#fnref1" class="footnote-backref"' % there):
+        assert written in str(found.html), 'the feed form should have %s: %s' % (written, found.html)
 
 
 def test_code_without_a_language_is_written_as_before(tmp_path):
@@ -910,6 +1092,30 @@ def test_footnote_cited_in_the_epigraph_has_its_note_after_the_text(tmp_path):
         'the epigraph: %s; the rest: %s' % (found.epigraph, found.text)
 
 
+def test_footnote_cited_in_the_source_of_the_epigraph_is_numbered_like_the_others(tmp_path):
+    found = load_one(tmp_path, GOOD_HEADER + '> A quotation.\n>\n> \u2014 Its author[^1]\n\nText.\n\n[^1]: The edition.\n')[0]
+    assert '<figcaption>\u2014 Its author<sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup></figcaption>' in str(found.epigraph), found.epigraph
+    assert '<blockquote>\n<p>A quotation.</p>\n<p>\u2014 Its author<sup class="footnote-ref"><a href="https://arthurceicorrea.dev/en/articles/an-article/#fn1"' \
+        in str(found.html), found.html
+
+
+def test_footnote_may_open_with_a_list(tmp_path):
+    """A note whose text is not a paragraph has text all the same: it is not the note with no text that the build refuses."""
+    found = load_one(tmp_path, GOOD_HEADER + 'T.[^a]\n\n[^a]:\n    - one\n    - two\n')[0]
+    assert '<li id="fn1" class="footnote-item"><ul>\n<li>one</li>\n<li>two</li>\n</ul>' in str(found.text), found.text
+
+
+def test_footnotes_of_one_article_are_not_those_of_another(tmp_path):
+    """The parser records the footnotes of the body it reads: each article is read with a record of its own, so each
+    numbers its notes from 1 and publishes only its own."""
+    (tmp_path / 'other.md').write_text(header(slug='other') + 'Two.[^1] And.^[The inline note of the second.]\n\n[^1]: The note of the second.\n', encoding='utf-8')
+    found = {a.slug: str(a.text) for a in load_one(tmp_path, GOOD_HEADER + 'One.[^1] And.^[The inline note of the first.]\n\n[^1]: The note of the first.\n')}
+    for slug, which in (('an-article', 'first'), ('other', 'second')):
+        assert '<li id="fn1" class="footnote-item"><p>The note of the %s. ' % which in found[slug], found[slug]
+        assert '<li id="fn2" class="footnote-item"><p>The inline note of the %s. ' % which in found[slug], found[slug]
+        assert found[slug].count('<li id=') == 2 and ('first' if which == 'second' else 'second') not in found[slug], found[slug]
+
+
 def test_footnote_marks_in_code_or_after_a_backslash_are_text(tmp_path):
     found = load_one(tmp_path, GOOD_HEADER + 'Write `[^1]` and `^[x]`, or \\[^1], \\^[x] and ]\\(, as text; 2^[10] is one.\n\n    [^1]: in a code block\n')[0]
     assert '<code>[^1]</code> and <code>^[x]</code>, or [^1], ^[x] and ](, as text' in str(found.text) and '<hr' in str(found.text), found.text
@@ -925,12 +1131,15 @@ def test_page_rules_accept_a_body_with_every_component(tmp_path):
     (tmp_path / 'Other.md').write_text(header(slug='other') + 'Text.\n', encoding='utf-8')
     body = ('> A quotation.[^1]\n>\n> — Its source\n\nA [link](https://example.org/), [Deo gratias]{lang=la}, [[Other|telos]]{lang=grc-Latn}, '
             'a note[^1] and another.^[Written where it is cited.]\n\n![A figure](figure-one.png)\n\n```python\ndef f():\n    return "x"\n```\n\n'
-            '```yaml\nkey: value\n```\n\n    plain\n\n[^1]: The note, with `code` and [[Other]].\n')
+            '```yaml\nkey: value\n```\n\n    plain\n\n## Two\n\n### Three\n\n#### Four\n\n##### Five\n\n###### Six\n\n'
+            'A line\\\nand another, with [a link that has a title](https://example.org/ "A title").\n\n3. Three\n4. Four\n\n'
+            '[^1]: The note, with `code` and [[Other]].\n')
     found = {a.slug: a for a in load_one(tmp_path, GOOD_HEADER + body)}['an-article']
     tags = helpers.body_tags('<div class="body prose">%s%s</div>' % (found.epigraph, found.text))
     problems = helpers.body_link_problems(tags) + helpers.body_resource_problems(tags, '/en/articles/an-article/') + helpers.body_markup_problems(tags)
     assert not problems, 'the page rules refuse what the build writes:\n  %s' % '\n  '.join(problems)
-    assert {'img', 'sup', 'li', 'span', 'pre', 'figure'} <= {tag for tag, a, line, inside in tags}, 'the body should have every component'
+    assert {'img', 'sup', 'li', 'span', 'pre', 'figure', 'h2', 'h3', 'h4', 'h5', 'h6', 'br', 'ol'} <= {tag for tag, a, line, inside in tags} \
+        and any('title' in a for tag, a, line, inside in tags) and any('start' in a for tag, a, line, inside in tags), 'the body should have every component'
     in_the_feed = helpers.feed_body_problems(str(found.html), SITE, 'en/articles/an-article/')
     assert in_the_feed == [], 'the feed rule refuses the feed form: %s' % in_the_feed
     on_the_page = helpers.feed_body_problems(str(found.epigraph) + str(found.text), SITE, 'en/articles/an-article/')

@@ -1295,11 +1295,13 @@ NOTE = '<sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup>'
 NOTES = '<section class="footnotes"><ol class="footnotes-list"><li id="fn1" class="footnote-item"><p>A note. %s</p></li></ol></section>'
 BACK = '<a href="#fnref1" class="footnote-backref" aria-label="Back to reference 1">\u21a9\ufe0e</a>'
 # what the build writes: a link, a marked passage, a link between notes with its language, an image, highlighted code,
-# and a footnote cited twice
+# a footnote cited twice, a heading of each level, a line break and a link with a title
 GOOD_BODY = ('<p>A <a href="https://example.org/">link</a>, <span lang="la">Deo gratias</span>, '
              '<a href="https://arthurceicorrea.dev/en/articles/other/" lang="grc-Latn">telos</a>.' + NOTE + '</p>\n'
              '<p><img src="/en/articles/an-article/figure-one.png" alt="A figure"> Again.<sup class="footnote-ref"><a href="#fn1" id="fnref1:1">[1:1]</a></sup></p>\n'
              '<pre><code class="language-python"><span class="k">def</span> <span class="l l-Scalar">f</span>():\n</code></pre>\n<pre><code>plain\n</code></pre>\n'
+             '<h2>Two</h2>\n<h3>Three</h3>\n<h4>Four</h4>\n<h5>Five</h5>\n<h6>Six</h6>\n'
+             '<p>A line<br>\nand another, with <a href="https://example.org/" title="A title">a link that has a title</a>.</p>\n'
              '<hr class="footnotes-sep">\n'
              + NOTES % (BACK + ' <a href="#fnref1:1" class="footnote-backref" aria-label="Back to reference 1:1">\u21a9\ufe0e</a>'))
 # (the rule, a body that breaks it, what the rule must say)
@@ -1381,6 +1383,21 @@ BAD_BODIES = {
     'a page that sends its reader elsewhere': ('markup', '<meta http-equiv="refresh" content="0;url=https://example.org/">', '<meta>: not a tag the build writes'),
     'every link in another tab': ('markup', '<base target="_blank">', '<base>: not a tag the build writes'),
     'a table': ('markup', '<table></table>', '<table>: not a tag the build writes'),
+    'a link to another site without its scheme': ('link', '<p><a href="//example.org/x">x</a></p>', 'a link in the body is https'),
+    'a link with its scheme in capitals': ('link', '<p><a href="HTTPS://example.org/x">x</a></p>', 'a link in the body is https'),
+    'a way back that opens another tab': ('link', '<p>Text.' + NOTE + '</p>' + NOTES % BACK.replace(' class=', ' target="_blank" class='),
+                                          'not the way back from a footnote'),
+    'an image whose name goes on to another file': ('resource', '<p><img src="/en/articles/an-article/x.png/../../../../og.svg" alt="x"></p>', "an image comes from the article's own address"),
+    'an image with a question in its address': ('resource', '<p><img src="/en/articles/an-article/x.png?a=b" alt="x"></p>', "an image comes from the article's own address"),
+    'an image of an article whose address ends like this one': ('resource', '<p><img src="/en/articles/my-article/x.png" alt="x"></p>', "an image comes from the article's own address"),
+    'an epigraph hidden by a class of the site': ('markup', '<figure class="vh"></figure>', '<figure> with class="vh"'),
+    'an item hidden by a class of the site': ('markup', '<ul><li class="vh">One.</li></ul>', '<li> with class="vh"'),
+    'a rule hidden by a class of the site': ('markup', '<hr class="vh">', '<hr> with class="vh"'),
+    'a number above the line hidden by a class of the site': ('markup', '<p><sup class="vh">1</sup></p>', '<sup> with class="vh"'),
+    'a section hidden by a class of the site': ('markup', '<section class="vh"></section>', '<section> with class="vh"'),
+    'a list that starts at no number': ('markup', '<ol start="x"><li>One.</li></ol>', '<ol> with start="x"'),
+    'a table in the feed': ('feed', '<table></table>', '<table>: not a tag the build writes'),
+    'a paragraph hidden by a class of the site, in the feed': ('feed', '<p class="vh">Hidden.</p>', '<p> with class="vh"'),
     'a division': ('markup', '<div></div>', '<div>: not a tag the build writes'),
     'a level-1 heading': ('markup', '<h1>Text.</h1>', '<h1>: not a tag the build writes'),
     'a paragraph hidden by a class of the site': ('markup', '<p class="vh">Text.</p>', '<p> with class="vh"; in the body of an article, <p> has no attribute'),

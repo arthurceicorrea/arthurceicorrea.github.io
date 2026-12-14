@@ -34,7 +34,8 @@ parser could not read it (LEFT). And if it has what
 Obsidian reads as its own and the site does not publish (ci/obsidian_syntax.py): a link to a note
 that is not published, or to a heading; an embed, a callout, a highlight, a comment, a block
 reference or a tag. The text of the title and the alternative text of an image are checked for
-the same marks.
+the same marks, and that text for the size Obsidian lets an image have. The title of a link and
+the text of a link between notes are published as they are written: nothing is looked for in them.
 """
 import math
 import re
@@ -44,11 +45,13 @@ from markdown_it.common.utils import MD_TRIM_RE, mdTrim, unescapeAll
 from markupsafe import Markup
 
 from header import ArticleError
-from obsidian_syntax import CALLOUT, HOLE, REFUSED, read_link
+from obsidian_syntax import CALLOUT, HOLE, IMAGE_SIZE, REFUSED, in_prose, read_link
 from parser import BREAKS, alt_text, lexer_of, paint
 
 # language tag (BCP 47) of a passage: la, grc-Latn, pt-BR...
 LANG = re.compile(r'[a-z]{2,3}(-[A-Za-z0-9]{2,8})*')
+# The address of a link the author writes: https, and a host.
+HTTPS = re.compile(r'https://[^\s/]')
 # What may be written in braces after a passage or a link between notes: the language of its text,
 # exactly so. The braces are compared as they are written, and not as the attrs plugin reads them:
 # it drops part of what it reads without a word (ci/parser.py).
@@ -74,14 +77,14 @@ DASH = '—'
 # (k, c1, and names such as "l l-Scalar" in some languages), and its end.
 PAINT = re.compile(r'<span class="[A-Za-z0-9 -]+">|</span>')
 # Markup the parser did not read, which would be published as it is written: what it is, its
-# pattern in a block's plain text, and what to do about it.
+# pattern in a block's plain text, what to do about it in the body, and how its characters are
+# written where they are the text (as in REFUSED, in ci/obsidian_syntax.py).
 LEFT = (
     ('a footnote that is cited and not defined', re.compile(r'\[\^[^\]\n]*\]'),
-     'define it on a line of its own, as [^1]: the note, with a label without spaces; or write \\[^1] if the characters are the text'),
-    ('an inline footnote that is not closed', re.compile(r'\^\['), 'close it, as in ^[the note]; or write \\^[ if the characters are the text'),
+     'define it on a line of its own, as [^1]: the note, with a label without spaces', '\\[^1]'),
+    ('an inline footnote that is not closed', re.compile(r'\^\['), 'close it, as in ^[the note]', '\\^['),
     ('a link or an image that could not be read', re.compile(r'\]\('),
-     'look at its address (a space in it?) and at its text (a footnote, a marked passage or another link inside it?); '
-     'or write ]\\( if the characters are the text'),
+     'look at its address (a space in it?) and at its text (a footnote, a marked passage or another link inside it?)', ']\\('),
 )
 
 
@@ -97,9 +100,11 @@ def check_characters(text, where, first):
 def left_as_text(plain):
     """The first passage of a plain text that is markup nobody read (LEFT), or that Obsidian reads as
     its own (REFUSED, in ci/obsidian_syntax.py): (where it starts, what it is with the passage as
-    written, what to do), or None. In the passage, … stands for what is not text."""
-    found = [(match.start(), '%s: %s' % (what, match.group(0).replace(HOLE, '…').replace('\n', ' ')), how)
-             for what, pattern, how in LEFT + REFUSED for match in [pattern.search(plain)] if match]
+    written, what to do about it in the body, how to write its characters as text), or None. In
+    the passage, … stands for what is not text."""
+    read = in_prose(plain)
+    found = [(match.start(), '%s: %s' % (what, plain[match.start():match.end()].replace(HOLE, '…').replace('\n', ' ')), instead, escaped)
+             for what, pattern, instead, escaped in LEFT + REFUSED for match in [pattern.search(read)] if match]
     return min(found) if found else None
 
 
@@ -158,8 +163,12 @@ def check_body(tokens, env, where, first, images, notes):
 
 
 def opens_a_quotation(tokens, i):
-    """Whether the block of text tokens[i] is the first paragraph of a quotation."""
-    return i > 1 and tokens[i - 1].type == 'paragraph_open' and tokens[i - 2].type == 'blockquote_open'
+    """Whether the block of text tokens[i] is the first of a quotation: its first paragraph, or
+    that paragraph made a heading by a line of - under it, which a callout's title can have."""
+    if i < 2 or tokens[i - 2].type != 'blockquote_open':
+        return False
+    opened = tokens[i - 1]
+    return opened.type == 'paragraph_open' or (opened.type == 'heading_open' and not opened.markup.startswith('#'))
 
 
 def check_code(block, where, line):
@@ -221,9 +230,14 @@ def check_image(image, where, line, images):
                            'code, link or footnote in it' % (what, image.content))
     if not alt_text(image).strip():
         raise ArticleError('%s: an image without alternative text; say what it shows, as in ![what it shows](figure-name.png)' % what)
+    size = IMAGE_SIZE.search(image.meta['plain'])
+    if size:
+        raise ArticleError('%s: its alternative text ends with a size, as Obsidian writes one (%s); the site gives an image no size, and it '
+                           'would be read aloud with the text: leave it out; or, if the characters are the text, write \\|' % (what, size.group(0)))
     left = left_as_text(image.meta['plain'])
     if left:
-        raise ArticleError('%s: in its alternative text, %s; %s' % (what, left[1], left[2]))
+        raise ArticleError('%s: in its alternative text, %s; it would be read aloud as it is written: take it out; or, if the characters are '
+                           'the text, write %s' % (what, left[1], left[3]))
     return name
 
 
@@ -257,7 +271,7 @@ def check_text(block, where, start, images, notes):
             shown.append(check_image(token, where, spot(start, block, breaks), images))
         if token.type == 'notelink':
             check_note_link(token, where, spot(start, block, breaks), notes)
-        if token.type == 'link_open' and not str(token.attrGet('href') or '').startswith('https://'):
+        if token.type == 'link_open' and not HTTPS.match(str(token.attrGet('href') or '')):
             raise ArticleError('%s: link %r in the body (%s); article links are https:// only' % (where, token.attrGet('href'), spot(start, block, breaks)))
         links += token.nesting if token.type in ('link_open', 'link_close') else 0
         if token.type == 'footnote_ref' and links:
@@ -269,7 +283,8 @@ def check_text(block, where, start, images, notes):
     plain = block.meta['plain']
     left = left_as_text(plain)
     if left:
-        raise ArticleError('%s: %s (%s); %s' % (where, left[1], spot(start, block, plain.count('\n', 0, left[0])), left[2]))
+        raise ArticleError('%s: %s (%s); %s; or, if the characters are the text, write %s or put them in code'
+                           % (where, left[1], spot(start, block, plain.count('\n', 0, left[0])), left[2], left[3]))
     return shown
 
 
@@ -278,8 +293,9 @@ def title_of(md, title, where):
     block = md.parseInline(title, {})[0]
     tokens = block.children or []
     left = left_as_text(block.meta['plain'])
-    if left:
-        raise ArticleError('%s: title: %s: %s; %s' % (where, title, left[1], left[2]))
+    if left:  # the title has no code, and between double quotes YAML takes a \ for its own
+        raise ArticleError('%s: title: %s: %s; it would be published as it is written: take it out; or, if the characters are the text, '
+                           'write %s, or %s in a title between double quotes' % (where, title, left[1], left[3], left[3].replace('\\', '\\\\')))
     for token in tokens:
         if token.type not in ('text', 'span_open', 'span_close'):
             raise ArticleError('%s: title: %s: in the title, only the markup for the language of a passage, '

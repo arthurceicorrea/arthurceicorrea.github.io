@@ -12,16 +12,17 @@ refused: the site gives a heading no address.
 
 The rest is refused (ADR 17): an embed (![[note]]), a callout (> [!note]), a highlight
 (==text==), a comment (%%text%%, and <!-- text -->, which Obsidian hides as well), a block
-reference (^id at the end of a line) and a tag written in the body (#tag). A comment is usually
-meant to stay private, and each of the others would be published as the characters it is written
-with.
+reference (^id at the end of a line), a tag written in the body (#tag) and the size of an image
+(![text|300](figure.png)). A comment is usually meant to stay private, and each of the others
+would be published as the characters it is written with.
 
 The principle: where Obsidian reads a passage as its own syntax, or might, the build refuses it,
 and the message says how to write the same characters as text: with a backslash before the mark
 (\\#tag, \\%\\%, \\=\\=, \\^id, \\[\\[), or in code. So the patterns of REFUSED are not looked for
 in the source, where a == inside code or a # in an address would be found: they run on the plain
 text of a block (ci/parser.py), in which code, an address and a character written with a
-backslash are each one HOLE.
+backslash are each one HOLE. An address written as text, which is no link for the parser and is
+one for Obsidian, keeps its # as well (in_prose).
 
 This module only recognises: it raises nothing and writes no HTML. ci/body.py writes the message,
 with the file and the line.
@@ -42,25 +43,35 @@ CALLOUT = re.compile(r'\[![^\[\]\n]*\]')
 # tag has at least one character that is not a digit, so #62 is not one.
 OF_A_TAG = r'[^\s\x00!-,.:-@\[-\^`{-~ -⁯⸀-⹿]'
 NOT_A_DIGIT = r'[^\s\x00\d!-,.:-@\[-\^`{-~ -⁯⸀-⹿]'
-# What is refused in a block's plain text: what it is, its pattern, and what to do about it.
+# An address written as text, which Obsidian makes a link: the # in it starts no tag. It goes on
+# up to white space, or to a character that no address is written with.
+ADDRESS = re.compile(r'https?://[^\s\x00"<>\\^`{|}\[\]]+')
+# The size Obsidian lets an image have, at the end of its alternative text: ![text|300](figure.png)
+# and ![text|100x145](figure.png).
+IMAGE_SIZE = re.compile(r'\|\s*\d+(?:\s*x\s*\d+)?\s*$')
+# What is refused in a block's plain text: what it is, its pattern, what to do about it in the
+# body, and how its characters are written where they are the text.
 REFUSED = (
-    ('a comment', re.compile(r'%%'),
-     'Obsidian hides what is between two %% and the site would publish it: delete the comment; or, if the characters are the text, '
-     'write \\%\\% or put them in code'),
-    ('an HTML comment', re.compile(r'<!--'),
-     'Obsidian hides it and the site would publish it as text: delete the comment; or, if the characters are the text, put them in code'),
-    # == and then something that is not a space, up to the next ==: a == b is a comparison, ==b== a highlight
-    ('a highlight', re.compile(r'==(?=\S)(?:(?!==)[\s\S])+=='),
-     'the site has no highlight: use emphasis, as in *text*; or, if the characters are the text, write \\=\\= or put them in code'),
-    # ^id that ends a line, after a space or alone on the line: x^2 and "press ^C to stop" are text
-    ('a block reference', re.compile(r'(?:^|(?<=[ \t]))\^[A-Za-z0-9-]+[ \t]*$', flags=re.M),
-     'it names a block for Obsidian and would be published as text: delete it; or, if it is the text, write a \\ before the ^'),
+    ('a comment', re.compile(r'%%'), 'Obsidian hides what is between two %% and the site would publish it: delete the comment', '\\%\\%'),
+    ('an HTML comment', re.compile(r'<!--'), 'Obsidian hides it and the site would publish it as text: delete the comment', '\\<!--'),
+    # == and then something that is neither a space nor one more =, up to an == that follows
+    # neither: a == b and a === b are comparisons, ==b== is a highlight
+    ('a highlight', re.compile(r'={2,}(?=[^\s=])[\s\S]*?(?<=[^\s=])={2,}'), 'the site has no highlight: use emphasis, as in *text*', '\\=\\='),
+    # ^id that ends a line, after white space or alone on the line: x^2 and "press ^C to stop" are text
+    ('a block reference', re.compile(r'(?:^|(?<=\s))\^[A-Za-z0-9-]+(?=[^\S\n]*$)', flags=re.M),
+     'it names a block for Obsidian and would be published as text: delete it', '\\^'),
     # a # that starts a word: C#, a#b and the # of an address do not
-    ('a tag', re.compile(r'(?<!%s)(?<!#)#(?=\d*%s)%s+' % (OF_A_TAG, NOT_A_DIGIT, OF_A_TAG)),
-     'a tag goes in the header, under tags; or, if it is the text, write a \\ before the # or put it in code'),
+    ('a tag', re.compile(r'(?<!%s)(?<!#)#(?=\d*%s)%s+' % (OF_A_TAG, NOT_A_DIGIT, OF_A_TAG)), 'a tag goes in the header, under tags', '\\#'),
     ('a link between notes that could not be read', re.compile(r'\[\['),
-     'write it on one line, as [[note]] or [[note|text]], with no bracket inside; or, if the characters are the text, write \\[\\['),
+     'write it on one line, as [[note]] or [[note|text]], with no bracket inside', '\\[\\['),
 )
+
+
+def in_prose(plain):
+    """A block's plain text as the patterns of REFUSED read it: with the # of an address written as
+    text, as in https://example.org/page_(one)#part, made a HOLE, since it starts no tag. Nothing
+    else changes, and nothing moves."""
+    return ADDRESS.sub(lambda address: address.group(0).replace('#', HOLE), plain)
 
 
 def note_link(state, silent):
@@ -81,13 +92,16 @@ def note_link(state, silent):
 def read_link(inner, notes):
     """What a link between notes leads to and says, from what is between its brackets: (address,
     text, None), or (None, None, the problem). notes: the address of each published note, by the name
-    of its file without .md. The text is the name as written, or what follows the |, as it is."""
+    of its file without .md. The text is the name as written, or what follows the |, as it is:
+    plain text, in which nothing is looked for and a backslash is a backslash."""
     name, bar, text = inner.partition('|')
     if '#' in name:
         return None, None, ('a link to a heading or to a block of a note; the site gives them no address: link the note itself, as [[note]] or '
                             '[[note|text]], and name the section in the sentence')
     if not name.strip() or (bar and not text.strip()):
         return None, None, 'a link between notes without the name of a note, or with nothing after the |; write [[note]] or [[note|text]]'
+    if name.endswith('.md'):  # for Obsidian, [[note.md]] is the file note.md; here it could only be a file named note.md.md
+        return None, None, 'a link between notes names the file of a note without its .md: write [[%s]]' % inner.replace(name, name[:-3], 1)
     if name not in notes:
         return None, None, ('there is no published note named %s in src/articles/; a link between notes names the file of a note, without '
                             '.md and without its folder, with the same capitals' % name)

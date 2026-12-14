@@ -36,7 +36,8 @@ article's address in front, and so does an image. So the body is read once and w
 
 Two rules added to the parser only record, for the checks of ci/body.py: where each footnote is
 defined, before the plugin moves or drops it; and the plain text of each block, before the
-characters written with a backslash are merged into it.
+characters written with a backslash are merged into it. And the plugin's rule for ^[the note] is
+made to keep the line the note is written on (keep_lines), which no token says.
 """
 import functools
 
@@ -53,6 +54,8 @@ from obsidian_syntax import HOLE, note_link
 
 # A line break inside a block of text, as the parser keeps it.
 BREAKS = ('softbreak', 'hardbreak')
+# The marks of emphasis, as the parser keeps them: * or _, one or two.
+EMPHASIS = ('em_open', 'em_close', 'strong_open', 'strong_close')
 
 
 def markdown(back):
@@ -65,6 +68,7 @@ def markdown(back):
     md.inline.ruler.before('link', 'note_link', note_link)
     md.use(attrs_plugin, after=('span_close', 'notelink'), spans=True).use(footnote_plugin)
     keep_braces(md)
+    keep_lines(md)
     md.core.ruler.before('footnote_tail', 'record_notes', record_notes)
     md.core.ruler.before('text_join', 'keep_plain', keep_plain)
     md.add_render_rule('image', picture)
@@ -78,10 +82,15 @@ def keep_braces(md):
     """Has the two inline rules of the attrs plugin (span: [text]{...}; attr: braces right after a
     passage or a link between notes) keep the braces as they are written, in meta['braces'] of the
     token they mark: one text for each pair of braces. The rules themselves run as they are."""
-    rules = md.inline.ruler
     for name, marked in (('span', passage_marked), ('attr', token_marked)):
-        rule = rules.__rules__[rules.__find__(name)].fn  # the rule as the plugin registered it
-        rules.at(name, functools.partial(recording, rule, marked))
+        around(md, name, recording, marked)
+
+
+def around(md, name, wrapper, *more):
+    """Puts wrapper around the inline rule that a plugin registered as name: the rule itself runs
+    as it is, called by wrapper(rule, *more, state, silent)."""
+    rules = md.inline.ruler
+    rules.at(name, functools.partial(wrapper, rules.__rules__[rules.__find__(name)].fn, *more))
 
 
 def recording(rule, marked, state, silent):
@@ -113,6 +122,25 @@ def token_marked(state, start, count):
         if depth == 0:
             return token, state.src[start:state.pos]
     raise ValueError('braces that mark no token')
+
+
+def keep_lines(md):
+    """Has the footnote plugin's rule for a note written where it is cited, ^[the note], keep how
+    many line breaks of its source come before it, in env['before'], by the note's number. The
+    tokens cannot say it: the parser keeps none for a line break inside a code span, a link's
+    address or an earlier note. The source is the text of the block or, for a note inside another,
+    of that other: record_notes adds them up."""
+    around(md, 'footnote_inline', counting)
+
+
+def counting(rule, state, silent):
+    """The plugin's rule for ^[the note], and then, if it read one, the line breaks before it."""
+    start = state.pos
+    if not rule(state, silent):
+        return False
+    if not silent:
+        state.env.setdefault('before', {})[state.tokens[-1].meta['id']] = state.src.count('\n', 0, start)
+    return True
 
 
 def addresses(path, base=''):
@@ -149,12 +177,14 @@ def highlight(code, name, _attrs):
 def plain_text(tokens):
     """The text of a block as its author wrote it: the text tokens as they are, a line break for each
     one the parser kept, and HOLE for everything else. An address between < and > is a link whose
-    text is the address: it is not prose either."""
-    parts, address = [], False
+    text is the address: it is not prose either. A mark of emphasis written with _ right after a #
+    stays as it is written: for Obsidian the _ is a character of a tag, and #_tag_ is one."""
+    parts, address = [''], False
     for token in tokens or []:
         if token.type in ('link_open', 'link_close'):
             address = token.type == 'link_open' and token.markup == 'autolink'
-        parts.append(token.content if token.type == 'text' and not address else '\n' if token.type in BREAKS else HOLE)
+        of_a_tag = token.type in EMPHASIS and token.markup.startswith('_') and parts[-1].endswith('#')
+        parts.append(token.content if token.type == 'text' and not address else '\n' if token.type in BREAKS else token.markup if of_a_tag else HOLE)
     return ''.join(parts)
 
 
@@ -174,19 +204,19 @@ def keep_plain(state):
 def record_notes(state):
     """Parser rule that only records, for check_notes: where each footnote is defined, in
     env['defined'] (label, line, inside a quotation or a list), and where each inline one is written,
-    in env['written'] (by its number), since its text has no line of its own. Lines count from the
-    body's first, which is 0. It runs before the plugin moves the notes to the end of the body
-    (footnote_tail), which is also where it drops, without a word, a note that nothing cites."""
+    in env['written'] (by its number), since its text has no line of its own: the line on which
+    its block starts, or the note it is inside, and the line breaks before it (keep_lines). Lines
+    count from the body's first, which is 0. It runs before the plugin moves the notes to the end of
+    the body (footnote_tail), which is also where it drops, without a word, a note that nothing
+    cites."""
     defined, written = state.env.setdefault('defined', []), state.env.setdefault('written', {})
-    notes = state.env.get('footnotes', {}).get('list', {})
+    notes, before = state.env.get('footnotes', {}).get('list', {}), state.env.get('before', {})
 
     def inline_notes(tokens, line):
         for token in tokens or []:
-            if token.type in BREAKS:
-                line += 1
             if token.type == 'footnote_ref' and 'label' not in token.meta:
-                written[token.meta['id']] = line
-                inline_notes(notes[token.meta['id']]['tokens'], line)
+                written[token.meta['id']] = line + before[token.meta['id']]
+                inline_notes(notes[token.meta['id']]['tokens'], written[token.meta['id']])
 
     for token in state.tokens:
         if token.type == 'footnote_reference_open':
