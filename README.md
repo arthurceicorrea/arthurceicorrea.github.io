@@ -69,6 +69,7 @@ src/                    source of the pages
 static/                 files served as they are: fonts/, images, vCard, robots.txt
 ci/                     build and pipeline tools
   build.py              builds _site/ from src/ and static/
+  content.py            reads and checks the texts in src/content/, and the addresses and anchors of the pages built from them (used by build.py)
   articles.py           reads the articles into one collection and writes the feed (used by build.py)
   header.py             reads and checks the header of an article (used by articles.py)
   parser.py             reads the Markdown of an article's body and writes it in HTML (used by articles.py and body.py)
@@ -76,6 +77,7 @@ ci/                     build and pipeline tools
   obsidian_syntax.py    Obsidian's own syntax: the link between notes, and the list of what is refused (used by parser.py and body.py)
   monitor.py            checks the live site (after each deploy and weekly)
   compare_screens.py    compares two builds pixel by pixel
+  defects.py            plants each defect of its table alone, to see the tests catch it (run by hand; tests/test_content.py checks that each can still be planted)
   lighthouserc.json     Lighthouse settings; lighthouse_summary.py writes the scores to the run summary
   lighthouse/           Lighthouse CI, exact version and lockfile, installed only in the pipeline
   requirements.txt      Python tools, exact versions
@@ -184,22 +186,7 @@ External links in the pages and templates must be in `ALLOWED_EXTERNAL`, in `tes
 
 ## Decisions
 
-The main decisions behind the site are recorded in [`docs/adr/`](docs/adr/), each with its context, the decision and its consequences:
-
-1. [GitHub Pages, published only by GitHub Actions](docs/adr/0001-github-pages-published-by-github-actions.md)
-2. [Content Security Policy in a meta tag, with `'self'`](docs/adr/0002-content-security-policy-in-a-meta-tag-with-self.md)
-3. [Language by time zone, not by IP address](docs/adr/0003-language-by-time-zone-not-ip-address.md)
-4. [No third-party resources and no analytics](docs/adr/0004-no-third-party-resources-and-no-analytics.md)
-5. [Jinja2 and TOML instead of a site generator or framework](docs/adr/0005-jinja2-and-toml-instead-of-a-site-generator.md)
-6. [One pull request per change, with the pipeline required](docs/adr/0006-one-pull-request-per-change-with-required-pipeline.md)
-7. [GitHub Actions pinned by commit hash](docs/adr/0007-github-actions-pinned-by-commit-hash.md)
-8. [CVs printed by the build, in a legible typeface](docs/adr/0008-cvs-printed-by-the-build-in-a-legible-typeface.md)
-9. [Cinzel only where the page is an inscription](docs/adr/0009-cinzel-only-where-the-page-is-an-inscription.md)
-10. [Cloudflare in front of GitHub Pages, managed by Terraform](docs/adr/0010-cloudflare-in-front-of-github-pages-managed-by-terraform.md)
-11. [Articles in Markdown, in English, built by the same script](docs/adr/0011-articles-in-markdown-in-english-built-by-the-same-script.md)
-12. [Proportionality: nothing heavier without a concrete trigger](docs/adr/0012-proportionality-nothing-heavier-without-a-concrete-trigger.md)
-13. [An open roadmap instead of a finite plan](docs/adr/0013-an-open-roadmap-instead-of-a-finite-plan.md)
-14. [Terraform plan with credentials only on `main`](docs/adr/0014-terraform-plan-with-credentials-only-on-main.md)
+The main decisions behind the site are recorded in [`docs/adr/`](docs/adr/), each with its context, the decision and its consequences. Its [index](docs/adr/README.md) lists them all, with the date of each and which record supersedes which.
 
 New work comes in through the [roadmap](docs/ROADMAP.md): an idea is captured, triaged, recorded in a decision when it changes the architecture or a rule, and queued as a stage with an exit criterion, done in pull requests.
 
