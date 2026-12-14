@@ -22,6 +22,8 @@ One stage is in progress at a time. The order of the queue is Arthur's, and chan
 
 Ideas not yet triaged, one per line: date, idea, origin.
 
+- 2026-12-14: the published article `built-like-a-production-system` still says the plan it links to, `docs/PLAN.md`, is "(in Portuguese)"; it has been in English since 2026-12-10 (ADR 15). From the pull request that pointed the README's decisions to the ADR index.
+
 ## Queue
 
 In progress: C, opened on 2026-12-12.
