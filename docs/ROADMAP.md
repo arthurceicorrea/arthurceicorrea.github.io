@@ -23,6 +23,7 @@ One stage is in progress at a time. The order of the queue is Arthur's, and chan
 Ideas not yet triaged, one per line: date, idea, origin.
 
 - 2026-12-14: the published article `built-like-a-production-system` still says the plan it links to, `docs/PLAN.md`, is "(in Portuguese)"; it has been in English since 2026-12-10 (ADR 15). From the pull request that pointed the README's decisions to the ADR index.
+- 2026-12-14: the ADR index, `docs/adr/README.md`, says only that a decision that changes gets a new record; it does not say when a record is revised in place and marked "revised", as ADRs 2 and 18 are. From the pull request that reworded ADR 18's trigger for a package.
 
 ## Queue
 
