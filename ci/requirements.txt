@@ -1,7 +1,7 @@
 # The pipeline's dependencies, at exact versions (Dependabot proposes the updates)
 # Tests; Playwright also prints the CVs to PDF in the build
-pypdf==7.3.0
-playwright==1.65.3
+pypdf==7.3.1
+playwright==1.66.0
 pytest==9.2.0
 # pytest's dependencies, pinned so the pipeline always installs the same set. Pygments is also a dependency of the
 # build: it highlights the code in the articles when the site is built (ADR 17)
@@ -10,7 +10,7 @@ packaging==26.4
 pluggy==1.7.0
 Pygments==2.21.0
 # Lint: Ruff, for the Python in ci/ and tests/ (rules in ci/ruff.toml)
-ruff==0.17.6
+ruff==0.17.7
 # Build: the page templates (Jinja2, which uses MarkupSafe)
 Jinja2==3.1.6
 MarkupSafe==3.0.4
