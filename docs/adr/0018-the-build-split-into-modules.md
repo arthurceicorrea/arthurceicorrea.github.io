@@ -1,7 +1,7 @@
 # 18. The build split into modules
 
 - Status: accepted
-- Date: 2026-12-11
+- Date: 2026-12-11, revised 2026-12-14
 - Supersedes, in part: [ADR 11](0011-articles-in-markdown-in-english-built-by-the-same-script.md) (the trigger of about 800 lines)
 - Related: [ADR 5](0005-jinja2-and-toml-instead-of-a-site-generator.md), [ADR 12](0012-proportionality-nothing-heavier-without-a-concrete-trigger.md)
 
@@ -33,7 +33,7 @@ Passing them would reopen the question of a generator, which [ADR 12](0012-propo
 
 - **Keep ADR 11's trigger** and reopen the question at 800 lines. The answer is known in advance (ADR 12), so the trigger would only cost a record that says so.
 - **Split everything now.** Moving code that no stage needs to change is churn without a reader to benefit, and a large diff in which a real change hides.
-- **A package**, `ci/build/` with an `__init__.py`. Cleaner imports, but the scripts in `ci/` already import each other by name, and the tests put `ci/` on the path; a package is worth it when there are more modules than this table.
+- **A package**, `ci/build/` with an `__init__.py`. Cleaner imports, but the scripts in `ci/` already import each other by name, and the tests put `ci/` on the path; a package is worth it when an import between the modules of `ci/`, or from the tests, is one the flat folder cannot serve. Revised on 2026-12-14: this sentence said "when there are more modules than this table"; the build has since had six modules besides `build.py`, one more than the table's five, and no problem came of it, and a count of modules says no more than the count of lines this record replaces.
 
 ## Consequences
 

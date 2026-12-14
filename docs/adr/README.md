@@ -21,6 +21,6 @@ Each record explains one decision about how this site is built and published: th
 | [15](0015-english-throughout-the-repository.md) | English throughout the repository | 2026-12-10 |
 | [16](0016-content-that-comes-from-outside.md) | Content that comes from outside | 2026-12-11 |
 | [17](0017-articles-and-research-written-in-obsidian.md) | Articles and research written in Obsidian (supersedes part of 11) | 2026-12-11 |
-| [18](0018-the-build-split-into-modules.md) | The build split into modules (supersedes 11's size trigger) | 2026-12-11 |
+| [18](0018-the-build-split-into-modules.md) | The build split into modules (supersedes 11's size trigger) | 2026-12-11, revised 2026-12-14 |
 
 A decision that changes gets a new record that supersedes the old one; the old one stays, marked as superseded, so the history of the reasoning is kept.
