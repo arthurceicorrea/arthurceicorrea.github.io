@@ -22,8 +22,6 @@ One stage is in progress at a time. The order of the queue is Arthur's, and chan
 
 Ideas not yet triaged, one per line: date, idea, origin.
 
-- 2026-12-12: the README's Decisions list stops at ADR 14 of 18, and its listing of `ci/` lacks `content.py` and `defects.py`. From pull request 2 of stage C.
-
 ## Queue
 
 In progress: C, opened on 2026-12-12.
