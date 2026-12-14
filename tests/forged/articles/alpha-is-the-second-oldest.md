@@ -12,4 +12,4 @@ summary:
 publish: true
 ---
 
-This article is forged for `tests/test_forged.py`, which builds a site with these four articles in a temporary folder. Its date is 2026-03-05.
+This article is forged for `tests/test_forged.py`, which builds a site with the forged articles in a temporary folder. Its date is 2026-03-05.

@@ -22,9 +22,11 @@
   - src/article.html, each article: /en/articles/<slug>/, in English only and with no versions
     in other languages (no hreflang); the language switcher leads to the lists in the other
     languages.
-- Reads the articles from src/articles/ (ci/articles.py), each with its address in the slug field
-  of its header, and stops, with a message that names the file and the field, if one of them has a
-  problem. Writes the Atom feed, /feed.xml, with all of them.
+- Reads the articles from src/articles/ (ci/articles.py, with ci/header.py, ci/parser.py,
+  ci/body.py and ci/obsidian_syntax.py), each with its address in the slug field of its header,
+  and stops, with a message that names the file and the field or the line, if one of them has a
+  problem. Copies each article's images to its address, and writes the Atom feed, /feed.xml, with
+  all the articles.
 - Builds the 404 page from src/404.html, with the four editions: the language script shows
   the visitor's.
 - Copies the files in static/ as they are: fonts, images, vCard and indexing files.
@@ -40,8 +42,12 @@
   writes version.txt with the published commit, which the monitoring checks on the live site.
 
 The build is split into modules, one per responsibility (ADR 18): ci/content.py (the texts, their
-parity, the addresses, the anchors and the categories), ci/articles.py (the articles and the feed), and this script, which
-still holds the rest and calls them in order. A part leaves this script when a stage changes it.
+parity, the addresses, the anchors and the categories), ci/articles.py (the collection of articles,
+their images and the feed), ci/header.py (the header of an article), ci/parser.py (the Markdown of
+its body, read and written in HTML), ci/body.py (the checks of the body, the title, the epigraph and
+the reading time), ci/obsidian_syntax.py (the link between notes and the list of Obsidian's syntax
+that is refused), and this script, which still holds the rest and calls them in order. A part leaves
+this script when a stage changes it.
 
 Usage: python ci/build.py [--content FOLDER] [--articles FOLDER] [--out FOLDER] [--no-cv]
   (from the repository root; creates or recreates the output folder, by default _site/). The folders
@@ -381,7 +387,8 @@ def main(argv=None):
     try:
         content = load_content(options.content)
         # today in São Paulo's time zone: an article dated today in Brazil is not refused as future
-        posts = articles.load(options.articles, datetime.datetime.now(articles.ZONE).date(), texts.categories(content))
+        posts = articles.load(options.articles, datetime.datetime.now(articles.ZONE).date(), texts.categories(content), BASE,
+                              content[DEFAULT]['articles']['note_back'])
         table = page_table(content, posts)
     except texts.ContentError as error:
         sys.exit(str(error))
@@ -399,6 +406,10 @@ def main(argv=None):
     with open(os.path.join(OUT, 'version.txt'), 'w', encoding='utf-8', newline='\n') as f:
         f.write(version + '\n')
     pages(content, day, table, posts)
+    try:
+        articles.copy_images(posts, options.articles, OUT)
+    except articles.ArticleError as error:  # an image at an address where the site already has a file
+        sys.exit('Article with a problem: %s' % error)
     if options.cv:
         cvs(content, posts, table)
     sitemap(table, posts)

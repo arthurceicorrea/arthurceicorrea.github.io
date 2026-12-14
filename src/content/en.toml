@@ -301,9 +301,12 @@ linkedin = "Originally published on {linkedin} on {date}."
 # Name, read by screen readers, of the links at the end of each article's page to the lists in the other languages.
 others = "Summaries in other languages"
 # Frontispiece of each article's page: the word above the title, in Cinzel, and the reading time,
-# under the date ({minutes}: computed by the build from the number of words, in ci/articles.py).
+# under the date ({minutes}: computed by the build from the number of words, in ci/body.py).
 kicker = "Article"
 reading = "{minutes} min read"
+# Name, read by screen readers, of the arrow that leads from a footnote back to where the text cites
+# it ({n}: the note's number, as the text shows it; 1:1 where a note is cited a second time).
+note_back = "Back to reference {n}"
 
 [categories]
 # The categories of the articles and research (ADR 17): the key is what an article writes in the category
