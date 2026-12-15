@@ -8,7 +8,8 @@ them on their own; rows 73 on are the rules that the reviews of the body found w
 rows 113 to 132 are the refusals older than stage C that had a test and no row, and rows 133 to 137
 prove the tests that came with them; rows 138 to 140 are the refusals that hardened the header and the
 collection; rows 141 and 142 keep the # that Obsidian reads as no tag to the characters checked there;
-rows 143 to 153 are what Obsidian renders and the site does not, refused).
+rows 143 to 151 are what Obsidian renders and the site does not, refused, and rows 154 to 162 keep that to
+what Obsidian was checked to render; 152 and 153 planted two refusals that the same check took out).
 Each row is one
 small, deliberate defect: the edits that plant it (a file, a text that must occur in it exactly once,
 and what replaces it; or a file deleted), whether the site must be built before the tests run, and
@@ -54,6 +55,7 @@ PARSER = 'ci/parser.py'
 OBSIDIAN = 'ci/obsidian_syntax.py'
 REFUSED_ARTICLE = CONTENT + 'test_build_refuses_a_bad_article'
 REFUSED_IMAGE = CONTENT + 'test_build_refuses_a_bad_image'
+AS_WRITTEN = CONTENT + 'test_text_that_only_looks_like_what_obsidian_renders_is_published_as_written'
 PAGE_RULES = CONTENT + 'test_page_rules_accept_a_body_with_every_component'
 FEED_TEXTS = CONTENT + 'test_feed_carries_a_title_and_a_summary_with_markup_characters_as_written'
 SKIP_LINK = ('<a class="skip" href="#content">\n{% for e in editions %}\n  <span class="t" lang="{{ e.tag }}">{{ e.ui.skip }}</span>\n'
@@ -370,7 +372,7 @@ DEFECTS = [
            [(OBSIDIAN, "    if name.endswith('.md'):", '    if False:')],
            [REFUSED_ARTICLE, CONTENT + 'test_link_between_notes_written_with_md_never_finds_another_file'], build=False),
     defect('92', 'The # of an address written as text refused as a tag when a ) comes before it',
-           [(OBSIDIAN, "    return ADDRESS.sub(lambda address: address.group(0).replace('#', HOLE), plain)\n", '    return plain\n')],
+           [(OBSIDIAN, "        text = address.group(0).replace('#', HOLE)\n", '        text = address.group(0)\n')],
            [CONTENT + 'test_build_accepts_text_that_only_looks_like_obsidian_syntax'], build=False),
     defect('93', 'A block reference after a no-break space published as ^id',
            [(OBSIDIAN, "re.compile(r'(?:^|(?<=\\s))\\^[A-Za-z0-9-]+(?=[^\\S\\n]*$)', flags=re.M)",
@@ -539,10 +541,10 @@ DEFECTS = [
            [(OBSIDIAN, "re.compile(r'~~')", "re.compile(r'(?!)')")],
            [REFUSED_ARTICLE, REFUSED_IMAGE], build=False),
     defect('144', 'A formula published as $x^2$',
-           [(OBSIDIAN, "re.compile(r'\\$[\\s\\S]*?\\$')", "re.compile(r'(?!)')")],
+           [(OBSIDIAN, "re.compile(r'\\$\\$|\\$(?![ \\t\\n])[\\s\\S]*?(?<![ \\t\\n])\\$(?![0-9])')", "re.compile(r'(?!)')")],
            [REFUSED_ARTICLE, REFUSED_IMAGE], build=False),
     defect('145', 'An HTML tag published as text',
-           [(OBSIDIAN, 're.compile(r\'\'\'<(?:/?[A-Za-z][^<>]*(?:>|[\\w:.\\x00-]\\s*=\\s*["\'])|\\?|![A-Za-z\\[])|^</?[A-Za-z][A-Za-z0-9-]*(?=\\s|$)\'\'\', flags=re.M)',
+           [(OBSIDIAN, 're.compile(r\'\'\'<(?:/?[A-Za-z][A-Za-z0-9-]*(?=[\\s/>])[^<>]*(?:>|[\\w:.\\x00-]\\s*=\\s*["\'])|\\?|![A-Za-z\\[])|^</?[A-Za-z][A-Za-z0-9-]*(?=\\s|$)\'\'\', flags=re.M)',
              "re.compile(r'(?!)')")],
            [REFUSED_ARTICLE, REFUSED_IMAGE], build=False),
     defect('146', 'A table published as lines of text with bars',
@@ -562,13 +564,35 @@ DEFECTS = [
            [REFUSED_ARTICLE, REFUSED_IMAGE], build=False),
     defect('151', 'Two numbers in brackets after a name, x[0][1], refused as a reference link',
            [(OBSIDIAN, '(?<![\\w)\\]])!?(?<![\\w)\\]]!)\\[(?!\\^)', '!?\\[(?!\\^)')],
-           [CONTENT + 'test_text_that_only_looks_like_what_obsidian_renders_is_published_as_written'], build=False),
-    defect('152', 'A strikethrough with one ~ on each side published',
-           [(OBSIDIAN, "re.compile(r'(?<!~)~(?=[^\\s~])[\\s\\S]*?(?<=[^\\s~])~(?!~)')", "re.compile(r'(?!)')")],
-           [REFUSED_ARTICLE, REFUSED_IMAGE], build=False),
-    defect('153', 'A table of one column that the parser reads as a heading published as one',
-           [(BODY, "ONE_COLUMN.search(token.meta['plain'])", 'False')],
+           [AS_WRITTEN], build=False),
+    # what Obsidian was checked to read as text, refused; and what it reads as a mark all the same, published
+    defect('154', 'One ~ on each side of a word, where Obsidian strikes nothing, refused as a strikethrough',
+           [(OBSIDIAN, "re.compile(r'~~')", "re.compile(r'~~|~\\S[^~]*~')")],
+           [AS_WRITTEN], build=False),
+    defect('155', 'Two prices refused as a formula: $5 and then $10',
+           [(OBSIDIAN, '(?<![ \\t\\n])\\$(?![0-9])', '\\$')],
+           [AS_WRITTEN], build=False),
+    defect('156', 'Two prices in reais refused as a formula: R$ 50 to R$ 60',
+           [(OBSIDIAN, '\\$(?![ \\t\\n])', '\\$')],
+           [AS_WRITTEN], build=False),
+    defect('157', 'A formula that Obsidian closes past a $ that cannot close it published: $5 and $6, then R$ 7',
+           [(OBSIDIAN, '\\$(?![ \\t\\n])[\\s\\S]*?', '\\$(?![ \\t\\n])[^$]*')],
            [REFUSED_ARTICLE], build=False),
+    defect('158', 'A no-break space taken for a space beside a $: R$ 50 to R$ 60, a formula for Obsidian with one, published',
+           [(OBSIDIAN, '\\$(?![ \\t\\n])[\\s\\S]*?(?<![ \\t\\n])\\$', '\\$(?!\\s)[\\s\\S]*?(?<!\\s)\\$')],
+           [REFUSED_ARTICLE], build=False),
+    defect('159', 'The $ of an address written as text refused as a formula',
+           [(OBSIDIAN, "text if '$' in plain[:address.start()] else text.replace('$', HOLE)", 'text')],
+           [AS_WRITTEN], build=False),
+    defect('160', 'A formula that Obsidian closes inside an address published',
+           [(OBSIDIAN, "text if '$' in plain[:address.start()] else text.replace('$', HOLE)", "text.replace('$', HOLE)")],
+           [REFUSED_ARTICLE], build=False),
+    defect('161', 'Brackets with a letter right after them, - [T]he author, refused as a task',
+           [(OBSIDIAN, '\\x00]\\](?!\\S)', '\\x00]\\]')],
+           [AS_WRITTEN], build=False),
+    defect('162', 'A type with a comma in it, Map<String, Integer>, refused as an HTML tag',
+           [(OBSIDIAN, '[A-Za-z0-9-]*(?=[\\s/>])[^<>]*', '[^<>]*')],
+           [AS_WRITTEN], build=False),
 ]
 
 

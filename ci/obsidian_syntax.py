@@ -28,19 +28,18 @@ and the message says how to write the same characters as text: with a backslash 
 in the source, where a == inside code or a # in an address would be found: they run on the plain
 text of a block (ci/parser.py), in which code, an address and a character written with a
 backslash are each one HOLE. An address written as text, which is no link for the parser and is
-one for Obsidian, keeps its # as well (in_prose).
+one for Obsidian, keeps its # and its $ as well (in_prose).
 
-A # right after one of the characters of NO_TAG_AFTER starts no tag: each of them was checked in
-Obsidian, which reads none there, so the # is text here as well.
+What Obsidian was checked to read as text is text here as well (docs/ROADMAP.md, stage C, "What
+Arthur needs to understand", has each reading with its date): a # right after one of the characters
+of NO_TAG_AFTER; one ~ on each side of a word; a $ that opens or closes no formula, so that two
+prices are two prices; brackets with a letter right after them, at the start of an item of a list;
+a < and a name with no space, / or > after it, as in Map<String, Integer>; and a line with a bar
+over a line of dashes with none, which is a heading. What was not checked is refused.
 
-Four of the marks were not checked in Obsidian in every form, and are refused in all of them: one ~
-on each side of a word, any two $ in a block (two prices among them), any one character between the
-brackets that open an item of a list, and any < right before a letter with a > after it.
-
-Three things are not found by a pattern of REFUSED alone, and ci/body.py looks for them where it
-reads the blocks: a task (TASK), which is one only at the start of an item of a list; a definition
-(DEFINITION), of which the parser leaves no text but a token; and a table of one column whose line
-of dashes has no bar (ONE_COLUMN), which the parser reads as a heading.
+Two things are not found by a pattern of REFUSED alone, and ci/body.py looks for them where it
+reads the blocks: a task (TASK), which is one only at the start of an item of a list, and a
+definition (DEFINITION), of which the parser leaves no text but a token.
 
 This module only recognises: it raises nothing and writes no HTML. ci/body.py writes the message,
 with the file and the line.
@@ -67,8 +66,8 @@ NOT_A_DIGIT = r'[^\s\x00\d!-,.:-@\[-\^`{-~ -⁯⸀-⹿]'
 # in Obsidian on 2026-12-14"): a character that looks like one of them and was not checked is not.
 # The character is itself, in the text: written with a backslash or as an entity, it is a HOLE.
 NO_TAG_AFTER = r'[("“—:=|]'
-# An address written as text, which Obsidian makes a link: the # in it starts no tag. It goes on
-# up to white space, or to a character that no address is written with.
+# An address written as text, which Obsidian makes a link: the # in it starts no tag, and the $ no
+# formula. It goes on up to white space, or to a character that no address is written with.
 ADDRESS = re.compile(r'https?://[^\s\x00"<>\\^`{|}\[\]]+')
 # The size Obsidian lets an image have, at the end of its alternative text: ![text|300](figure.png)
 # and ![text|100x145](figure.png).
@@ -79,12 +78,11 @@ IMAGE_SIZE = re.compile(r'\|\s*\d+(?:\s*x\s*\d+)?\s*$')
 TABLE = ('a table', re.compile(r'^(?:[^\n]*\n)?[^\S\n]*(?=[^\n]*\|)\|?[^\S\n]*:?-+:?[^\S\n]*(?:\|[^\S\n]*:?-+:?[^\S\n]*)*\|?[^\S\n]*$'
                                r'|^[^\n]*\|[^\n]*\n[^\S\n]*(?::-+:?|-+:)[^\S\n]*$', flags=re.M),
          'the site has no tables: write a list, or sentences', '\\| for each bar')
-# The text of a heading over a line of --- that Obsidian might read as a table of one column: its
-# last line starts or ends with a bar.
-ONE_COLUMN = re.compile(r'(?:^|\n)[^\S\n]*\|[^\n]*\Z|\|[^\S\n]*\Z')
 # The mark that makes an item of a list a task, at its start: - [ ] text, - [x] text. Any character
-# between the brackets, but not a HOLE: [`x`] is code in brackets.
-TASK = ('a task', re.compile(r'\[[^\[\]\n\x00]\]'), 'the site has no task lists: write a plain list', '\\[')
+# between the brackets, as in Obsidian, but not a HOLE: [`x`] is code in brackets. After them, white
+# space, so that - [T]he author is text; or nothing, since - [ ] with a space after it is a task for
+# Obsidian, and the parser drops the space at the end of a line.
+TASK = ('a task', re.compile(r'\[[^\[\]\n\x00]\](?!\S)'), 'the site has no task lists: write a plain list', '\\[')
 # What to do about a reference link, and how its brackets are written where they are the text: each
 # of them, since in an alternative text a ] would close the text.
 WITH_ITS_ADDRESS = 'the site has no reference links: write the address where the link is, as in [text](https://example.org/)'
@@ -113,13 +111,13 @@ REFUSED = (
      'write it on one line, as [[note]] or [[note|text]], with no bracket inside', '\\[\\['),
     # ~~ anywhere, with a pair or without, since prose has no use for it
     ('a strikethrough', re.compile(r'~~'), 'the site has no strikethrough: delete the passage, or rewrite the sentence', '\\~\\~'),
-    # one ~ on each side, next to the text: "about ~5 and ~6" has a space before the second
-    ('a strikethrough', re.compile(r'(?<!~)~(?=[^\s~])[\s\S]*?(?<=[^\s~])~(?!~)'),
-     'the site has no strikethrough: delete the passage, or rewrite the sentence', '\\~'),
-    ('a formula', re.compile(r'\$[\s\S]*?\$'), 'the site has no formulas: write it in words, or in code', '\\$'),
-    # a < right before a letter, with a > after it: wider than CommonMark, for which <String, Integer> is
-    # no tag; one whose attribute has a < or a code span in it; one that a line starts with, closed or not
-    ('an HTML tag', re.compile(r'''<(?:/?[A-Za-z][^<>]*(?:>|[\w:.\x00-]\s*=\s*["'])|\?|![A-Za-z\[])|^</?[A-Za-z][A-Za-z0-9-]*(?=\s|$)''', flags=re.M),
+    # $$ anywhere; or a $ with no space after it, up to the first $ with no space before it and no digit
+    # after it, as Obsidian pairs them: $5 and then $10 is text, and $5 (about R$ 27) is a formula up to
+    # the R$. A no-break space is no space here, since it is none there: with one, R$ 50 and R$ 60 is a formula
+    ('a formula', re.compile(r'\$\$|\$(?![ \t\n])[\s\S]*?(?<![ \t\n])\$(?![0-9])'), 'the site has no formulas: write it in words, or in code', '\\$'),
+    # a < and a name, with a space, a / or a > after it, up to a >: wider than CommonMark, for which <b c, d>
+    # is no tag; one whose attribute has a < or a code span in it; one that a line starts with, closed or not
+    ('an HTML tag', re.compile(r'''<(?:/?[A-Za-z][A-Za-z0-9-]*(?=[\s/>])[^<>]*(?:>|[\w:.\x00-]\s*=\s*["'])|\?|![A-Za-z\[])|^</?[A-Za-z][A-Za-z0-9-]*(?=\s|$)''', flags=re.M),
      'the site publishes no HTML: write it in Markdown, or take it out', '\\<'),
     TABLE,
     DEFINITION,
@@ -132,9 +130,13 @@ REFUSED = (
 
 def in_prose(plain):
     """A block's plain text as the patterns of REFUSED read it: with the # of an address written as
-    text, as in https://example.org/page_(one)#part, made a HOLE, since it starts no tag. Nothing
-    else changes, and nothing moves."""
-    return ADDRESS.sub(lambda address: address.group(0).replace('#', HOLE), plain)
+    text, as in https://example.org/page_(one)#part, made a HOLE, since it starts no tag, and its $
+    too, since it opens no formula. It can close one, opened before the address: with a $ before it
+    in the block, the address keeps its own. Nothing else changes, and nothing moves."""
+    def read(address):
+        text = address.group(0).replace('#', HOLE)
+        return text if '$' in plain[:address.start()] else text.replace('$', HOLE)
+    return ADDRESS.sub(read, plain)
 
 
 def note_link(state, silent):
