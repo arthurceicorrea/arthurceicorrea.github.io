@@ -15,8 +15,10 @@ rule, the kind is one of the two, the category is one of those written here, and
 the date is not in the future. And it checks that the build (ci/articles.py, with ci/header.py,
 ci/parser.py, ci/body.py and ci/obsidian_syntax.py) refuses, with a message that names the file and
 the field, or the line of the file, each problem it must refuse: what YAML reads differently from
-what was meant (an unquoted no, a day in quotes, a tag, a table), a field written twice, two
-articles with one slug (ADR 17), and more than two articles marked for the CV; in the body, a
+what was meant (an unquoted no, a day in quotes, a tag, a table), a field written twice, a comment
+that shares its line, where YAML cuts a text at a space and a #, a control character written as
+an escape, two articles with one slug (ADR 17), more than two articles marked for the CV, and a
+symbolic link among the articles; in the body, a
 footnote that would be dropped or changed, a block of code in a language Pygments does not know, an
 image without alternative text or that is not a file beside the note, a link to a note that is not
 published, and the rest of Obsidian's syntax (REFUSED, IMAGES_REFUSED), with a table of texts that
@@ -379,6 +381,37 @@ def test_build_accepts_every_field_as_obsidian_writes_it(tmp_path):
     assert load_one(tmp_path, also('tags: [one, two]') + 'Text.\n')[0].tags == ['one', 'two']
 
 
+@pytest.mark.parametrize('written, title', [
+    ('title: C# and me', 'C# and me'), ('title: The mistake#1', 'The mistake#1'),  # no space before it: YAML starts no comment
+    ('title: "The #1 mistake"', 'The #1 mistake'), ("title: 'The #1 mistake'", 'The #1 mistake'),  # in quotes
+    ('title: |-\n  The #1 mistake', 'The #1 mistake'), ('title: >-\n  The #1\n  mistake', 'The #1 mistake'),  # a text over lines
+    ('title: "The\n  #1 mistake"', 'The #1 mistake'),  # in quotes, a line that starts with a # is text
+])
+def test_build_reads_a_hash_in_the_header_where_yaml_reads_one(tmp_path, written, title):
+    """A # is refused only where YAML starts a comment and drops what follows: after a space, outside quotes."""
+    assert load_one(tmp_path, header('title: A title', written) + 'Text.\n')[0].title == title, written
+
+
+@pytest.mark.parametrize('written, title', [
+    ('title: "caf\\xe9 \\x41"', 'caf\xe9 A'), ('title: "a \\"b\\" c"', 'a "b" c'),  # an escape for a letter, and for the quotes
+    ('title: "a\\tb"', 'a\tb'), ('title: "a\\_b"', 'a\xa0b'),  # for a tab, which the body may have, and for a no-break space
+    ("title: 'a\\x1bb'", 'a\\x1bb'), ('title: a\\x1bb', 'a\\x1bb'),  # outside double quotes YAML reads no escape: the characters as written
+])
+def test_build_reads_an_escape_that_is_no_control_character(tmp_path, written, title):
+    """Only a control character is refused: the other escapes are read, and a backslash outside double quotes is a backslash."""
+    assert load_one(tmp_path, header('title: A title', written) + 'Text.\n')[0].title == title, written
+
+
+def test_build_accepts_a_comment_on_a_line_of_its_own_and_an_address_with_a_hash(tmp_path):
+    """A comment alone on its line cuts nothing, wherever it is: at the top, between two fields, indented in a table, last."""
+    text = also('# updated: 2026-09-01\nlinkedin: https://www.linkedin.com/pulse/a-text#part').replace('---\ntitle', '---\n# at the top\ntitle')
+    text = text.replace('summary:\n', 'summary:\n  # in the four languages\n').replace('publish: true\n', 'publish: true\n  # cv: true\n# the end\n')
+    assert text.count('\n#') == 3 and text.count('\n  #') == 2, 'the header should have five comments: %s' % text
+    found = load_one(tmp_path, text + 'Text.\n')[0]
+    assert (found.title, found.summary, found.updated, found.cv, found.linkedin) == \
+        ('A title', {'en': 'Summary.', 'pt': 'Resumo.', 'es': 'Resumen.', 'it': 'Riassunto.'}, None, False, 'https://www.linkedin.com/pulse/a-text#part')
+
+
 def test_address_comes_from_the_slug_field_not_the_file_name(tmp_path):
     """The file keeps the name it has in the vault, the note's title (ADR 17)."""
     found = load_one(tmp_path, GOOD_HEADER + 'Text.\n', 'A Note, With Its Title.md')
@@ -412,6 +445,42 @@ REFUSED = {
     'a YAML tag': ('an-article.md', header('title: A title', 'title: !!str A title') + 'Text.\n', 'YAML tag'),
     'a YAML tag that names an object': ('an-article.md', header('title: A title', 'title: !!python/object/apply:os.getcwd []') + 'Text.\n',
                                         'YAML tag'),
+    # a comment that shares its line: YAML drops it, and a text with a space and a # in it is cut there
+    'a title cut at a space and a #': ('an-article.md', header('title: A title', 'title: The #1 mistake') + 'Text.\n',
+                                       'a comment on the same line as something else, in the header (line 2 of the file): #1 mistake; YAML drops it'),
+    'a comment after a title in quotes': ('an-article.md', header('title: A title', 'title: "A title" # a note') + 'Text.\n',
+                                          'in the header (line 2 of the file): # a note; YAML drops it'),
+    'a comment right after the quote that closes a title': ('an-article.md', header('title: A title', 'title: "A title"#note') + 'Text.\n',
+                                                            'in the header (line 2 of the file): #note; YAML drops it'),
+    'a title that starts with a #': ('an-article.md', header('title: A title', 'title: #1 mistake') + 'Text.\n',
+                                     'in the header (line 2 of the file): #1 mistake; YAML drops it'),
+    'a summary cut at a space and a #': ('an-article.md', header('pt: Resumo.', 'pt: Resumo #2.') + 'Text.\n', 'in the header (line 9 of the file): #2.; YAML drops it'),
+    'a comment after a day': ('an-article.md', header('date: 2026-08-24', 'date: 2026-08-24 # the day') + 'Text.\n',
+                              'in the header (line 4 of the file): # the day; YAML drops it'),
+    'a comment after a list': ('an-article.md', also('tags: [one, two] # both') + 'Text.\n', 'in the header (line 5 of the file): # both; YAML drops it'),
+    'a comment inside a list over two lines': ('an-article.md', also('tags: [one, # the first\n  two]') + 'Text.\n',
+                                               'in the header (line 5 of the file): # the first; YAML drops it'),
+    'a comment after an item of a list': ('an-article.md', also('tags:\n  - one # the first') + 'Text.\n', 'in the header (line 6 of the file): # the first; YAML drops it'),
+    'a comment after the name of a table': ('an-article.md', header('summary:\n', 'summary: # in four languages\n') + 'Text.\n',
+                                            'in the header (line 7 of the file): # in four languages; YAML drops it'),
+    'a comment after the | of a text over lines': ('an-article.md', header('title: A title', 'title: | # over lines\n  A title') + 'Text.\n',
+                                                   'in the header (line 2 of the file): # over lines; YAML drops it'),
+    'the second line of a text cut at a space and a #': ('an-article.md', header('title: A title', 'title: The\n  first #1 mistake') + 'Text.\n',
+                                                         'in the header (line 3 of the file): #1 mistake; YAML drops it'),
+    # a control character written as an escape, which YAML reads between double quotes: the body may not have one either
+    'a control character written as an escape in the title': ('an-article.md', header('title: A title', 'title: "a\\x1bb"') + 'Text.\n',
+                                                              'title has a control character, U+001B, written as an escape'),
+    'an escape that ends the title, which would be trimmed without a word': ('an-article.md', header('title: A title', 'title: "A title\\N"') + 'Text.\n',
+                                                                             'title has a control character, U+0085, written as an escape'),
+    'an escape that is the whole title, which would be taken for an empty one': ('an-article.md', header('title: A title', 'title: "\\x1f"') + 'Text.\n',
+                                                                                 'title has a control character, U+001F, written as an escape'),
+    'the escape for the character U+0000 in a summary': ('an-article.md', header('pt: Resumo.', 'pt: "Re\\0sumo."') + 'Text.\n',
+                                                         'summary.pt has a control character, U+0000, written as an escape'),
+    'an escape in a tag': ('an-article.md', also('tags: [pipeline, "a\\x7fb"]') + 'Text.\n', 'tags[2] has a control character, U+007F, written as an escape'),
+    'an escape in the linkedin address': ('an-article.md', also('linkedin: "https://www.linkedin.com/pulse/a-text\\x9f"') + 'Text.\n',
+                                          'linkedin has a control character, U+009F, written as an escape'),
+    'an escape in the slug': ('an-article.md', header(slug='"an\\x08article"') + 'Text.\n', 'slug has a control character, U+0008, written as an escape'),
+    'the escape \\e in the kind': ('an-article.md', header('kind: article', 'kind: "article\\e"') + 'Text.\n', 'kind has a control character, U+001B, written as an escape'),
     # what YAML reads differently from what was meant
     'a title read as false': ('an-article.md', header('title: A title', 'title: no') + 'Text.\n',
                               'title should be a text, and YAML read it as true or false: false'),
@@ -945,6 +1014,36 @@ def test_build_refuses_a_folder_among_the_articles(tmp_path, name, body):
     with pytest.raises(articles.ArticleError) as error:
         load_one(tmp_path, GOOD_HEADER + body)
     assert 'src/articles/%s: src/articles/ holds only the articles' % name in str(error.value) and 'no folder' in str(error.value), error.value
+
+
+@pytest.mark.parametrize('real', [True, False], ids=['made by the system', 'as the build is told'])
+@pytest.mark.parametrize('name, body', [('a-private-note.md', 'Text.\n'), ('figure-one.png', '![A figure](figure-one.png)\n')], ids=['a note', 'an image'])
+def test_build_refuses_a_symbolic_link_among_the_articles(tmp_path, monkeypatch, real, name, body):
+    """The build would follow a link and publish the file it points to, which is not in the folder: a note kept elsewhere,
+    with a good header, or an image. The same file, itself in the folder, is accepted. The link is made by the system, which
+    on Windows takes a privilege few accounts have (the case is skipped without it, and runs in the pipeline); or the file
+    stays where it is and the build is told it is a link, with the answer os.path.islink would give, which runs everywhere."""
+    folder, elsewhere = tmp_path / 'articles', tmp_path / 'elsewhere'
+    folder.mkdir()
+    elsewhere.mkdir()
+    target, linked = elsewhere / name, folder / name
+    target.write_bytes(PNG if name.endswith('.png') else (header(slug='a-private-note') + 'Private.\n').encode())
+    (folder / 'an-article.md').write_text(GOOD_HEADER + body, encoding='utf-8')
+    shutil.copyfile(target, linked)
+    found = articles.load(str(folder), TODAY, CATEGORIES, SITE, BACK)
+    assert {a.slug for a in found} | set(found[0].images) == {'an-article', name.replace('.md', '')}, 'the file itself, in the folder, is accepted'
+    if real:
+        linked.unlink()
+        try:
+            os.symlink(target, linked)
+        except (OSError, NotImplementedError) as error:
+            pytest.skip('this account may not make a symbolic link here (%s); the case runs in the pipeline' % (getattr(error, 'strerror', None) or error))
+    else:
+        asked = os.path.islink
+        monkeypatch.setattr(os.path, 'islink', lambda path: os.path.normpath(path) == str(linked) or asked(path))
+    with pytest.raises(articles.ArticleError) as error:
+        articles.load(str(folder), TODAY, CATEGORIES, SITE, BACK)
+    assert str(error.value).startswith('src/articles/%s: a symbolic link; the build would follow it' % name), error.value
 
 
 def test_build_reports_an_image_it_cannot_copy_as_a_problem_of_the_article(tmp_path, monkeypatch):

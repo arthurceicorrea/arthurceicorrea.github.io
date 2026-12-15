@@ -4,19 +4,26 @@ Used by ci/articles.py. The file starts with a header in YAML between two --- li
 writes it:
 
     ---
-    title: "Title, in English"     # in quotes if it has a colon or starts with [
-    slug: from-purism-to-prudence  # the address: lowercase letters, digits and hyphens; one per article
-    date: 2026-08-24               # publication date, without quotes
+    # in quotes if it has a colon, or a space and a #, or starts with [
+    title: "Title, in English"
+    # the address: lowercase letters, digits and hyphens; one per article
+    slug: from-purism-to-prudence
+    # publication date, without quotes
+    date: 2026-08-24
     # updated: 2026-…             (optional: date of the last revision)
-    kind: article                  # article or research
-    category: devops               # one of the keys of [categories] in src/content/<language>.toml
+    # article or research
+    kind: article
+    # one of the keys of [categories] in src/content/<language>.toml
+    category: devops
     # tags: [one, two]            (optional: a list of texts; checked and kept, shown nowhere yet)
-    summary:                       # summary in the four languages: it is presentation
+    # summary in the four languages: it is presentation
+    summary:
       en: "…"
       pt: "…"
       es: "…"
       it: "…"
-    publish: true                  # required: only a note that says so is published
+    # required: only a note that says so is published
+    publish: true
     # cv: true                    (optional: the article goes in the CV; two at most)
     # linkedin: "https://www.linkedin.com/pulse/…"   (optional: where the text also came out)
     ---
@@ -26,10 +33,20 @@ reads some values differently from what was meant: an unquoted no is false, 2026
 day in quotes is a text. A value of another type, an empty field, a YAML tag (!!str) and a field
 written twice are refused, never repaired (ADR 16).
 
-The build stops, with a message that names the file and the field, if: the header is missing or
-is not valid YAML; a required field is missing; a field is empty or of another type; the slug does
-not follow its rule; the kind is neither article nor research; the category is not in the language
-files; publish is not true; the date is in the future; or there is an unknown field.
+A text between double quotes takes escapes, and YAML reads "\\x1b", "\\e" and "\\0" as control
+characters, which the body may not have either (CONTROL): a text of the header with one is refused.
+
+A comment goes on a line of its own, as in the header above. YAML starts one at a # outside a
+text in quotes and drops the rest of the line, so title: The #1 mistake is read as The, while
+title: C# and me is read whole. A comment that shares its line with anything else is refused, and
+the message says to put the text in quotes.
+
+The build stops, with a message that names the file and the field, or the line of the file, if:
+the header is missing or is not valid YAML; a comment shares its line with anything else; a
+required field is missing; a field is empty or of another type, or a text with a control
+character; the slug does not follow its rule; the kind is neither article nor research; the
+category is not in the language files; publish is not true; the date is in the future; or there is
+an unknown field.
 
 ArticleError is defined here, in the module the others import, so that the header, the body
 (ci/body.py) and the collection (ci/articles.py) raise one and the same error.
@@ -62,6 +79,14 @@ TYPES = {'a text': str, 'a day': datetime.date, 'true or false': bool, 'a list':
 HOW = {'a text': 'put it in quotes (without them, YAML reads no, yes, on and off as true or false, and 2026 as a number)', 'a day': 'write only the day, without quotes, as 2026-08-24',
        'true or false': 'write true or false, without quotes', 'a list': 'write it as [one, two]',
        'a table': 'write each of its fields on a line of its own, indented'}
+# What neither a text of the header nor the body may have: a control character, but for the tab and
+# the line break. It is not shown; the parser turns one of them, U+0000, into another character
+# without a word; and with most of them the feed is no longer XML, which only a test of the built
+# site would say, without the note or the line. The ones from U+0080 to U+009F are what is left of
+# a text read in the wrong encoding. In the body it is the character itself (ci/body.py); in the
+# header, one written as an escape in a text between double quotes ("\x1b", "\e", "\0"), which YAML
+# reads as the character.
+CONTROL = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ufffe\uffff]')
 # linkedin field: only LinkedIn articles (the prefix is also in ALLOWED_EXTERNAL, in tests/helpers.py)
 LINKEDIN = 'https://www.linkedin.com/pulse/'
 
@@ -101,11 +126,34 @@ def twice(node, where, seen):
             twice(item, where, seen)
 
 
+def comment(text, where):
+    """Refuses a comment that shares its line with anything else: YAML drops it without a word, and a
+    text with a space and a # in it is cut there. YAML gives no token for a comment, so one is found
+    by what is left over: a # outside every text YAML read, the names of the fields and their values.
+    A text over lines, after | or >, is counted from its second line, since the first may end in a
+    comment. A comment on a line of its own is allowed."""
+    texts = []
+    for token in yaml.scan(text, Loader=yaml.SafeLoader):
+        if isinstance(token, yaml.ScalarToken):
+            start = token.start_mark.index
+            if token.style in ('|', '>'):
+                start = text.find('\n', start) + 1 or len(text)
+            texts.append((start, token.end_mark.index))
+    for found in re.finditer('#', text):
+        at = found.start()
+        line = text.rfind('\n', 0, at) + 1  # where the line of the # starts
+        if text[line:at].strip() and not any(start <= at < end for start, end in texts):
+            raise ArticleError('%s: a comment on the same line as something else, in the header (line %d of the file): %s; YAML drops it, '
+                               'so a text with a space and a # in it is cut there: put the text in quotes, as in title: "The #1 mistake", '
+                               'or the comment on a line of its own' % (where, text.count('\n', 0, at) + 2, text[at:].split('\n')[0].rstrip()))
+
+
 def read_header(text, where):
-    """The header as YAML reads it, with the safe loader: a table of fields. A YAML tag and a field
-    written twice, which the loader would take in silence, are refused. The header's first line is
-    the file's second."""
+    """The header as YAML reads it, with the safe loader: a table of fields. A comment that shares
+    its line, a YAML tag and a field written twice, which the loader would take in silence, are
+    refused. The header's first line is the file's second."""
     try:
+        comment(text, where)
         for event in yaml.parse(text, Loader=yaml.SafeLoader):
             if getattr(event, 'tag', None):
                 raise ArticleError('%s: YAML tag %s in the header (line %d of the file); the header takes no tags, only values'
@@ -136,8 +184,14 @@ def read_as(value):
 
 
 def checked(value, label, where, expected, required=True):
-    """A value of the type it must have (a name in TYPES). Refuses an empty one, and one that YAML
-    read as another type: an unquoted no is false, 2026 is a number, a day in quotes is a text."""
+    """A value of the type it must have (a name in TYPES). Refuses a text with a control character,
+    which an escape between double quotes puts there, before anything trims it; an empty value; and
+    one that YAML read as another type: an unquoted no is false, 2026 is a number, a day in quotes
+    is a text."""
+    found = CONTROL.search(value) if isinstance(value, str) else None
+    if found:
+        raise ArticleError('%s: %s has a control character, U+%04X, written as an escape in a text between double quotes; it is not shown, '
+                           'and it would break the feed: delete it' % (where, label, ord(found.group(0))))
     if value is None or (isinstance(value, str) and not value.strip()):
         raise ArticleError('%s: %s is empty; write its value%s' % (where, label, '' if required else ' or delete the line'))
     if type(value) is not TYPES[expected]:
