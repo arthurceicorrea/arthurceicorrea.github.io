@@ -16,7 +16,8 @@ the date is not in the future. And it checks that the build (ci/articles.py, wit
 ci/parser.py, ci/body.py and ci/obsidian_syntax.py) refuses, with a message that names the file and
 the field, or the line of the file, each problem it must refuse: what YAML reads differently from
 what was meant (an unquoted no, a day in quotes, a tag, a table), a field written twice, a comment
-that shares its line, where YAML cuts a text at a space and a #, two
+that shares its line, where YAML cuts a text at a space and a #, a control character written as
+an escape, two
 articles with one slug (ADR 17), and more than two articles marked for the CV; in the body, a
 footnote that would be dropped or changed, a block of code in a language Pygments does not know, an
 image without alternative text or that is not a file beside the note, a link to a note that is not
@@ -391,6 +392,16 @@ def test_build_reads_a_hash_in_the_header_where_yaml_reads_one(tmp_path, written
     assert load_one(tmp_path, header('title: A title', written) + 'Text.\n')[0].title == title, written
 
 
+@pytest.mark.parametrize('written, title', [
+    ('title: "caf\\xe9 \\x41"', 'caf\xe9 A'), ('title: "a \\"b\\" c"', 'a "b" c'),  # an escape for a letter, and for the quotes
+    ('title: "a\\tb"', 'a\tb'), ('title: "a\\_b"', 'a\xa0b'),  # for a tab, which the body may have, and for a no-break space
+    ("title: 'a\\x1bb'", 'a\\x1bb'), ('title: a\\x1bb', 'a\\x1bb'),  # outside double quotes YAML reads no escape: the characters as written
+])
+def test_build_reads_an_escape_that_is_no_control_character(tmp_path, written, title):
+    """Only a control character is refused: the other escapes are read, and a backslash outside double quotes is a backslash."""
+    assert load_one(tmp_path, header('title: A title', written) + 'Text.\n')[0].title == title, written
+
+
 def test_build_accepts_a_comment_on_a_line_of_its_own_and_an_address_with_a_hash(tmp_path):
     """A comment alone on its line cuts nothing, wherever it is: at the top, between two fields, indented in a table, last."""
     text = also('# updated: 2026-09-01\nlinkedin: https://www.linkedin.com/pulse/a-text#part').replace('---\ntitle', '---\n# at the top\ntitle')
@@ -456,6 +467,20 @@ REFUSED = {
                                                    'in the header (line 2 of the file): # over lines; YAML drops it'),
     'the second line of a text cut at a space and a #': ('an-article.md', header('title: A title', 'title: The\n  first #1 mistake') + 'Text.\n',
                                                          'in the header (line 3 of the file): #1 mistake; YAML drops it'),
+    # a control character written as an escape, which YAML reads between double quotes: the body may not have one either
+    'a control character written as an escape in the title': ('an-article.md', header('title: A title', 'title: "a\\x1bb"') + 'Text.\n',
+                                                              'title has a control character, U+001B, written as an escape'),
+    'an escape that ends the title, which would be trimmed without a word': ('an-article.md', header('title: A title', 'title: "A title\\N"') + 'Text.\n',
+                                                                             'title has a control character, U+0085, written as an escape'),
+    'an escape that is the whole title, which would be taken for an empty one': ('an-article.md', header('title: A title', 'title: "\\x1f"') + 'Text.\n',
+                                                                                 'title has a control character, U+001F, written as an escape'),
+    'the escape for the character U+0000 in a summary': ('an-article.md', header('pt: Resumo.', 'pt: "Re\\0sumo."') + 'Text.\n',
+                                                         'summary.pt has a control character, U+0000, written as an escape'),
+    'an escape in a tag': ('an-article.md', also('tags: [pipeline, "a\\x7fb"]') + 'Text.\n', 'tags[2] has a control character, U+007F, written as an escape'),
+    'an escape in the linkedin address': ('an-article.md', also('linkedin: "https://www.linkedin.com/pulse/a-text\\x9f"') + 'Text.\n',
+                                          'linkedin has a control character, U+009F, written as an escape'),
+    'an escape in the slug': ('an-article.md', header(slug='"an\\x08article"') + 'Text.\n', 'slug has a control character, U+0008, written as an escape'),
+    'the escape \\e in the kind': ('an-article.md', header('kind: article', 'kind: "article\\e"') + 'Text.\n', 'kind has a control character, U+001B, written as an escape'),
     # what YAML reads differently from what was meant
     'a title read as false': ('an-article.md', header('title: A title', 'title: no') + 'Text.\n',
                               'title should be a text, and YAML read it as true or false: false'),

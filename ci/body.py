@@ -44,7 +44,7 @@ from html import unescape
 from markdown_it.common.utils import MD_TRIM_RE, mdTrim, unescapeAll
 from markupsafe import Markup
 
-from header import ArticleError
+from header import CONTROL, ArticleError
 from obsidian_syntax import CALLOUT, HOLE, IMAGE_SIZE, REFUSED, in_prose, read_link
 from parser import BREAKS, alt_text, lexer_of, paint
 
@@ -56,12 +56,6 @@ HTTPS = re.compile(r'https://[^\s/]')
 # exactly so. The braces are compared as they are written, and not as the attrs plugin reads them:
 # it drops part of what it reads without a word (ci/parser.py).
 BRACES = re.compile(r'\{lang=%s\}' % LANG.pattern)
-# What the body may not have: a control character, but for the tab and the line break. It is not
-# shown; the parser turns one of them, U+0000, into another character without a word; and with
-# most of them the feed is no longer XML, which only a test of the built site would say, without
-# the note or the line. The ones from U+0080 to U+009F are what is left of a text read in the wrong
-# encoding.
-CONTROL = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ufffe\uffff]')
 # A block of code in the body's HTML, for the word count.
 BLOCK = re.compile(r'<pre><code[^>]*>.*?</code></pre>', flags=re.S)
 # Reading: words per minute, for each article's reading time. A word is letters or digits, with

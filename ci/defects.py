@@ -518,6 +518,9 @@ DEFECTS = [
     defect('138', 'A comment after a value in the header accepted: a title published cut at a space and a #',
            [(HEADER, '        if text[line:at].strip() and not any(start <= at < end for start, end in texts):\n', '        if False:\n')],
            [REFUSED_ARTICLE], build=False),
+    defect('139', 'A control character written as an escape in the header accepted: the feed is no longer XML',
+           [(HEADER, '    found = CONTROL.search(value) if isinstance(value, str) else None\n', '    found = None\n')],
+           [REFUSED_ARTICLE], build=False),
 ]
 
 
