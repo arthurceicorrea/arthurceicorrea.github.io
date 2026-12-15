@@ -521,6 +521,9 @@ DEFECTS = [
     defect('139', 'A control character written as an escape in the header accepted: the feed is no longer XML',
            [(HEADER, '    found = CONTROL.search(value) if isinstance(value, str) else None\n', '    found = None\n')],
            [REFUSED_ARTICLE], build=False),
+    defect('140', 'A symbolic link among the articles followed: the file it points to published',
+           [(ARTICLES, '        if os.path.islink(os.path.join(folder, name)):\n', '        if False:\n')],
+           [CONTENT + 'test_build_refuses_a_symbolic_link_among_the_articles'], build=False),
 ]
 
 

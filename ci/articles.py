@@ -18,8 +18,9 @@ the vault. Each is copied as it is to the address of every article that shows it
 The build stops, with a message that names the file and the field, if two articles have the same
 slug; if more than two articles have cv: true; if the folder has no article, since the home page
 shows the newest one; or if the folder holds anything that is neither an article nor an image (a
-folder included, whatever its name), or an image that no article shows. What the header and the
-body refuse is in their modules.
+folder included, whatever its name), or an image that no article shows; or if it holds a symbolic
+link, whatever it is named and wherever it points, since the build would follow it and publish a
+file that is not in the folder. What the header and the body refuse is in their modules.
 """
 import datetime
 import os
@@ -63,6 +64,9 @@ def load(folder, today, categories, base, back):
     notes, files, by_name = [], {}, {}
     for name in names:  # first every header: a body may name another note, whichever comes first
         where = 'src/articles/' + name
+        if os.path.islink(os.path.join(folder, name)):
+            raise ArticleError('%s: a symbolic link; the build would follow it and publish the file it points to: put the file itself '
+                               'in src/articles/' % where)
         if not (name in images or name.endswith('.md')) or not os.path.isfile(os.path.join(folder, name)):
             raise ArticleError('%s: src/articles/ holds only the articles, one .md file each, and their images, with names in lowercase '
                                'letters, digits and hyphens that end in .png, .jpg, .jpeg or .webp; and no folder' % where)

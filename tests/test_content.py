@@ -17,8 +17,8 @@ ci/parser.py, ci/body.py and ci/obsidian_syntax.py) refuses, with a message that
 the field, or the line of the file, each problem it must refuse: what YAML reads differently from
 what was meant (an unquoted no, a day in quotes, a tag, a table), a field written twice, a comment
 that shares its line, where YAML cuts a text at a space and a #, a control character written as
-an escape, two
-articles with one slug (ADR 17), and more than two articles marked for the CV; in the body, a
+an escape, two articles with one slug (ADR 17), more than two articles marked for the CV, and a
+symbolic link among the articles; in the body, a
 footnote that would be dropped or changed, a block of code in a language Pygments does not know, an
 image without alternative text or that is not a file beside the note, a link to a note that is not
 published, and the rest of Obsidian's syntax (REFUSED, IMAGES_REFUSED), with a table of texts that
@@ -1014,6 +1014,36 @@ def test_build_refuses_a_folder_among_the_articles(tmp_path, name, body):
     with pytest.raises(articles.ArticleError) as error:
         load_one(tmp_path, GOOD_HEADER + body)
     assert 'src/articles/%s: src/articles/ holds only the articles' % name in str(error.value) and 'no folder' in str(error.value), error.value
+
+
+@pytest.mark.parametrize('real', [True, False], ids=['made by the system', 'as the build is told'])
+@pytest.mark.parametrize('name, body', [('a-private-note.md', 'Text.\n'), ('figure-one.png', '![A figure](figure-one.png)\n')], ids=['a note', 'an image'])
+def test_build_refuses_a_symbolic_link_among_the_articles(tmp_path, monkeypatch, real, name, body):
+    """The build would follow a link and publish the file it points to, which is not in the folder: a note kept elsewhere,
+    with a good header, or an image. The same file, itself in the folder, is accepted. The link is made by the system, which
+    on Windows takes a privilege few accounts have (the case is skipped without it, and runs in the pipeline); or the file
+    stays where it is and the build is told it is a link, with the answer os.path.islink would give, which runs everywhere."""
+    folder, elsewhere = tmp_path / 'articles', tmp_path / 'elsewhere'
+    folder.mkdir()
+    elsewhere.mkdir()
+    target, linked = elsewhere / name, folder / name
+    target.write_bytes(PNG if name.endswith('.png') else (header(slug='a-private-note') + 'Private.\n').encode())
+    (folder / 'an-article.md').write_text(GOOD_HEADER + body, encoding='utf-8')
+    shutil.copyfile(target, linked)
+    found = articles.load(str(folder), TODAY, CATEGORIES, SITE, BACK)
+    assert {a.slug for a in found} | set(found[0].images) == {'an-article', name.replace('.md', '')}, 'the file itself, in the folder, is accepted'
+    if real:
+        linked.unlink()
+        try:
+            os.symlink(target, linked)
+        except (OSError, NotImplementedError) as error:
+            pytest.skip('this account may not make a symbolic link here (%s); the case runs in the pipeline' % (getattr(error, 'strerror', None) or error))
+    else:
+        asked = os.path.islink
+        monkeypatch.setattr(os.path, 'islink', lambda path: os.path.normpath(path) == str(linked) or asked(path))
+    with pytest.raises(articles.ArticleError) as error:
+        articles.load(str(folder), TODAY, CATEGORIES, SITE, BACK)
+    assert str(error.value).startswith('src/articles/%s: a symbolic link; the build would follow it' % name), error.value
 
 
 def test_build_reports_an_image_it_cannot_copy_as_a_problem_of_the_article(tmp_path, monkeypatch):
