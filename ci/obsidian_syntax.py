@@ -24,6 +24,9 @@ text of a block (ci/parser.py), in which code, an address and a character writte
 backslash are each one HOLE. An address written as text, which is no link for the parser and is
 one for Obsidian, keeps its # as well (in_prose).
 
+A # right after one of the characters of NO_TAG_AFTER starts no tag: each of them was checked in
+Obsidian, which reads none there, so the # is text here as well.
+
 This module only recognises: it raises nothing and writes no HTML. ci/body.py writes the message,
 with the file and the line.
 """
@@ -43,6 +46,12 @@ CALLOUT = re.compile(r'\[![^\[\]\n]*\]')
 # tag has at least one character that is not a digit, so #62 is not one.
 OF_A_TAG = r'[^\s\x00!-,.:-@\[-\^`{-~ -⁯⸀-⹿]'
 NOT_A_DIGIT = r'[^\s\x00\d!-,.:-@\[-\^`{-~ -⁯⸀-⹿]'
+# The characters right after which a # starts no tag for Obsidian, though none of them is a
+# character of one: (#tag), "#tag", key:#tag. Each was checked in Obsidian, in Reading view and in
+# the Tags pane, and only those that were are here (docs/ROADMAP.md, stage C, "What Arthur checked
+# in Obsidian on 2026-12-14"): a character that looks like one of them and was not checked is not.
+# The character is itself, in the text: written with a backslash or as an entity, it is a HOLE.
+NO_TAG_AFTER = r'[("“—:=|]'
 # An address written as text, which Obsidian makes a link: the # in it starts no tag. It goes on
 # up to white space, or to a character that no address is written with.
 ADDRESS = re.compile(r'https?://[^\s\x00"<>\\^`{|}\[\]]+')
@@ -60,8 +69,9 @@ REFUSED = (
     # ^id that ends a line, after white space or alone on the line: x^2 and "press ^C to stop" are text
     ('a block reference', re.compile(r'(?:^|(?<=\s))\^[A-Za-z0-9-]+(?=[^\S\n]*$)', flags=re.M),
      'it names a block for Obsidian and would be published as text: delete it', '\\^'),
-    # a # that starts a word: C#, a#b and the # of an address do not
-    ('a tag', re.compile(r'(?<!%s)(?<!#)#(?=\d*%s)%s+' % (OF_A_TAG, NOT_A_DIGIT, OF_A_TAG)), 'a tag goes in the header, under tags', '\\#'),
+    # a # that starts a word: C#, a#b and the # of an address do not, nor does one right after a character of NO_TAG_AFTER
+    ('a tag', re.compile(r'(?<!%s)(?<!%s)(?<!#)#(?=\d*%s)%s+' % (OF_A_TAG, NO_TAG_AFTER, NOT_A_DIGIT, OF_A_TAG)), 'a tag goes in the header, under tags',
+     '\\#'),
     ('a link between notes that could not be read', re.compile(r'\[\['),
      'write it on one line, as [[note]] or [[note|text]], with no bracket inside', '\\[\\['),
 )

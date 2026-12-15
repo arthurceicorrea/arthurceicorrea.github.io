@@ -22,7 +22,9 @@ symbolic link among the articles; in the body, a
 footnote that would be dropped or changed, a block of code in a language Pygments does not know, an
 image without alternative text or that is not a file beside the note, a link to a note that is not
 published, and the rest of Obsidian's syntax (REFUSED, IMAGES_REFUSED), with a table of texts that
-look like that syntax and must pass (TEXT_NOT_SYNTAX). What the build writes for each of those: the
+look like that syntax and must pass (TEXT_NOT_SYNTAX), and one of the characters after which a # is
+no tag for Obsidian, each tried both ways: the # after it published as written, and a tag on the
+same line still refused (NO_TAG_AFTER). What the build writes for each of those: the
 footnotes, numbered and linked both ways, with whole addresses in the feed; code highlighted with
 classes and no style, its text unchanged; an image at the article's own address; a link between
 notes that leads to the slug of the note whose file it names. That the address
@@ -651,7 +653,8 @@ REFUSED = {
     'an HTML comment on its own lines': ('an-article.md', GOOD_HEADER + 'Text.\n\n<!--\nprivate\n-->\n', 'an HTML comment: <!-- (line 16 of the file)'),
     'a tag': ('an-article.md', GOOD_HEADER + 'Text with #tag here.\n', 'a tag: #tag (line 14 of the file)'),
     'a tag at the start': ('an-article.md', GOOD_HEADER + '#tag at the start\n', 'a tag: #tag (line 14 of the file)'),
-    'a tag in parentheses': ('an-article.md', GOOD_HEADER + 'A (#tag) in parentheses\n', 'a tag: #tag (line 14 of the file)'),
+    # [#tag] is a tag for Obsidian, checked there: the bracket is not the parenthesis
+    'a tag in brackets': ('an-article.md', GOOD_HEADER + 'A [#tag] in brackets\n', 'a tag: #tag (line 14 of the file)'),
     'a nested tag': ('an-article.md', GOOD_HEADER + 'Nested #a/b_c-d tag\n', 'a tag: #a/b_c-d (line 14 of the file)'),
     'a tag in emphasis': ('an-article.md', GOOD_HEADER + '*#tag*\n', 'a tag: #tag (line 14 of the file)'),
     'a tag after emphasis': ('an-article.md', GOOD_HEADER + '*a*#b\n', 'a tag: #b (line 14 of the file)'),
@@ -668,17 +671,17 @@ REFUSED = {
                                                        'a tag: #_private (line 14 of the file)'),
     'a tag after emphasis written with underscores': ('an-article.md', GOOD_HEADER + '_a_#b\n', 'a tag: #b (line 14 of the file)'),
     'a tag in emphasis written with underscores': ('an-article.md', GOOD_HEADER + '_#tag_\n', 'a tag: #tag (line 14 of the file)'),
-    'a tag after an address in quotation marks': ('an-article.md', GOOD_HEADER + 'See "https://example.org/"#tag here.\n', 'a tag: #tag (line 14 of the file)'),
+    # an address written as text ends at a quotation mark: what follows it is prose again
+    'a tag after an address in quotation marks and a parenthesis': ('an-article.md', GOOD_HEADER + 'See ("https://example.org/")#tag here.\n', 'a tag: #tag (line 14 of the file)'),
     'a tag after an address written as text': ('an-article.md', GOOD_HEADER + 'See https://example.org/page_(one)#part and a #tag here.\n',
                                                'a tag: #tag (line 14 of the file)'),
-    'a tag after a colon': ('an-article.md', GOOD_HEADER + 'key:#tag here\n', 'a tag: #tag (line 14 of the file)'),
-    'a tag after an equals sign': ('an-article.md', GOOD_HEADER + 'x=#tag\n', 'a tag: #tag (line 14 of the file)'),
+    # after a character that looks like one of NO_TAG_AFTER (ci/obsidian_syntax.py) and was not checked in Obsidian, a tag as before
     'a tag after a caret': ('an-article.md', GOOD_HEADER + 'a ^#tag\n', 'a tag: #tag (line 14 of the file)'),
     'a tag after a brace': ('an-article.md', GOOD_HEADER + 'a {#tag}\n', 'a tag: #tag (line 14 of the file)'),
-    'a tag after a bar': ('an-article.md', GOOD_HEADER + 'a|#tag\n', 'a tag: #tag (line 14 of the file)'),
     'a tag after a backtick that opens no code': ('an-article.md', GOOD_HEADER + 'a `#tag\n', 'a tag: #tag (line 14 of the file)'),
-    'a tag in curly quotation marks': ('an-article.md', GOOD_HEADER + 'A “#tag” here.\n', 'a tag: #tag (line 14 of the file)'),
-    'a tag after a dash': ('an-article.md', GOOD_HEADER + 'One—#tag\n', 'a tag: #tag (line 14 of the file)'),
+    'a tag after a curly quotation mark that closes': ('an-article.md', GOOD_HEADER + 'A ”#tag” here.\n', 'a tag: #tag (line 14 of the file)'),
+    'a tag in single curly quotation marks': ('an-article.md', GOOD_HEADER + 'A ‘#tag’ here.\n', 'a tag: #tag (line 14 of the file)'),
+    'a tag after an en dash': ('an-article.md', GOOD_HEADER + 'One–#tag\n', 'a tag: #tag (line 14 of the file)'),
     'a tag after a mark of the supplemental punctuation': ('an-article.md', GOOD_HEADER + 'One⸺#tag\n', 'a tag: #tag (line 14 of the file)'),
     'a tag after an address between < >': ('an-article.md', GOOD_HEADER + 'See <https://example.org/> and a #tag here.\n', 'a tag: #tag (line 14 of the file)'),
     'a comment after an address between < >': ('an-article.md', GOOD_HEADER + 'See <https://example.org/> and %%a private comment%% here.\n', 'a comment: %% (line 14 of the file)'),
@@ -806,6 +809,7 @@ TEXT_NOT_SYNTAX = [
     'Use === instead of ==.', 'if (a === b && c === d)', 'a ==b and c == d', 'A #*word* with asterisks, which are no character of a tag',
     'Fixed in issue #62.', '(see #62) and #63, #64!', 'a ==== b', 'See [[an-article|issue #62]] here.', 'Version #1.2 of it',
     'See https://en.wikipedia.org/wiki/Prudence_(virtue)#History for more.', 'An address with a query: https://example.org/a?b=#part there.',
+    '-#tag', '_#tag', '/#tag', 'é#tag', '»#tag', '¡#tag',  # the build takes each of these for a character of a word, and Obsidian reads no tag: checked there
 ]
 
 
@@ -838,6 +842,51 @@ def test_message_about_a_mark_says_how_to_write_it_as_text_where_it_is(tmp_path)
         assert load_one(tmp_path, header('title: A title', written) + 'Text.\n')[0].title == 'A #tag title', written
     in_alt = refusal(tmp_path, GOOD_HEADER + '![A ==big== chart](figure-one.png)\n', 'figure-one.png')
     assert in_alt.endswith('if the characters are the text, write \\=\\=') and 'in code' not in in_alt and 'emphasis' not in in_alt, in_alt
+
+
+# The characters right after which a # starts no tag for Obsidian, each checked there on 2026-12-14 (docs/ROADMAP.md, stage C),
+# written here again, and not read from ci/obsidian_syntax.py (NO_TAG_AFTER): a passage with a # after the character, and
+# how the build publishes it.
+NO_TAG_AFTER = {
+    'a parenthesis': ('A (#one) in parentheses', 'A (#one) in parentheses'),
+    'a quotation mark': ('A "#one" in quotation marks', 'A &quot;#one&quot; in quotation marks'),
+    'a curly quotation mark': ('A “#one” in curly ones', 'A “#one” in curly ones'),
+    'a dash': ('One—#one', 'One—#one'),
+    'a colon': ('key:#one', 'key:#one'),
+    'an equals sign': ('x=#one', 'x=#one'),
+    'a bar': ('a|#one', 'a|#one'),
+}
+# Where a tag is still one, on a line that has such a passage: the line, with {} for the passage.
+STILL_A_TAG = {'after white space': '{} and a #tag', 'at the start of the line': '#tag and {}', 'after a bracket': '{} and a [#tag]'}
+
+
+@pytest.mark.parametrize('character', list(NO_TAG_AFTER))
+def test_hash_after_a_character_obsidian_reads_no_tag_after_is_published_as_written(tmp_path, character):
+    passage, published = NO_TAG_AFTER[character]
+    found = load_one(tmp_path, GOOD_HEADER + passage + '\n')[0]
+    assert str(found.text) == '<p>%s</p>\n' % published, found.text
+
+
+@pytest.mark.parametrize('where', list(STILL_A_TAG))
+@pytest.mark.parametrize('character', list(NO_TAG_AFTER))
+def test_tag_is_still_refused_on_a_line_with_a_character_that_starts_none(tmp_path, character, where):
+    """The message names #tag: the #one right after the character was passed over, and the tag on the same line found."""
+    line = STILL_A_TAG[where].format(NO_TAG_AFTER[character][0])
+    assert 'src/articles/an-article.md: a tag: #tag (line 14 of the file)' in refusal(tmp_path, GOOD_HEADER + line + '\n'), line
+
+
+@pytest.mark.parametrize('character', list(NO_TAG_AFTER))
+def test_title_and_alternative_text_take_a_hash_as_the_body_does(tmp_path, character):
+    """The title and an alternative text are checked with the same list: the # after the character is the text there
+    too, and a tag after white space, on the same line, is refused as before."""
+    passage, published = NO_TAG_AFTER[character]
+    assert load_one(tmp_path, header('title: A title', "title: '%s'" % passage) + 'Text.\n')[0].title == passage
+    in_title = refusal(tmp_path, header('title: A title', "title: '%s and a #tag'" % passage) + 'Text.\n')
+    assert 'title: %s and a #tag: a tag: #tag;' % passage in in_title, in_title
+    shown = with_image(tmp_path, '![%s](figure-one.png)\n' % passage)[0]
+    assert str(shown.text) == '<p><img src="/en/articles/an-article/figure-one.png" alt="%s"></p>\n' % published, shown.text
+    in_alt = refusal(tmp_path, '![%s and a #tag](figure-one.png)\n' % passage, 'figure-one.png')  # with files, refusal() writes the header
+    assert '(line 14 of the file): in its alternative text, a tag: #tag;' in in_alt, in_alt
 
 
 def test_title_of_a_link_and_text_of_a_link_between_notes_are_published_as_written(tmp_path):
