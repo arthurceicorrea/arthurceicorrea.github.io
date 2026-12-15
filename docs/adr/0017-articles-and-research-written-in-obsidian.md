@@ -33,7 +33,7 @@ Stage C of the [roadmap](../ROADMAP.md) has the owner publish from Obsidian with
 
 - footnotes, from the footnote plugin of mdit-py-plugins, already pinned;
 - code highlighted at build time, with classes styled in the site's CSS (no `style=` attribute, [ADR 2](0002-content-security-policy-in-a-meta-tag-with-self.md));
-- images, served by the site itself, with alternative text required; the build refuses an image without it, or one that is not in the repository ([ADR 4](0004-no-third-party-resources-and-no-analytics.md));
+- images, served by the site itself, with alternative text required; the build refuses an image without it, or one that is not in the repository ([ADR 4](0004-no-third-party-resources-and-no-analytics.md)). The build reads the image's width and height from the file, so that the text does not move while the image loads, and refuses a file whose size cannot be trusted: a damaged one, one whose content is not what its name says, and one stored turned, which the browser would turn back (revised on 2026-12-15);
 - links between notes, `[[note]]` and `[[note|text]]`, converted into links to the article with that note's slug. A link to a note that is not published is refused, since it would lead nowhere.
 
 **The rest of Obsidian's syntax is refused, with the file and the line**: embeds, callouts, highlights, comments, block references and tags written in the body. Refusing is safer than passing it through as text: a comment (`%%…%%`) is usually something its author meant to keep private.
@@ -55,7 +55,7 @@ Stage C of the [roadmap](../ROADMAP.md) has the owner publish from Obsidian with
 ## Consequences
 
 - Writing is done in Obsidian; the repository receives files only from the importer, and a note stays private until its header says `publish: true`.
-- One package is added in stage C (PyYAML), and possibly one for highlighting, both pinned. The image processing that ADR 11 named as a reason to revisit the choice of a generator does not happen: images are copied as they are, and only their presence and alternative text are checked.
+- One package is added in stage C (PyYAML), and possibly one for highlighting, both pinned. The image processing that ADR 11 named as a reason to revisit the choice of a generator does not happen: images are copied as they are; the build checks their name, their alternative text and that the file is a whole PNG, JPEG or WebP, and reads its size, and it neither decodes nor changes them.
 - The two current articles are migrated to the YAML header in stage C, without changing address; the tests in `tests/published.txt` prove it.
 - A note that uses Obsidian syntax the site does not render is refused, and the owner rewrites that passage; the list of what is refused is in the importer and in the build, with a test for each.
 - Revisit this record when a text is to be translated (ADR 11's condition still holds), or when research needs a page of its own.
