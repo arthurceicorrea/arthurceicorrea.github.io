@@ -3,7 +3,7 @@
   "private": true,
   "description": "Lighthouse CI, installed only in the pipeline (npm ci --prefix ci/lighthouse); exact version, and Dependabot proposes the updates",
   "devDependencies": {
-    "@lhci/cli": "0.16.1"
+    "@lhci/cli": "0.17.0"
   },
   "overrides": {
     "@lhci/cli": {
