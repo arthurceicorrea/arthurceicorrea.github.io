@@ -5,7 +5,8 @@ DEFECTS is the table written in stage B of docs/ROADMAP.md, kept here as code on
 from 27 on, of their body, ADR 17; a row follows its line when the code moves to another module;
 rows 67 to 72 are defects of the build planted to see the rules the tests apply to a built page catch
 them on their own; rows 73 on are the rules that the reviews of the body found without a row, or added;
-rows 113 to 132 are the refusals older than stage C that had a test and no row). Each row is one
+rows 113 to 132 are the refusals older than stage C that had a test and no row, and rows 133 to 137
+prove the tests that came with them). Each row is one
 small, deliberate defect: the edits that plant it (a file, a text that must occur in it exactly once,
 and what replaces it; or a file deleted), whether the site must be built before the tests run, and
 the tests that must catch it. For each row, in turn,
@@ -509,6 +510,9 @@ DEFECTS = [
     defect('136', 'The summary of an article written into the feed without escaping',
            [(ARTICLES, "escape(a.summary['en']), escape(str(a.html)))", "a.summary['en'], escape(str(a.html)))")],
            [FEED_TEXTS], build=False),
+    defect('137', 'A test file left out of the test command of the Makefile: its tests never run there',
+           [('Makefile', 'tests/test_content.py tests/test_static.py tests/test_forged.py', 'tests/test_content.py tests/test_static.py')],
+           [CONTENT + 'test_every_test_file_is_in_the_test_command'], build=False),
 ]
 
 

@@ -1272,6 +1272,19 @@ def test_published_list_only_grows():
     assert not gone, 'tests/published.txt lost addresses that are published on main: %s; a published address never disappears' % gone
 
 
+# ---------- every test file runs ----------
+
+@pytest.mark.parametrize('name', ['Makefile', 'make.ps1', '.github/workflows/site.yml'])
+def test_every_test_file_is_in_the_test_command(name):
+    """A test file that no command names is never run, and says nothing: the test command of the Makefile, of make.ps1
+    and of the workflow each name every tests/test_*.py, and only files that exist."""
+    files = sorted('tests/' + f for f in os.listdir(os.path.join(helpers.REPO, 'tests')) if re.fullmatch(r'test_\w+\.py', f))
+    with open(os.path.join(helpers.REPO, name), encoding='utf-8') as f:
+        commands = [line for line in f if '-m pytest' in line]
+    named = sorted(test for line in commands for test in re.findall(r'tests/test_\w+\.py', line))
+    assert named == files, '%s: its test command runs %s; the test files in tests/ are %s' % (name, named, files)
+
+
 # ---------- the planted defects can still be planted (ci/defects.py) ----------
 
 import defects  # noqa: E402 -- ci/ is on the path above
