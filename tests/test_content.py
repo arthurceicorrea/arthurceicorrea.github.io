@@ -53,6 +53,7 @@ sys.path.insert(0, os.path.join(helpers.REPO, 'ci'))
 import articles
 import build
 import content as texts
+import parser
 
 CONTENT = os.path.join(helpers.REPO, 'src', 'content')
 # The site's address and the name of a footnote's way back, which the build hands to the articles: written here
@@ -747,6 +748,98 @@ REFUSED = {
     'a tag in the title': ('an-article.md', header('title: A title', 'title: "A #tag title"') + 'Text.\n', 'title: A #tag title: a tag: #tag'),
     'a highlight in the title': ('an-article.md', header('title: A title', 'title: "A ==big== title"') + 'Text.\n', 'title: A ==big== title: a highlight: ==big=='),
     'a link between notes in the title': ('an-article.md', header('title: A title', 'title: "A [[an-article]] title"') + 'Text.\n', 'title: A [[an-article]] title'),
+    # what Obsidian renders and the site does not (ADR 17, revised on 2026-12-15)
+    'a strikethrough': (
+        'an-article.md', GOOD_HEADER + 'One.\nA ~~strike~~ here.\n', 'a strikethrough: ~~ (line 15 of the file); the site has no strikethrough'),
+    'a strikethrough over two lines': ('an-article.md', GOOD_HEADER + 'One.\nA ~~strike\nhere~~.\n', 'a strikethrough: ~~ (line 15 of the file)'),
+    'a strikethrough around code': ('an-article.md', GOOD_HEADER + '~~`code`~~\n', 'a strikethrough: ~~ (line 14 of the file)'),
+    'two tildes with no pair': ('an-article.md', GOOD_HEADER + 'One ~~ two\n', 'a strikethrough: ~~ (line 14 of the file)'),
+    'a strikethrough with one tilde on each side': (
+        'an-article.md', GOOD_HEADER + 'One.\n\nA ~strike~ here.\n', 'a strikethrough: ~strike~ (line 16 of the file)'),
+    'a formula': ('an-article.md', GOOD_HEADER + 'One.\nAn $x^2$ formula.\n', 'a formula: $x^2$ (line 15 of the file); the site has no formulas'),
+    'a formula on lines of its own': ('an-article.md', GOOD_HEADER + 'Text.\n\n$$\nx\n$$\n', 'a formula: $$ (line 16 of the file)'),
+    'a formula with emphasis in it': ('an-article.md', GOOD_HEADER + 'The $a *b* c$ here.\n', 'a formula: $a …b… c$ (line 14 of the file)'),
+    'a formula in a footnote': ('an-article.md', GOOD_HEADER + 'T.[^1]\n\n[^1]: The $x$.\n', 'a formula: $x$ (line 16 of the file)'),
+    'two prices, which were not checked in Obsidian': (
+        'an-article.md', GOOD_HEADER + 'It cost $5 and then $10.\n', 'a formula: $5 and then $ (line 14 of the file)'),
+    'two prices in reais, which were not checked in Obsidian': (
+        'an-article.md', GOOD_HEADER + 'From R$ 50 to R$ 60.\n', 'a formula: $ 50 to R$ (line 14 of the file)'),
+    'an HTML tag': ('an-article.md', GOOD_HEADER + 'One.\nSome <b>bold</b>.\n', 'an HTML tag: <b> (line 15 of the file); the site publishes no HTML'),
+    'an HTML tag that runs a script': ('an-article.md', GOOD_HEADER + 'A <script>alert(1)</script> here.\n', 'an HTML tag: <script> (line 14 of the file)'),
+    'an HTML tag with a style and a handler': (
+        'an-article.md', GOOD_HEADER + 'Text.\n\nA <b style="x" onclick="y">bold</b>.\n', 'an HTML tag: <b style="x" onclick="y"> (line 16 of the file)'),
+    'an HTML tag on a line of its own': ('an-article.md', GOOD_HEADER + 'Text.\n\n<div>block</div>\n', 'an HTML tag: <div> (line 16 of the file)'),
+    'an HTML tag in the middle of a word': ('an-article.md', GOOD_HEADER + 'a<br>b\n', 'an HTML tag: <br> (line 14 of the file)'),
+    'an HTML tag that closes itself': ('an-article.md', GOOD_HEADER + 'a <br/> b\n', 'an HTML tag: <br/> (line 14 of the file)'),
+    'an HTML tag that only closes': ('an-article.md', GOOD_HEADER + '> Quoted.\n>\n> </b> alone\n', 'an HTML tag: </b> (line 16 of the file)'),
+    'an HTML tag with markup in its attribute': (
+        'an-article.md', GOOD_HEADER + '<a href="https://example.org/*a*">x</a>\n', 'an HTML tag: <a href="https://example.org/…a…"> (line 14 of the file)'),
+    'an HTML tag with a < in its attribute': ('an-article.md', GOOD_HEADER + 'See <a title="<">x here.\n', 'an HTML tag: <a title=" (line 14 of the file)'),
+    'an HTML tag never closed, at the start of a line': ('an-article.md', GOOD_HEADER + 'Text.\n<div\nmore.\n', 'an HTML tag: <div (line 15 of the file)'),
+    'a key written with an HTML tag': ('an-article.md', GOOD_HEADER + '- one\n- press <kbd>Ctrl</kbd>\n', 'an HTML tag: <kbd> (line 15 of the file)'),
+    'an instruction of another language': ('an-article.md', GOOD_HEADER + '<?php x ?>\n', 'an HTML tag: <? (line 14 of the file)'),
+    'a declaration of HTML': ('an-article.md', GOOD_HEADER + '<!DOCTYPE html>\n', 'an HTML tag: <!D (line 14 of the file)'),
+    'a section of XML': ('an-article.md', GOOD_HEADER + '<![CDATA[x]]>\n', 'an HTML tag: <![ (line 14 of the file)'),
+    'a comparison that is a tag for CommonMark': ('an-article.md', GOOD_HEADER + 'if a<b and b>c\n', 'an HTML tag: <b and b> (line 14 of the file)'),
+    'a type that is a tag for CommonMark': ('an-article.md', GOOD_HEADER + 'A List<String> here.\n', 'an HTML tag: <String> (line 14 of the file)'),
+    'a type that is no tag for CommonMark, and was not checked in Obsidian': (
+        'an-article.md', GOOD_HEADER + 'A Map<String, Integer> here.\n', 'an HTML tag: <String, Integer> (line 14 of the file)'),
+    'a table': (
+        'an-article.md', GOOD_HEADER + 'Text.\n\n| a | b |\n|---|---|\n| 1 | 2 |\n', 'a table: | a | b | |---|---| (line 16 of the file); the site has no tables'),
+    'a table without the outer bars': ('an-article.md', GOOD_HEADER + 'a | b\n--- | ---\n1 | 2\n', 'a table: a | b --- | --- (line 14 of the file)'),
+    'a table right under a line of text': ('an-article.md', GOOD_HEADER + 'One.\nTwo.\na | b\n:-- | --:\n', 'a table: a | b :-- | --: (line 16 of the file)'),
+    'a table in a quotation': ('an-article.md', GOOD_HEADER + '> Quoted.\n>\n> | a | b |\n> |---|---|\n', 'a table: | a | b | |---|---| (line 16 of the file)'),
+    'a table in a list': ('an-article.md', GOOD_HEADER + '- one\n- | a | b |\n  |---|---|\n', 'a table: | a | b | |---|---| (line 15 of the file)'),
+    'a table with a cell too many in its first line': (
+        'an-article.md', GOOD_HEADER + 'a | b | c\n---|---\n', 'a table: a | b | c ---|--- (line 14 of the file)'),
+    'a table of one column': ('an-article.md', GOOD_HEADER + '| a |\n|-|\n', 'a table: | a | |-| (line 14 of the file)'),
+    'a table of one column with a colon and no bar under it': ('an-article.md', GOOD_HEADER + 'a |\n:---\n', 'a table: a | :--- (line 14 of the file)'),
+    'a table of one column that the parser reads as a heading': ('an-article.md', GOOD_HEADER + 'One.\n\n| a\n---\n', 'a table: | a (line 16 of the file)'),
+    'a table of one column read as a heading, its bar at the end, under a line of text': (
+        'an-article.md', GOOD_HEADER + 'One.\na |\n---\n', 'a table: a | (line 15 of the file)'),
+    'a table with one dash for each column': ('an-article.md', GOOD_HEADER + 'a | b\n- | -\n1 | 2\n', 'a table: | - (line 15 of the file)'),
+    'a task to do': ('an-article.md', GOOD_HEADER + 'One.\n\n- [ ] to do\n', 'a task: [ ] (line 16 of the file); the site has no task lists'),
+    'a task that is done': ('an-article.md', GOOD_HEADER + '- one\n- [x] done\n', 'a task: [x] (line 15 of the file)'),
+    'a task in a numbered list': ('an-article.md', GOOD_HEADER + '1. [ ] to do\n', 'a task: [ ] (line 14 of the file)'),
+    'a task in a quotation': ('an-article.md', GOOD_HEADER + '> - [X] done\n', 'a task: [X] (line 14 of the file)'),
+    'a task with no text': ('an-article.md', GOOD_HEADER + '- [ ]\n', 'a task: [ ] (line 14 of the file)'),
+    'a task with a line under its text': ('an-article.md', GOOD_HEADER + '- [ ] to do\n  ---\n', 'a task: [ ] (line 14 of the file)'),
+    'a task with another mark, which was not checked in Obsidian': ('an-article.md', GOOD_HEADER + '- [-] other\n', 'a task: [-] (line 14 of the file)'),
+    'a task with no space after its mark, which was not checked in Obsidian': (
+        'an-article.md', GOOD_HEADER + '- [T]he author\n', 'a task: [T] (line 14 of the file)'),
+    'the definition of a link that nothing uses': (
+        'an-article.md', GOOD_HEADER + 'Text.\n\n[a]: https://example.org/\n', 'the definition of a reference link: [a]: (line 16 of the file); the site has no reference links'),
+    'a private comment written as a definition': (
+        'an-article.md', GOOD_HEADER + 'Text.\n\n[//]: # (a private comment)\n', 'the definition of a reference link: [//]: (line 16 of the file)'),
+    'a private comment written as a definition right under a line of text': (
+        'an-article.md', GOOD_HEADER + 'Text.\n[//]: # (a private comment)\n', 'the definition of a reference link: [//]: # (a private comment) (line 15 of the file)'),
+    'a definition that a link uses': (
+        'an-article.md', GOOD_HEADER + 'See [x][a].\n\n[a]: https://example.org/ "A title"\n', 'the definition of a reference link: [a]: (line 16 of the file)'),
+    'a definition in a quotation': (
+        'an-article.md', GOOD_HEADER + '> One.\n>\n> [a]: https://example.org/\n', 'the definition of a reference link: [a]: (line 16 of the file)'),
+    'a definition in a list': (
+        'an-article.md', GOOD_HEADER + '- One.\n\n  [a]: https://example.org/\n', 'the definition of a reference link: [a]: (line 16 of the file)'),
+    'a definition in a footnote': (
+        'an-article.md', GOOD_HEADER + 'T.[^1]\n\n[^1]: Note.\n\n    [a]: https://example.org/\n', 'the definition of a reference link: [a]: (line 18 of the file)'),
+    'a definition that is the whole body': (
+        'an-article.md', GOOD_HEADER + '[a]: https://example.org/\n', 'the definition of a reference link: [a]: (line 14 of the file)'),
+    'a definition over lines': (
+        'an-article.md', GOOD_HEADER + '[a\nb]:\nhttps://example.org/\n\nText.\n', 'the definition of a reference link: [a b]: (line 14 of the file)'),
+    'a name and one word, which is a definition': (
+        'an-article.md', GOOD_HEADER + '[Interviewer]: Why?\n\nText.\n', 'the definition of a reference link: [Interviewer]: (line 14 of the file)'),
+    'a definition that looks like a footnote': (
+        'an-article.md', GOOD_HEADER + 'T.[^not a note]\n\n[^not a note]: https://example.org/\n', 'the definition of a reference link: [^not a note]: (line 16 of the file)'),
+    'a link by its label, with no definition': (
+        'an-article.md', GOOD_HEADER + 'One.\nSee [text][label].\n', 'a reference link: [text][label] (line 15 of the file); the site has no reference links'),
+    'a link by its text, with no definition': ('an-article.md', GOOD_HEADER + 'See [text][] here.\n', 'a reference link: [text][] (line 14 of the file)'),
+    'an image by its label, with no definition': ('an-article.md', GOOD_HEADER + '![alt][img]\n', 'a reference link: ![alt][img] (line 14 of the file)'),
+    'a link by its label, with markup and brackets in its text': (
+        'an-article.md', GOOD_HEADER + '[see *this* [one]][label]\n', 'a reference link: [see …this… [one]][label] (line 14 of the file)'),
+    'two numbers in brackets, side by side': ('an-article.md', GOOD_HEADER + 'See [1][2].\n', 'a reference link: [1][2] (line 14 of the file)'),
+    'a strikethrough in the title': ('an-article.md', header('title: A title', 'title: "A ~~b~~ title"') + 'Text.\n', 'title: A ~~b~~ title: a strikethrough: ~~'),
+    'a formula in the title': ('an-article.md', header('title: A title', 'title: "A $x$ title"') + 'Text.\n', 'title: A $x$ title: a formula: $x$'),
+    'an HTML tag in the title': ('an-article.md', header('title: A title', 'title: "A <b>big</b> title"') + 'Text.\n', 'title: A <b>big</b> title: an HTML tag: <b>'),
+    'a reference link in the title': ('an-article.md', header('title: A title', 'title: "A [text][label] title"') + 'Text.\n', 'title: A [text][label] title: a reference link: [text][label]'),
 }
 
 
@@ -777,10 +870,14 @@ def test_build_refuses_more_than_two_articles_in_the_cv(tmp_path):
 
 
 def test_build_escapes_html_written_in_an_article(tmp_path):
-    found = load_one(tmp_path, GOOD_HEADER + 'A <script>alert(1)</script> and <b style="x" onclick="y">bold</b>.\n\n<div>block</div>\n')
-    html = str(found[0].html)
-    assert '<script' not in html and '<b ' not in html and '<div' not in html and '&lt;script&gt;' in html
+    """The build refuses an HTML tag (REFUSED), and behind that refusal the parser still escapes it ('html': False): the same
+    text, given to the parser alone, has no tag in it. What the build accepts with a < in it comes out escaped too."""
+    html = parser.markdown(BACK).render('A <script>alert(1)</script> and <b style="x" onclick="y">bold</b>.\n\n<div>block</div>\n')
+    assert '<script' not in html and '<b ' not in html and '<div' not in html and '&lt;script&gt;' in html and '&lt;div&gt;' in html, html
     assert 'onclick=' not in html.replace('onclick=&quot;', ''), 'an on…= attribute got into the HTML: %s' % html
+    found = load_one(tmp_path, header('title: A title', "title: 'A \\<b> title'") + 'A \\<b>bold\\</b>, &lt;i&gt; and a < b.\n')[0]
+    assert str(found.text) == '<p>A &lt;b&gt;bold&lt;/b&gt;, &lt;i&gt; and a &lt; b.</p>\n', found.text
+    assert str(found.title_html) == 'A &lt;b&gt; title' and found.title == 'A <b> title', found.title_html
 
 
 def test_braces_mark_only_a_passage_in_brackets_and_a_link_between_notes(tmp_path):
@@ -842,6 +939,92 @@ def test_message_about_a_mark_says_how_to_write_it_as_text_where_it_is(tmp_path)
         assert load_one(tmp_path, header('title: A title', written) + 'Text.\n')[0].title == 'A #tag title', written
     in_alt = refusal(tmp_path, GOOD_HEADER + '![A ==big== chart](figure-one.png)\n', 'figure-one.png')
     assert in_alt.endswith('if the characters are the text, write \\=\\=') and 'in code' not in in_alt and 'emphasis' not in in_alt, in_alt
+
+
+# What looks like a mark that Obsidian renders and the site does not, and is text: how the build publishes it.
+PUBLISHED_AS_WRITTEN = {
+    # the mark itself, not quite
+    'about ~5 and ~6': '<p>about ~5 and ~6</p>', 'cd ~/a and ~/b': '<p>cd ~/a and ~/b</p>', '~~~\na\n~~~': '<pre><code>a\n</code></pre>',
+    'It cost US$ 5.': '<p>It cost US$ 5.</p>', '$HOME': '<p>$HOME</p>', 'One $.\n\nAnother $.': '<p>One $.</p>\n<p>Another $.</p>',
+    'a < b and c > d': '<p>a &lt; b and c &gt; d</p>', 'x <3 y and 2 > 1': '<p>x &lt;3 y and 2 &gt; 1</p>', 'if a<b then': '<p>if a&lt;b then</p>',
+    'a <- b -> c': '<p>a &lt;- b -&gt; c</p>', 'if a<b and c == "d"': '<p>if a&lt;b and c == &quot;d&quot;</p>',
+    'a | b, a bar in a sentence': '<p>a | b, a bar in a sentence</p>', 'a | b\nc | d': '<p>a | b\nc | d</p>', '+---+---+': '<p>+---+---+</p>',
+    'a -- b | c': '<p>a -- b | c</p>', 'A | B\n---': '<h2>A | B</h2>', '## | a': '<h2>| a</h2>', '| one |\n\n---': '<p>| one |</p>\n<hr>',
+    '- [x](https://example.org/) a link': '<ul>\n<li><a href="https://example.org/">x</a> a link</li>\n</ul>',
+    '- [x]{lang=la} a passage': '<ul>\n<li><span lang="la">x</span> a passage</li>\n</ul>', '- [two] letters': '<ul>\n<li>[two] letters</li>\n</ul>',
+    '- [`x`] in code': '<ul>\n<li>[<code>x</code>] in code</li>\n</ul>', '[ ] in no list': '<p>[ ] in no list</p>',
+    '- one\n\n  [ ] its second paragraph': '<ul>\n<li>\n<p>one</p>\n<p>[ ] its second paragraph</p>\n</li>\n</ul>',
+    '[Interviewer]: Why do you ask?': '<p>[Interviewer]: Why do you ask?</p>', 'One.\n[Interviewer]: Why do you ask?': '<p>One.\n[Interviewer]: Why do you ask?</p>',
+    'x[0][1] and f(x)[0][1]': '<p>x[0][1] and f(x)[0][1]</p>', 'x[0][1][2]': '<p>x[0][1][2]</p>', 'A [text] here.': '<p>A [text] here.</p>',
+    # in code
+    '`~~a~~`, `$x$`, `<b>`, `|-|-|`, `[a][b]` and `[a]: b`':
+        '<p><code>~~a~~</code>, <code>$x$</code>, <code>&lt;b&gt;</code>, <code>|-|-|</code>, <code>[a][b]</code> and <code>[a]: b</code></p>',
+    '```\n~~a~~ $x$ <b>\n| a |\n|---|\n- [ ] [a][b]\n[a]: b\n```':
+        '<pre><code>~~a~~ $x$ &lt;b&gt;\n| a |\n|---|\n- [ ] [a][b]\n[a]: b\n</code></pre>',
+    'One.\n\n    [a]: https://example.org/': '<p>One.</p>\n<pre><code>[a]: https://example.org/\n</code></pre>',
+    # in an address
+    '<https://example.org/~~a~~/$x$>': '<p><a href="https://example.org/~~a~~/$x$">https://example.org/~~a~~/$x$</a></p>',
+    '[x](https://example.org/~~a~~/$x$?a|b)': '<p><a href="https://example.org/~~a~~/$x$?a%7Cb">x</a></p>',
+    'See https://example.org/~one/two as text.': '<p>See https://example.org/~one/two as text.</p>',
+    # with a backslash
+    '\\~\\~a\\~\\~ and \\~b\\~': '<p>~~a~~ and ~b~</p>', '\\$x\\$': '<p>$x$</p>', '\\<b>bold\\</b>': '<p>&lt;b&gt;bold&lt;/b&gt;</p>',
+    'a \\| b\n---\\|---': '<p>a | b\n---|---</p>', 'a \\|\n:---': '<p>a |\n:---</p>', '\\| a\n---': '<h2>| a</h2>',
+    '- \\[ ] to do': '<ul>\n<li>[ ] to do</li>\n</ul>', '\\[a\\]\\[b\\] and \\[a][b]': '<p>[a][b] and [a][b]</p>',
+    '\\[a\\]: https://example.org/': '<p>[a]: https://example.org/</p>',
+    # as an entity
+    '&#126;&#126;a&#126;&#126;': '<p>~~a~~</p>', '&#36;x&#36;': '<p>$x$</p>', '&lt;b&gt;': '<p>&lt;b&gt;</p>',
+    'a &#124; b\n---&#124;---': '<p>a | b\n---|---</p>', '- &#91; ] to do': '<ul>\n<li>[ ] to do</li>\n</ul>',
+    '&#91;a][b]': '<p>[a][b]</p>', '&#91;a]: https://example.org/': '<p>[a]: https://example.org/</p>',
+}
+
+
+@pytest.mark.parametrize('text', list(PUBLISHED_AS_WRITTEN))
+def test_text_that_only_looks_like_what_obsidian_renders_is_published_as_written(tmp_path, text):
+    found = load_one(tmp_path, GOOD_HEADER + text + '\n')[0]
+    assert str(found.text) == PUBLISHED_AS_WRITTEN[text] + '\n', found.text
+
+
+def test_passage_in_brackets_before_a_footnote_is_no_reference_link(tmp_path):
+    found = load_one(tmp_path, GOOD_HEADER + 'He wrote [sic][^1].\n\n[^1]: The note.\n')[0]
+    assert str(found.text).startswith('<p>He wrote [sic]<sup class="footnote-ref">'), found.text
+
+
+# Each mark of those, where it is refused; how its message says to write it; the text written so; and the text it publishes.
+WRITTEN_AS_TEXT = {
+    'two tildes': ('~~a~~', '\\~\\~', '\\~\\~a\\~\\~'),
+    'one tilde': ('~a~', '\\~', '\\~a\\~'),
+    'a formula': ('$a$', '\\$', '\\$a\\$'),
+    'an HTML tag': ('<b>a</b>', '\\<', '\\<b>a\\</b>'),
+    'a table': ('|-|-|', '\\| for each bar', '\\|-\\|-\\|'),
+    'a reference link': ('[a][b]', '\\[ and \\]', '\\[a\\]\\[b\\]'),
+    'a definition': ('[a]: b', '\\[ and \\]', '\\[a\\]: b'),
+}
+
+
+@pytest.mark.parametrize('mark', list(WRITTEN_AS_TEXT))
+def test_what_a_message_says_to_write_is_published_where_it_is_said(tmp_path, mark):
+    """In the body, in a title (without quotes, in single and in double quotes, where YAML takes a backslash for its own)
+    and in an alternative text: the mark is refused, the message says how to write its characters, and, written so, they are
+    published as the mark."""
+    text, says, written = WRITTEN_AS_TEXT[mark]
+    doubled = says.replace('\\', '\\\\')
+    in_body = refusal(tmp_path, GOOD_HEADER + 'One.\n\n%s\n' % text)
+    assert '(line 16 of the file); ' in in_body and in_body.endswith('; or, if the characters are the text, write %s or put them in code' % says), in_body
+    assert html_text(str(load_one(tmp_path, GOOD_HEADER + 'One.\n\n%s\n' % written)[0].text)) == '<p>One.</p>\n<p>%s</p>\n' % text
+    in_title = refusal(tmp_path, header('title: A title', "title: '%s'" % text) + 'Text.\n')
+    assert in_title.endswith('if the characters are the text, write %s, or %s in a title between double quotes' % (says, doubled)), in_title
+    for title in ('title: %s' % written, "title: '%s'" % written, 'title: "%s"' % written.replace('\\', '\\\\')):
+        if title == 'title: ' + written and ': ' in written:
+            continue  # YAML takes a title with a colon only in quotes
+        assert load_one(tmp_path, header('title: A title', title) + 'Text.\n')[0].title == text, title
+    in_alt = refusal(tmp_path, '![%s](figure-one.png)\n' % text, 'figure-one.png')
+    assert 'in its alternative text, ' in in_alt and in_alt.endswith('if the characters are the text, write %s' % says), in_alt
+    assert 'alt="%s"' % text in html_text(str(with_image(tmp_path, '![%s](figure-one.png)\n' % written)[0].text))
+
+
+def test_message_about_a_task_says_how_to_write_it_as_text(tmp_path):
+    said = refusal(tmp_path, GOOD_HEADER + '- [ ] to do\n')
+    assert said.endswith('the site has no task lists: write a plain list; or, if the characters are the text, write \\[ or put them in code'), said
 
 
 # The characters right after which a # starts no tag for Obsidian, each checked there on 2026-12-14 (docs/ROADMAP.md, stage C),
@@ -1032,6 +1215,13 @@ IMAGES_REFUSED = {
     'an undefined footnote in the alternative text': ('![a chart[^1]](figure-one.png)\n', [], 'in its alternative text, a footnote that is cited and not defined'),
     'a tag in the alternative text': ('![a chart of #devops](figure-one.png)\n', [], '(line 14 of the file): in its alternative text, a tag: #devops'),
     'a highlight in the alternative text': ('![a ==big== chart](figure-one.png)\n', [], 'in its alternative text, a highlight: ==big=='),
+    'a strikethrough in the alternative text': ('![a ~~big~~ chart](figure-one.png)\n', [], '(line 14 of the file): in its alternative text, a strikethrough: ~~'),
+    'a strikethrough with one tilde in the alternative text': ('![a ~big~ chart](figure-one.png)\n', [], '(line 14 of the file): in its alternative text, a strikethrough: ~big~'),
+    'a formula in the alternative text': ('![a $x$ chart](figure-one.png)\n', [], '(line 14 of the file): in its alternative text, a formula: $x$'),
+    'an HTML tag in the alternative text': ('![a <b>big</b> chart](figure-one.png)\n', [], '(line 14 of the file): in its alternative text, an HTML tag: <b>'),
+    'a reference link in the alternative text': ('![a [big][b] chart](figure-one.png)\n', [], '(line 14 of the file): in its alternative text, a reference link: [big][b]'),
+    'a table in the alternative text': ('![a | b\n---|---](figure-one.png)\n', [], 'in its alternative text, a table: a | b ---|---'),
+    'a definition in the alternative text': ('![a\n[b]: c\nd](figure-one.png)\n', [], 'in its alternative text, the definition of a reference link: [b]: c'),
     'a size as Obsidian writes it': ('![A figure|300](figure-one.png)\n', [],
                                      'image figure-one.png (line 14 of the file): its alternative text ends with a size, as Obsidian writes one (|300)'),
     'a width and a height as Obsidian writes them': ('![A figure|100x145](figure-one.png)\n', [], 'its alternative text ends with a size, as Obsidian writes one (|100x145)'),

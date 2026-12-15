@@ -1,7 +1,7 @@
 # 17. Articles and research written in Obsidian
 
 - Status: accepted
-- Date: 2026-12-11
+- Date: 2026-12-11, revised 2026-12-15
 - Supersedes, in part: [ADR 11](0011-articles-in-markdown-in-english-built-by-the-same-script.md) (the TOML header, the file name as the address, and images refused)
 - Related: [ADR 12](0012-proportionality-nothing-heavier-without-a-concrete-trigger.md), [ADR 15](0015-english-throughout-the-repository.md), [ADR 16](0016-content-that-comes-from-outside.md)
 
@@ -37,6 +37,8 @@ Stage C of the [roadmap](../ROADMAP.md) has the owner publish from Obsidian with
 - links between notes, `[[note]]` and `[[note|text]]`, converted into links to the article with that note's slug. A link to a note that is not published is refused, since it would lead nowhere.
 
 **The rest of Obsidian's syntax is refused, with the file and the line**: embeds, callouts, highlights, comments, block references and tags written in the body. Refusing is safer than passing it through as text: a comment (`%%…%%`) is usually something its author meant to keep private.
+
+**What Obsidian renders and the site does not is refused as well** (revised on 2026-12-15): strikethrough, a task list, a table, a formula and an HTML tag, which would be published as the characters they are written with; and reference links, though CommonMark has them, since a definition that no link uses is dropped without a word and a link without its definition is published as it is written. A link is written with its address, `[text](https://…)`. Raw HTML is still escaped, behind the refusal.
 
 **A note enters the repository only through the importer**, `ci/obsidian.py`, run on the owner's machine. It reads one publishing folder of the vault and nothing else, ignores every note without `publish: true`, runs the personal-data detector on what it copies, writes the files into `src/articles/` and opens a pull request. The pull request and the **Validate** check stay the only way to the site ([ADR 6](0006-one-pull-request-per-change-with-required-pipeline.md)).
 

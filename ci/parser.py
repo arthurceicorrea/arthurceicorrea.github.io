@@ -2,8 +2,8 @@
 
 Used by ci/body.py, which checks what was read, and by ci/articles.py. The body is Markdown
 (CommonMark), written as prose, with typographic quotes and dashes written directly. HTML written
-in the text comes out escaped: no article brings in <script>, style= or on…=, and the security
-policy holds with no exception.
+in the text is refused by ci/body.py, and behind that refusal it comes out escaped: no article
+brings in <script>, style= or on…=, and the security policy holds with no exception.
 
 Beyond CommonMark, the body has five things. The first is the language of a passage that is not in
 English, required by WCAG (3.1.2, language of parts): [Sapientis est ordinare]{lang=la} becomes
@@ -37,7 +37,9 @@ article's address in front, and so does an image. So the body is read once and w
 Two rules added to the parser only record, for the checks of ci/body.py: where each footnote is
 defined, before the plugin moves or drops it; and the plain text of each block, before the
 characters written with a backslash are merged into it. And the plugin's rule for ^[the note] is
-made to keep the line the note is written on (keep_lines), which no token says.
+made to keep the line the note is written on (keep_lines), which no token says. The definition of a
+reference link, [label]: address, which the parser takes out of the text without a word, leaves a
+token with its line: an option of the parser (inline_definitions), also for those checks.
 """
 import functools
 
@@ -64,7 +66,8 @@ def markdown(back):
     stay as text; and after a link between notes, which is recognised before the parser's own
     links. Code that names its language, highlighted. Footnotes, from the footnote plugin. back:
     the name of the link that leads from a note back to the text, with {n} for the note's number."""
-    md = MarkdownIt('commonmark', {'html': False, 'xhtmlOut': False, 'typographer': False, 'highlight': highlight})
+    md = MarkdownIt('commonmark', {'html': False, 'xhtmlOut': False, 'typographer': False, 'highlight': highlight,
+                                   'inline_definitions': True})
     md.inline.ruler.before('link', 'note_link', note_link)
     md.use(attrs_plugin, after=('span_close', 'notelink'), spans=True).use(footnote_plugin)
     keep_braces(md)
