@@ -291,9 +291,11 @@ def note_reference(self, tokens, idx, options, env):
 
 def note_way_back(back):
     """The render rule for the link from a footnote back to where it is cited, as the plugin writes
-    it, with a name: the arrow alone says nothing to whoever does not see the page."""
+    it, with a name, since the arrow alone says nothing to whoever does not see the page; and with
+    another arrow: EB Garamond has ↑ (U+2191) and not the plugin's U+21A9, which each system would draw with a
+    font of its own, or not at all."""
     def rule(self, tokens, idx, options, env):
         number = note_number(tokens[idx])
-        return ' <a href="%s#fnref%s" class="footnote-backref" aria-label="%s">\u21a9\ufe0e</a>' % (
+        return ' <a href="%s#fnref%s" class="footnote-backref" aria-label="%s">\u2191</a>' % (
             escapeHtml(env['page']), number, escapeHtml(back.replace('{n}', number)))
     return rule

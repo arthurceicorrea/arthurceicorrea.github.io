@@ -1486,6 +1486,20 @@ def test_code_is_highlighted_with_classes_and_nothing_else(tmp_path):
     assert 'style=' not in str(found.html) and str(found.html) == str(found.text), 'the feed carries the same code, with no style='
 
 
+def test_stylesheet_colours_the_classes_pygments_writes():
+    """A class the stylesheet names and Pygments does not write would colour nothing; and a comment, a keyword or a
+    string of a kind the stylesheet forgot would look like the text around it."""
+    from pygments.token import STANDARD_TYPES, Comment, Keyword, String
+    with open(os.path.join(helpers.REPO, 'src', 'css', 'components.css'), encoding='utf-8') as f:
+        rules = re.findall(r'\.post\s+\.prose\s+pre\s+((?::is\(|\.)[^{]*)\{', f.read())
+    coloured = set(re.findall(r'\.(\w+)', ' '.join(rules)))
+    unknown = coloured - set(STANDARD_TYPES.values())
+    families = {name for token, name in STANDARD_TYPES.items() if token in Comment or token in Keyword or token in String}
+    assert coloured and not unknown and not families - coloured, \
+        'src/css/components.css: classes Pygments does not have: %s; classes of a comment, a keyword or a string without a rule: %s' % (
+            sorted(unknown), sorted(families - coloured))
+
+
 @pytest.mark.parametrize('language', ['python', 'js', 'html', 'css', 'bash', 'powershell', 'yaml', 'toml', 'json', 'c++', 'text', 'console', 'diff', 'Python'])
 def test_highlighted_code_is_the_code_as_written(tmp_path, language):
     code = '\n<a href="x">&amp; %% == ^id #tag [[note]]</a>\n  two  spaces, a tab\tand \'quotes\' "double"\n\n'
@@ -1531,9 +1545,9 @@ def test_footnotes_are_numbered_and_linked_both_ways(tmp_path):
     assert ('<p>One.<sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup> Two.<sup class="footnote-ref"><a href="#fn2" id="fnref2">[2]</a></sup>'
             ' Three.<sup class="footnote-ref"><a href="#fn1" id="fnref1:1">[1:1]</a></sup></p>\n') in page, 'the references: %s' % page
     assert ('<li id="fn1" class="footnote-item"><p>The <em>note</em>.</p>\n<p>Its second paragraph. '
-            '<a href="#fnref1" class="footnote-backref" aria-label="Back to reference 1">\u21a9\ufe0e</a> '
-            '<a href="#fnref1:1" class="footnote-backref" aria-label="Back to reference 1:1">\u21a9\ufe0e</a></p>\n</li>\n'
-            '<li id="fn2" class="footnote-item"><p>An inline one. <a href="#fnref2" class="footnote-backref" aria-label="Back to reference 2">\u21a9\ufe0e</a></p>\n</li>\n') in page, \
+            '<a href="#fnref1" class="footnote-backref" aria-label="Back to reference 1">\u2191</a> '
+            '<a href="#fnref1:1" class="footnote-backref" aria-label="Back to reference 1:1">\u2191</a></p>\n</li>\n'
+            '<li id="fn2" class="footnote-item"><p>An inline one. <a href="#fnref2" class="footnote-backref" aria-label="Back to reference 2">\u2191</a></p>\n</li>\n') in page, \
         'the notes: %s' % page
 
 

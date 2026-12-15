@@ -1328,7 +1328,7 @@ def test_body_marks_only_languages(name):
 SITE, HERE = 'https://arthurceicorrea.dev/', '/en/articles/an-article/'
 NOTE = '<sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup>'
 NOTES = '<section class="footnotes"><ol class="footnotes-list"><li id="fn1" class="footnote-item"><p>A note. %s</p></li></ol></section>'
-BACK = '<a href="#fnref1" class="footnote-backref" aria-label="Back to reference 1">\u21a9\ufe0e</a>'
+BACK = '<a href="#fnref1" class="footnote-backref" aria-label="Back to reference 1">\u2191</a>'
 # what the build writes: a link, a marked passage, a link between notes with its language, an image, highlighted code,
 # a footnote cited twice, a heading of each level, a line break and a link with a title
 GOOD_BODY = ('<p>A <a href="https://example.org/">link</a>, <span lang="la">Deo gratias</span>, '
@@ -1338,7 +1338,7 @@ GOOD_BODY = ('<p>A <a href="https://example.org/">link</a>, <span lang="la">Deo 
              '<h2>Two</h2>\n<h3>Three</h3>\n<h4>Four</h4>\n<h5>Five</h5>\n<h6>Six</h6>\n'
              '<p>A line<br>\nand another, with <a href="https://example.org/" title="A title">a link that has a title</a>.</p>\n'
              '<hr class="footnotes-sep">\n'
-             + NOTES % (BACK + ' <a href="#fnref1:1" class="footnote-backref" aria-label="Back to reference 1:1">\u21a9\ufe0e</a>'))
+             + NOTES % (BACK + ' <a href="#fnref1:1" class="footnote-backref" aria-label="Back to reference 1:1">\u2191</a>'))
 # (the rule, a body that breaks it, what the rule must say)
 BAD_BODIES = {
     'an http link': ('link', '<p><a href="http://example.org/">x</a></p>', 'a link in the body is https'),
