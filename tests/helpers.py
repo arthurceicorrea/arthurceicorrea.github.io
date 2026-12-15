@@ -52,6 +52,7 @@ ALLOWED_EXTERNAL = (
     'https://github.com/arthurceicorrea',
     'https://www.linkedin.com/in/arthurceicorrea/',
     'https://github.com/CodeSquad-FIAP/Frio-Solidario-Global-Solution',
+    'https://github.com/CodeSquad-FIAP/SellOutEasyTrack',
     'https://github.com/CodeSquad-FIAP/VinheriaAgnello',
     # articles that also came out on LinkedIn (the linkedin field in an article's header)
     'https://www.linkedin.com/pulse/',

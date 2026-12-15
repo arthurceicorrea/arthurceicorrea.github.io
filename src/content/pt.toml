@@ -135,7 +135,7 @@ title = "SellOut EasyTrack"
 meta = "2º lugar no FIAP Challenge 2025 (Asteria), com a equipe CodeSquad"
 summary = "Aplicação desktop de gestão de vendas, em que desenvolvi principalmente a lógica central do back-end."
 stack = "Java 11, Maven, MySQL, FlatLaf, JUnit, R (análise)."
-repo = "https://github.com/arthurceicorrea/SellOutEasyTrack"
+repo = "https://github.com/CodeSquad-FIAP/SellOutEasyTrack"
 problem = "Aplicação desktop de gestão de vendas, desenvolvida para o FIAP Challenge 2025."
 role = "Desenvolvi principalmente a lógica central do back-end."
 
