@@ -10,7 +10,8 @@ prove the tests that came with them; rows 138 to 140 are the refusals that harde
 collection; rows 141 and 142 keep the # that Obsidian reads as no tag to the characters checked there;
 rows 143 to 151 are what Obsidian renders and the site does not, refused, and rows 154 to 162 keep that to
 what Obsidian was checked to render; 152 and 153 planted two refusals that the same check took out;
-rows 163 on are the size of an image, read from its file, and the look of the body).
+rows 163 on are the size of an image, read from its file, and the look of the body; rows 188 to 190, the
+recipe of the fonts).
 Each row is one
 small, deliberate defect: the edits that plant it (a file, a text that must occur in it exactly once,
 and what replaces it; or a file deleted), whether the site must be built before the tests run, and
@@ -678,6 +679,16 @@ DEFECTS = [
     defect('187', 'Text set in Cinzel in a footnote',
            [(STYLES, '    font-size: 0.9em;\n    line-height: 1.55;\n', '    font-family: var(--cinzel);\n    font-size: 0.9em;\n    line-height: 1.55;\n')],
            [BROWSER + 'test_every_character_outside_code_is_in_the_sites_fonts'], build=False),
+    defect('188', 'A font in the repository without its row in the recipe',
+           [('ci/fonts.py', "    copy('src/fonts/atkinson-hyperlegible-next-600.woff2', 'Atkinson Hyperlegible Next SemiBold',\n"
+             "         '4ab00275cc496a478fce7baafe89ed44af875acf57655dfd1183ff22bd23829a'),\n", '')],
+           [CONTENT + 'test_every_font_file_has_its_row_in_the_recipe'], build=False),
+    defect('189', 'A font replaced by another, with the recipe of the old one',
+           [('ci/fonts.py', "'2026-11-16T06:12:22Z',\n        '268d1f7a", "'2026-11-16T06:12:22Z',\n        '368d1f7a")],
+           [CONTENT + 'test_every_font_file_has_its_row_in_the_recipe'], build=False),
+    defect('190', 'An original of the fonts taken from a branch, which moves',
+           [('ci/fonts.py', "GOOGLE + '45071f07c63e863a539442ef3562b71ab1f147a6/", "GOOGLE + 'main/")],
+           [CONTENT + 'test_every_original_of_the_fonts_is_pinned'], build=False),
 ]
 
 

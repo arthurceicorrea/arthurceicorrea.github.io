@@ -22,11 +22,10 @@ symbolic link among the articles; in the body, a
 footnote that would be dropped or changed, a block of code in a language Pygments does not know, an
 image without alternative text, or that is not a file beside the note, or whose file is damaged, is
 not what its name says or is stored turned (FILES_REFUSED), a text that opens with what cannot be a
-drop cap, a link to a note that is not
-published, and the rest of Obsidian's syntax (REFUSED, IMAGES_REFUSED), with a table of texts that
-look like that syntax and must pass (TEXT_NOT_SYNTAX), and one of the characters after which a # is
-no tag for Obsidian, each tried both ways: the # after it published as written, and a tag on the
-same line still refused (NO_TAG_AFTER). What the build writes for each of those: the
+drop cap, a link to a note that is not published, and the rest of Obsidian's syntax (REFUSED,
+IMAGES_REFUSED), with a table of texts that look like that syntax and must pass (TEXT_NOT_SYNTAX), and
+one of the characters after which a # is no tag for Obsidian, each tried both ways: the # after it
+published as written, and a tag on the same line still refused (NO_TAG_AFTER). What the build writes for each of those: the
 footnotes, numbered and linked both ways, with whole addresses in the feed; code highlighted with
 classes and no style, its text unchanged; an image at the article's own address, with the width and
 the height of its file, in a <figure> when it is alone in its paragraph; a link between
@@ -35,12 +34,14 @@ comes from the slug field, whatever the file's name, and that the page of an art
 also published on LinkedIn carries the line "Originally published on LinkedIn". Finally, that a
 quotation opening the text becomes the epigraph, with its source, and that the reading time is the
 number of words divided by 230, rounded up. And that each planted defect of ci/defects.py can still be planted:
-its texts occur exactly once in their files, and the tests that must catch it exist.
+its texts occur exactly once in their files, and the tests that must catch it exist. And that each font
+file has its row, with its SHA-256, in the recipe of the fonts (ci/fonts.py).
 
 Usage: python -m pytest tests/test_content.py
 """
 import copy
 import datetime
+import hashlib
 import os
 import re
 import shutil
@@ -57,6 +58,7 @@ sys.path.insert(0, os.path.join(helpers.REPO, 'ci'))
 import articles
 import build
 import content as texts
+import fonts
 import parser
 
 CONTENT = os.path.join(helpers.REPO, 'src', 'content')
@@ -1751,6 +1753,29 @@ def test_every_test_file_is_in_the_test_command(name):
         commands = [line for line in f if '-m pytest' in line]
     named = sorted(test for line in commands for test in re.findall(r'tests/test_\w+\.py', line))
     assert named == files, '%s: its test command runs %s; the test files in tests/ are %s' % (name, named, files)
+
+
+# ---------- the recipe of the fonts (ci/fonts.py) ----------
+
+def test_every_font_file_has_its_row_in_the_recipe():
+    """A font replaced, or added, without saying where it comes from fails here. Making the fonts again needs the network
+    and fontTools, so it is done by hand (ci/fonts.py)."""
+    rows = {row.file: row.sha256 for row in fonts.FONTS}
+    files = {}
+    for folder in ('static/fonts', 'src/fonts'):
+        for name in os.listdir(os.path.join(helpers.REPO, folder)):
+            if not name.startswith('OFL-'):
+                with open(os.path.join(helpers.REPO, folder, name), 'rb') as f:
+                    files['%s/%s' % (folder, name)] = hashlib.sha256(f.read()).hexdigest()
+    assert len(rows) == len(fonts.FONTS) and rows == files, 'ci/fonts.py: without a row, or with the SHA-256 of another file: %s; rows without a file: %s' % (
+        sorted(name for name in files if rows.get(name) != files[name]), sorted(set(rows) - set(files)))
+
+
+def test_every_original_of_the_fonts_is_pinned():
+    """By the commit in its address and by the SHA-256 of the file; and every one is used by a row."""
+    loose = [name for name, (url, sha256) in fonts.SOURCES.items()
+             if not re.match(r'https://raw\.githubusercontent\.com/[\w-]+/[\w-]+/[0-9a-f]{40}/', url) or not re.fullmatch(r'[0-9a-f]{64}', sha256)]
+    assert not loose and {row.source for row in fonts.FONTS} == set(fonts.SOURCES), 'ci/fonts.py: originals without a commit or a SHA-256: %s' % loose
 
 
 # ---------- the planted defects can still be planted (ci/defects.py) ----------
