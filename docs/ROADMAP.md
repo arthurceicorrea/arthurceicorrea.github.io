@@ -24,6 +24,9 @@ Ideas not yet triaged, one per line: date, idea, origin.
 
 - 2026-12-14: the published article `built-like-a-production-system` still says the plan it links to, `docs/PLAN.md`, is "(in Portuguese)"; it has been in English since 2026-12-10 (ADR 15). From the pull request that pointed the README's decisions to the ADR index.
 - 2026-12-14: the ADR index, `docs/adr/README.md`, says only that a decision that changes gets a new record; it does not say when a record is revised in place and marked "revised", as ADRs 2 and 18 are. From the pull request that reworded ADR 18's trigger for a package.
+- 2026-12-14: two refusals added in stage C have a test and no row in `ci/defects.py`: a header that is not a table of fields, and the items of `tags` checked one by one (both in `ci/header.py`). From the recount of small pull request D of stage C, which took only the refusals older than the stage.
+- 2026-12-14: HTML written in an article comes out escaped (`'html': False`, in `ci/parser.py`), with a test and no row in `ci/defects.py`; it is an escape, not a refusal, so the recount left it out. From small pull request D of stage C.
+- 2026-12-14: the case "no header" of `test_build_refuses_a_bad_article` asks the message only for the word "header", which the message of the next refusal also has; with the first refusal taken out it still passes, and only the case of the TOML header catches row 113. From small pull request D of stage C.
 
 ## Queue
 
