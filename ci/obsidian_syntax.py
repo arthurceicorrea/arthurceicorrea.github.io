@@ -16,6 +16,12 @@ reference (^id at the end of a line), a tag written in the body (#tag) and the s
 (![text|300](figure.png)). A comment is usually meant to stay private, and each of the others
 would be published as the characters it is written with.
 
+So is what Obsidian renders and the site does not (ADR 17, revised on 2026-12-15): a strikethrough
+(~~text~~), a formula ($x^2$ and $$), an HTML tag, a table, a task (- [ ] text) and a reference link
+([text][label], with [label]: address on a line of its own). CommonMark has the last one, and drops
+without a word a definition that no link uses, such as [//]: # (a private comment): the site takes
+only links written with their address.
+
 The principle: where Obsidian reads a passage as its own syntax, or might, the build refuses it,
 and the message says how to write the same characters as text: with a backslash before the mark
 (\\#tag, \\%\\%, \\=\\=, \\^id, \\[\\[), or in code. So the patterns of REFUSED are not looked for
@@ -26,6 +32,15 @@ one for Obsidian, keeps its # as well (in_prose).
 
 A # right after one of the characters of NO_TAG_AFTER starts no tag: each of them was checked in
 Obsidian, which reads none there, so the # is text here as well.
+
+Four of the marks were not checked in Obsidian in every form, and are refused in all of them: one ~
+on each side of a word, any two $ in a block (two prices among them), any one character between the
+brackets that open an item of a list, and any < right before a letter with a > after it.
+
+Three things are not found by a pattern of REFUSED alone, and ci/body.py looks for them where it
+reads the blocks: a task (TASK), which is one only at the start of an item of a list; a definition
+(DEFINITION), of which the parser leaves no text but a token; and a table of one column whose line
+of dashes has no bar (ONE_COLUMN), which the parser reads as a heading.
 
 This module only recognises: it raises nothing and writes no HTML. ci/body.py writes the message,
 with the file and the line.
@@ -58,6 +73,28 @@ ADDRESS = re.compile(r'https?://[^\s\x00"<>\\^`{|}\[\]]+')
 # The size Obsidian lets an image have, at the end of its alternative text: ![text|300](figure.png)
 # and ![text|100x145](figure.png).
 IMAGE_SIZE = re.compile(r'\|\s*\d+(?:\s*x\s*\d+)?\s*$')
+# The line of a table that has the dashes, |---|---| or --- | ---, and the line before it, which is
+# the table's first; or a line with a bar and, under it, a single column's :--- or ---:. The number
+# of cells is not compared: a table with a cell missing is refused too.
+TABLE = ('a table', re.compile(r'^(?:[^\n]*\n)?[^\S\n]*(?=[^\n]*\|)\|?[^\S\n]*:?-+:?[^\S\n]*(?:\|[^\S\n]*:?-+:?[^\S\n]*)*\|?[^\S\n]*$'
+                               r'|^[^\n]*\|[^\n]*\n[^\S\n]*(?::-+:?|-+:)[^\S\n]*$', flags=re.M),
+         'the site has no tables: write a list, or sentences', '\\| for each bar')
+# The text of a heading over a line of --- that Obsidian might read as a table of one column: its
+# last line starts or ends with a bar.
+ONE_COLUMN = re.compile(r'(?:^|\n)[^\S\n]*\|[^\n]*\Z|\|[^\S\n]*\Z')
+# The mark that makes an item of a list a task, at its start: - [ ] text, - [x] text. Any character
+# between the brackets, but not a HOLE: [`x`] is code in brackets.
+TASK = ('a task', re.compile(r'\[[^\[\]\n\x00]\]'), 'the site has no task lists: write a plain list', '\\[')
+# What to do about a reference link, and how its brackets are written where they are the text: each
+# of them, since in an alternative text a ] would close the text.
+WITH_ITS_ADDRESS = 'the site has no reference links: write the address where the link is, as in [text](https://example.org/)'
+BRACKETS = '\\[ and \\]'
+# [label]: address, with a title or without, on one line. The parser reads it as a definition only
+# where a paragraph could start, and drops it; right under a line of text it is text for the parser,
+# and would be published. [Name]: and a sentence is no definition in either place.
+DEFINITION = ('the definition of a reference link',
+              re.compile(r'''^\[(?!\^)[^\[\]]+\]:[^\S\n]*\S+(?:[^\S\n]+(?:"[^"\n]*"|'[^'\n]*'|\([^()\n]*\)))?[^\S\n]*$''', flags=re.M),
+              WITH_ITS_ADDRESS + ', and delete this line', BRACKETS)
 # What is refused in a block's plain text: what it is, its pattern, what to do about it in the
 # body, and how its characters are written where they are the text.
 REFUSED = (
@@ -74,6 +111,22 @@ REFUSED = (
      '\\#'),
     ('a link between notes that could not be read', re.compile(r'\[\['),
      'write it on one line, as [[note]] or [[note|text]], with no bracket inside', '\\[\\['),
+    # ~~ anywhere, with a pair or without, since prose has no use for it
+    ('a strikethrough', re.compile(r'~~'), 'the site has no strikethrough: delete the passage, or rewrite the sentence', '\\~\\~'),
+    # one ~ on each side, next to the text: "about ~5 and ~6" has a space before the second
+    ('a strikethrough', re.compile(r'(?<!~)~(?=[^\s~])[\s\S]*?(?<=[^\s~])~(?!~)'),
+     'the site has no strikethrough: delete the passage, or rewrite the sentence', '\\~'),
+    ('a formula', re.compile(r'\$[\s\S]*?\$'), 'the site has no formulas: write it in words, or in code', '\\$'),
+    # a < right before a letter, with a > after it: wider than CommonMark, for which <String, Integer> is
+    # no tag; one whose attribute has a < or a code span in it; one that a line starts with, closed or not
+    ('an HTML tag', re.compile(r'''<(?:/?[A-Za-z][^<>]*(?:>|[\w:.\x00-]\s*=\s*["'])|\?|![A-Za-z\[])|^</?[A-Za-z][A-Za-z0-9-]*(?=\s|$)''', flags=re.M),
+     'the site publishes no HTML: write it in Markdown, or take it out', '\\<'),
+    TABLE,
+    DEFINITION,
+    # [text][label], [text][] and ![text][label]; not right after a letter, a digit, a ) or a ]: x[0][1] is text.
+    # Neither bracket is that of a footnote, [^1]
+    ('a reference link', re.compile(r'(?<![\w)\]])!?(?<![\w)\]]!)\[(?!\^)(?:[^\[\]]|\[[^\[\]]*\])*\]\[(?!\^)[^\[\]]*\]'),
+     WITH_ITS_ADDRESS + ', or an image as ![what it shows](figure-name.png)', BRACKETS),
 )
 
 

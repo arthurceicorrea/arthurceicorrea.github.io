@@ -7,7 +7,8 @@ rows 67 to 72 are defects of the build planted to see the rules the tests apply 
 them on their own; rows 73 on are the rules that the reviews of the body found without a row, or added;
 rows 113 to 132 are the refusals older than stage C that had a test and no row, and rows 133 to 137
 prove the tests that came with them; rows 138 to 140 are the refusals that hardened the header and the
-collection; rows 141 and 142 keep the # that Obsidian reads as no tag to the characters checked there).
+collection; rows 141 and 142 keep the # that Obsidian reads as no tag to the characters checked there;
+rows 143 to 153 are what Obsidian renders and the site does not, refused).
 Each row is one
 small, deliberate defect: the edits that plant it (a file, a text that must occur in it exactly once,
 and what replaces it; or a file deleted), whether the site must be built before the tests run, and
@@ -227,7 +228,7 @@ DEFECTS = [
            [(BODY, "    if link.meta['embed']:\n", '    if False:\n')],
            [REFUSED_ARTICLE], build=False),
     defect('50', 'A callout published as a quotation that starts with [!note]',
-           [(BODY, "opens_a_quotation(tokens, i) and CALLOUT.match(token.meta['plain']):", 'False:')],
+           [(BODY, "opens(tokens, i, 'blockquote_open') and CALLOUT.match(token.meta['plain']):", 'False:')],
            [REFUSED_ARTICLE], build=False),
     defect('51', 'A highlight published as ==text==',
            [(OBSIDIAN, "re.compile(r'={2,}(?=[^\\s=])[\\s\\S]*?(?<=[^\\s=])={2,}')", "re.compile(r'(?!)')")],
@@ -533,6 +534,41 @@ DEFECTS = [
     defect('142', 'The characters after which a # is text widened to those that look like them: a tag after [, ”, ‘, –, {, ^, a backtick or ⸺ published',
            [(OBSIDIAN, '''NO_TAG_AFTER = r'[("“—:=|]'\n''', '''NO_TAG_AFTER = r'[("“—:=|\\[”‘–{^`⸺]'\n''')],
            [REFUSED_ARTICLE, CONTENT + 'test_tag_is_still_refused_on_a_line_with_a_character_that_starts_none'], build=False),
+    # what Obsidian renders and the site does not (ADR 17, revised on 2026-12-15): one row for each refusal, and one for what is text
+    defect('143', 'A strikethrough published as ~~text~~',
+           [(OBSIDIAN, "re.compile(r'~~')", "re.compile(r'(?!)')")],
+           [REFUSED_ARTICLE, REFUSED_IMAGE], build=False),
+    defect('144', 'A formula published as $x^2$',
+           [(OBSIDIAN, "re.compile(r'\\$[\\s\\S]*?\\$')", "re.compile(r'(?!)')")],
+           [REFUSED_ARTICLE, REFUSED_IMAGE], build=False),
+    defect('145', 'An HTML tag published as text',
+           [(OBSIDIAN, 're.compile(r\'\'\'<(?:/?[A-Za-z][^<>]*(?:>|[\\w:.\\x00-]\\s*=\\s*["\'])|\\?|![A-Za-z\\[])|^</?[A-Za-z][A-Za-z0-9-]*(?=\\s|$)\'\'\', flags=re.M)',
+             "re.compile(r'(?!)')")],
+           [REFUSED_ARTICLE, REFUSED_IMAGE], build=False),
+    defect('146', 'A table published as lines of text with bars',
+           [(OBSIDIAN, '    TABLE,\n', '')],
+           [REFUSED_ARTICLE, REFUSED_IMAGE], build=False),
+    defect('147', 'A task published as an item that starts with [ ]',
+           [(BODY, '    if task:\n', '    if False:\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('148', 'The definition of a reference link left out of the page without a word',
+           [(BODY, "    if token.type == 'definition':\n", '    if False:\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('149', 'A definition right under a line of text published, the private comment in it too',
+           [(OBSIDIAN, '    DEFINITION,\n', '')],
+           [REFUSED_ARTICLE, REFUSED_IMAGE], build=False),
+    defect('150', 'A link by its label, with no definition, published as [text][label]',
+           [(OBSIDIAN, "re.compile(r'(?<![\\w)\\]])!?(?<![\\w)\\]]!)\\[(?!\\^)(?:[^\\[\\]]|\\[[^\\[\\]]*\\])*\\]\\[(?!\\^)[^\\[\\]]*\\]')", "re.compile(r'(?!)')")],
+           [REFUSED_ARTICLE, REFUSED_IMAGE], build=False),
+    defect('151', 'Two numbers in brackets after a name, x[0][1], refused as a reference link',
+           [(OBSIDIAN, '(?<![\\w)\\]])!?(?<![\\w)\\]]!)\\[(?!\\^)', '!?\\[(?!\\^)')],
+           [CONTENT + 'test_text_that_only_looks_like_what_obsidian_renders_is_published_as_written'], build=False),
+    defect('152', 'A strikethrough with one ~ on each side published',
+           [(OBSIDIAN, "re.compile(r'(?<!~)~(?=[^\\s~])[\\s\\S]*?(?<=[^\\s~])~(?!~)')", "re.compile(r'(?!)')")],
+           [REFUSED_ARTICLE, REFUSED_IMAGE], build=False),
+    defect('153', 'A table of one column that the parser reads as a heading published as one',
+           [(BODY, "ONE_COLUMN.search(token.meta['plain'])", 'False')],
+           [REFUSED_ARTICLE], build=False),
 ]
 
 

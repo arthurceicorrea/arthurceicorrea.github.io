@@ -33,7 +33,8 @@ inside a quotation or a list, one inside the text of a link; and markup left as 
 parser could not read it (LEFT). And if it has what
 Obsidian reads as its own and the site does not publish (ci/obsidian_syntax.py): a link to a note
 that is not published, or to a heading; an embed, a callout, a highlight, a comment, a block
-reference or a tag. The text of the title and the alternative text of an image are checked for
+reference or a tag. And if it has what Obsidian renders and the site does not (the same module): a
+strikethrough, a formula, an HTML tag, a table, a task or a reference link. The text of the title and the alternative text of an image are checked for
 the same marks, and that text for the size Obsidian lets an image have. The title of a link and
 the text of a link between notes are published as they are written: nothing is looked for in them.
 """
@@ -45,7 +46,7 @@ from markdown_it.common.utils import MD_TRIM_RE, mdTrim, unescapeAll
 from markupsafe import Markup
 
 from header import CONTROL, ArticleError
-from obsidian_syntax import CALLOUT, HOLE, IMAGE_SIZE, REFUSED, in_prose, read_link
+from obsidian_syntax import CALLOUT, DEFINITION, HOLE, IMAGE_SIZE, ONE_COLUMN, REFUSED, TABLE, TASK, in_prose, read_link
 from parser import BREAKS, alt_text, lexer_of, paint
 
 # language tag (BCP 47) of a passage: la, grc-Latn, pt-BR...
@@ -126,6 +127,33 @@ def braces_of(token):
     return ''.join(token.meta.get('braces', ()))
 
 
+def not_published(where, what, line, instead, escaped):
+    """The error for a mark that the site does not publish, in the body. what: what it is, with the
+    passage; line: where it is, as spot() says it; instead: what to do about it; escaped: how its
+    characters are written where they are the text."""
+    return ArticleError('%s: %s (%s); %s; or, if the characters are the text, write %s or put them in code' % (where, what, line, instead, escaped))
+
+
+def check_blocks(tokens, i, where, first):
+    """Refuses what only the blocks tell, and not the text of one (ci/obsidian_syntax.py): the
+    definition of a reference link, a task, and a table of one column read as a heading."""
+    token = tokens[i]
+    if token.type == 'definition':
+        what, _pattern, instead, escaped = DEFINITION
+        raise not_published(where, '%s: [%s]:' % (what, token.meta['label'].replace('\n', ' ')), 'line %d of the file' % (first + token.map[0]), instead, escaped)
+    if token.type != 'inline' or not token.map:
+        return
+    what, pattern, instead, escaped = TASK
+    task = pattern.match(token.meta['plain']) if opens(tokens, i, 'list_item_open') else None
+    if task:
+        raise not_published(where, '%s: %s' % (what, task.group(0)), 'line %d of the file' % (first + token.map[0]), instead, escaped)
+    heading = tokens[i - 1]
+    if heading.type == 'heading_open' and heading.markup == '-' and ONE_COLUMN.search(token.meta['plain']):
+        what, _pattern, instead, escaped = TABLE
+        last = token.meta['plain'].rsplit('\n', 1)[-1].replace(HOLE, '…')  # the table's first line, right above the dashes
+        raise not_published(where, '%s: %s' % (what, last), 'line %d of the file' % (first + heading.map[1] - 2), instead, escaped)
+
+
 def check_body(tokens, env, where, first, images, notes):
     """Refuses what the body may not have, with the file and the line, and returns the names of the
     images it shows. env: what the parser recorded while it read the body; first: the line of the
@@ -136,6 +164,7 @@ def check_body(tokens, env, where, first, images, notes):
     shown = set()
     note = None  # the number of the footnote whose text is being read, once the body's own text is over
     for i, token in enumerate(tokens):
+        check_blocks(tokens, i, where, first)
         if token.type == 'heading_open' and token.tag == 'h1':
             raise ArticleError('%s: level-1 heading in the body (line %d of the file): a line that starts with a single #, or a line of = under the text; '
                                'the article\'s title comes from the header, and the subheadings start at ##' % (where, first + token.map[0]))
@@ -147,7 +176,7 @@ def check_body(tokens, env, where, first, images, notes):
             if empty:
                 raise ArticleError('%s: a footnote with no text (line %d of the file); write the note, or delete it and what cites it'
                                    % (where, lines.get(token.meta.get('label'), first + env['written'].get(note, 0))))
-        if token.type == 'inline' and opens_a_quotation(tokens, i) and CALLOUT.match(token.meta['plain']):
+        if token.type == 'inline' and opens(tokens, i, 'blockquote_open') and CALLOUT.match(token.meta['plain']):
             raise ArticleError('%s: a callout: %s (line %d of the file); the site has no callouts and would publish the mark as text: '
                                'write a quotation, or a paragraph; or, if the characters are the text, write \\[!'
                                % (where, CALLOUT.match(token.meta['plain']).group(0), first + token.map[0]))
@@ -156,10 +185,11 @@ def check_body(tokens, env, where, first, images, notes):
     return sorted(shown)
 
 
-def opens_a_quotation(tokens, i):
-    """Whether the block of text tokens[i] is the first of a quotation: its first paragraph, or
-    that paragraph made a heading by a line of - under it, which a callout's title can have."""
-    if i < 2 or tokens[i - 2].type != 'blockquote_open':
+def opens(tokens, i, container):
+    """Whether the block of text tokens[i] is the first of a quotation (container: blockquote_open)
+    or of an item of a list (list_item_open): its first paragraph, or that paragraph made a heading
+    by a line of - under it, which a callout's title can have."""
+    if i < 2 or tokens[i - 2].type != container:
         return False
     opened = tokens[i - 1]
     return opened.type == 'paragraph_open' or (opened.type == 'heading_open' and not opened.markup.startswith('#'))
@@ -277,8 +307,7 @@ def check_text(block, where, start, images, notes):
     plain = block.meta['plain']
     left = left_as_text(plain)
     if left:
-        raise ArticleError('%s: %s (%s); %s; or, if the characters are the text, write %s or put them in code'
-                           % (where, left[1], spot(start, block, plain.count('\n', 0, left[0])), left[2], left[3]))
+        raise not_published(where, left[1], spot(start, block, plain.count('\n', 0, left[0])), left[2], left[3])
     return shown
 
 
