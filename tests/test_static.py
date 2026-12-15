@@ -560,6 +560,27 @@ def test_sitemap_lists_each_article_without_versions(slug):
         'sitemap.xml: %s should come without versions in other languages and with lastmod %s' % (url, expected)
 
 
+def test_no_forged_article_is_in_the_site():
+    """The articles of tests/forged/articles/ are for the tests alone, which build them into a temporary folder: no page
+    of theirs, no image and no link to them is in the site that is published."""
+    forged = os.listdir(os.path.join(helpers.REPO, 'tests', 'forged', 'articles'))
+    ours = set(os.listdir(os.path.join(helpers.REPO, 'src', 'articles')))
+    slugs = []
+    for name in forged:
+        if name.endswith('.md'):
+            with open(os.path.join(helpers.REPO, 'tests', 'forged', 'articles', name), encoding='utf-8') as f:
+                slugs.append(re.search(r'^slug: (\S+)$', f.read(), flags=re.M).group(1))
+    marks = slugs + [name for name in forged if not name.endswith('.md') and name not in ours]
+    assert slugs and len(marks) > len(slugs), 'no forged article or no forged image was found: %s' % forged
+    found = []
+    for folder, _, names in os.walk(helpers.ROOT):
+        for name in names:
+            path = os.path.relpath(os.path.join(folder, name), helpers.ROOT).replace(os.sep, '/')
+            text = helpers.read(path) if name.endswith(('.html', '.xml', '.txt', '.json')) else ''
+            found += ['%s: %s' % (path, mark) for mark in marks if mark in path or mark in text]
+    assert not found, 'forged content in the site: %s' % found
+
+
 # ---------- Gratiarum actio page ----------
 
 on_thanksgiving_pages = pytest.mark.parametrize('name', list(GRATIARUM_PAGES))

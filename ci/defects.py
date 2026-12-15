@@ -39,12 +39,14 @@ import tempfile
 import types
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+AXE = os.path.join(ROOT, 'ci', 'node_modules', 'axe-core', 'axe.min.js')  # a worktree has no node_modules of its own
 DELETE = None  # an edit whose old and new texts are DELETE deletes the file
 
 # The tests, by file and function: every parameter of a function runs.
 STATIC = 'tests/test_static.py::'
 CONTENT = 'tests/test_content.py::'
 BROWSER = 'tests/test_browser.py::'
+A11Y = 'tests/test_a11y.py::'
 PORTFOLIO_PROJECTS = STATIC + 'test_portfolio_shows_every_project_with_every_field'
 PHONE_TEST = STATIC + 'test_no_phone_number_in_published_file'
 ARTICLE = 'src/articles/built-like-a-production-system.md'
@@ -55,6 +57,7 @@ BODY = 'ci/body.py'
 PARSER = 'ci/parser.py'
 OBSIDIAN = 'ci/obsidian_syntax.py'
 IMAGES = 'ci/images.py'
+STYLES = 'src/css/components.css'
 REFUSED_ARTICLE = CONTENT + 'test_build_refuses_a_bad_article'
 REFUSED_IMAGE = CONTENT + 'test_build_refuses_a_bad_image'
 REFUSED_FILE = CONTENT + 'test_build_refuses_an_image_whose_size_cannot_be_trusted'
@@ -630,6 +633,51 @@ DEFECTS = [
     defect('173', "A text that opens with a footnote's number, or with code, accepted: the drop cap would take it",
            [(BODY, '    check_opening(tokens, where, first)\n', '')],
            [REFUSED_ARTICLE], build=False),
+    defect('174', 'The way back from a footnote drawn with a character the fonts of the site do not have',
+           [(PARSER, 'aria-label="%s">\\u2191</a>', 'aria-label="%s">\\u21a9\\ufe0e</a>')],
+           [BROWSER + 'test_every_character_outside_code_is_in_the_sites_fonts'], build=False),
+    defect('175', 'A long line of code that does not scroll inside its block, and makes the page wider than the screen',
+           [(STYLES, '    overflow-x: auto;\n    padding: 1rem;\n', '    padding: 1rem;\n')],
+           [BROWSER + 'test_body_has_no_horizontal_scroll', BROWSER + 'test_long_line_of_code_scrolls_with_the_arrow_keys'], build=False),
+    defect('176', 'An image as wide as its file, wider than the column',
+           [(STYLES, '    max-width: 100%;\n    height: auto;\n    vertical-align: middle;\n', '    vertical-align: middle;\n')],
+           [BROWSER + 'test_body_has_no_horizontal_scroll', BROWSER + 'test_image_has_the_size_of_its_file_and_keeps_its_proportion'], build=False),
+    defect('177', 'An image stretched: as narrow as the column and as tall as its file',
+           [(STYLES, '    max-width: 100%;\n    height: auto;\n    vertical-align: middle;\n', '    max-width: 100%;\n    vertical-align: middle;\n')],
+           [BROWSER + 'test_image_has_the_size_of_its_file_and_keeps_its_proportion'], build=False),
+    defect('178', 'The stylesheet takes the place of an image away until it arrives, and the text moves',
+           [(STYLES, '    height: auto;\n    vertical-align: middle;\n', '    height: auto;\n    aspect-ratio: auto;\n    vertical-align: middle;\n')],
+           [BROWSER + 'test_text_does_not_move_when_an_image_arrives'], build=False),
+    defect('179', 'A long line of code cut at the edge of the paper',
+           [(STYLES, '      white-space: pre-wrap;\n', '')],
+           [BROWSER + 'test_print_cuts_no_line_of_code'], build=False),
+    defect('180', 'The comments of the code in a colour with too little contrast',
+           [(STYLES, '.cs, .cpf) {\n    color: var(--muted);\n', '.cs, .cpf) {\n    color: var(--rule);\n')],
+           [A11Y + 'test_no_wcag_a_or_aa_violation_in_an_article_with_every_component'], build=False),
+    defect('181', 'A kind of comment the stylesheet forgets',
+           [(STYLES, '.cs, .cpf) {', '.cs) {')],
+           [CONTENT + 'test_stylesheet_colours_the_classes_pygments_writes'], build=False),
+    defect('182', 'A block of code focused by the keyboard without an outline',
+           [(STYLES, '    tab-size: 4;\n', '    tab-size: 4;\n    outline: none;\n')],
+           [BROWSER + 'test_tab_reaches_code_and_footnotes_with_a_visible_outline'], build=False),
+    defect('183', 'The arrow back from a footnote smaller than a finger needs',
+           [(STYLES, '    min-width: 1.5rem;\n', '')],
+           [BROWSER + 'test_way_back_from_a_footnote_is_large_enough_to_touch'], build=False),
+    defect('184', 'A subheading that does not hang in the margin when code follows it',
+           [(STYLES, '    tab-size: 4;\n', '    tab-size: 4;\n    clear: both;\n')],
+           [BROWSER + 'test_subheading_is_beside_an_image_and_beside_code'], build=False),
+    defect('185', 'The drop cap only where a paragraph comes first, and not after an image',
+           [(STYLES, '  .post .prose > p:first-of-type::first-letter {\n    float: left;\n', '  .post .prose > p:first-child::first-letter {\n    float: left;\n'),
+            (STYLES, '    .post .prose > p:first-of-type::first-letter {\n      float: none;\n', '    .post .prose > p:first-child::first-letter {\n      float: none;\n')],
+           [BROWSER + 'test_drop_cap_is_the_first_letter_of_the_text'], build=False),
+    defect('186', 'The articles forged for the tests copied into the site',
+           [('ci/build.py', "    shutil.copytree(os.path.join(ROOT, 'static'), OUT, dirs_exist_ok=True)\n",
+             "    shutil.copytree(os.path.join(ROOT, 'static'), OUT, dirs_exist_ok=True)\n"
+             "    shutil.copytree(os.path.join(ROOT, 'tests', 'forged', 'articles'), os.path.join(OUT, 'forged'))\n")],
+           [STATIC + 'test_no_forged_article_is_in_the_site']),
+    defect('187', 'Text set in Cinzel in a footnote',
+           [(STYLES, '    font-size: 0.9em;\n    line-height: 1.55;\n', '    font-family: var(--cinzel);\n    font-size: 0.9em;\n    line-height: 1.55;\n')],
+           [BROWSER + 'test_every_character_outside_code_is_in_the_sites_fonts'], build=False),
 ]
 
 
@@ -684,7 +732,7 @@ def check(row, folder, build, tests):
         built = run([sys.executable, 'ci/build.py', '--no-cv'], folder)
         if built.returncode:
             return 'error', 'the build stopped: %s' % (built.stderr.strip().splitlines() or ['?'])[-1]
-    ran = run([sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider', *tests], folder)
+    ran = run([sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider', '--axe=' + AXE, *tests], folder)
     failed = [line.split(' ', 1)[1].split(' - ')[0] for line in ran.stdout.splitlines() if line.startswith(('FAILED ', 'ERROR '))]
     last = (ran.stdout.strip().splitlines() or ['?'])[-1]
     if ran.returncode == 0:

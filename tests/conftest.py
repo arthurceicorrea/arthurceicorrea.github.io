@@ -6,19 +6,26 @@ Command-line options:
 Optional variable CHROME_PATH: the path of an installed Chrome; without it, the system's Chrome is used.
 
 Fixtures (values the tests receive by parameter name):
-  site_url   the address of a local server serving the built site; one per run
-  browser    a headless Chrome (Playwright); one per run
-  axe        the text of axe.min.js
+  site_url     the address of a local server serving the built site; one per run
+  forged_site  the folder of a site built with the forged articles (tests/forged/articles/), in a temporary
+               folder: it never goes in _site/; one per run
+  forged_url   the address of a local server serving it; one per run
+  browser      a headless Chrome (Playwright); one per run
+  axe          the text of axe.min.js
 """
+import contextlib
 import functools
 import http.server
 import os
+import subprocess
+import sys
 import threading
 
 import pytest
 
 import helpers
 
+FORGED = os.path.join(helpers.REPO, 'tests', 'forged', 'articles')
 AXE_ADVICE = pytest.StashKey[set]()
 
 
@@ -38,13 +45,38 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-@pytest.fixture(scope='session')
-def site_url():
-    helpers.require_site()
-    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=helpers.ROOT))
+@contextlib.contextmanager
+def serving(folder):
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=folder))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield 'http://127.0.0.1:%d/' % server.server_address[1]
     server.shutdown()
+
+
+def build_site(articles, out):
+    """Builds a site with the real build and the articles of another folder, without the CVs."""
+    command = [sys.executable, os.path.join(helpers.REPO, 'ci', 'build.py'), '--articles', str(articles), '--out', str(out), '--no-cv']
+    built = subprocess.run(command, cwd=helpers.REPO, capture_output=True, text=True, encoding='utf-8', errors='replace', stdin=subprocess.DEVNULL)  # noqa: S603 -- the build, with fixed arguments
+    assert built.returncode == 0, 'the build of %s stopped: %s' % (articles, built.stderr.strip())
+    return out
+
+
+@pytest.fixture(scope='session')
+def site_url():
+    helpers.require_site()
+    with serving(helpers.ROOT) as address:
+        yield address
+
+
+@pytest.fixture(scope='session')
+def forged_site(tmp_path_factory):
+    return build_site(FORGED, tmp_path_factory.mktemp('forged') / '_site')
+
+
+@pytest.fixture(scope='session')
+def forged_url(forged_site):
+    with serving(str(forged_site)) as address:
+        yield address
 
 
 @pytest.fixture(scope='session')

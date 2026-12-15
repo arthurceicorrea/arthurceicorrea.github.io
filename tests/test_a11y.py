@@ -8,6 +8,9 @@ axe audits the page at rest: first it waits for the entrance animations to finis
 of a fade the text is still semi-transparent, and the contrast measured there is not what the
 visitor reads (the Gratiarum actio page's entrance takes a little over 2 seconds).
 
+The published articles have no figure, footnote or code, so the forged article that has every component
+(tests/forged/articles/, built in a temporary folder) is audited too, also with the colours of print.
+
 Usage: make build && python -m pytest tests/test_a11y.py
 (axe.min.js comes from the axe-core npm package, installed by make setup; another path: --axe FILE)
 """
@@ -24,12 +27,16 @@ WIDTHS = {360: 740, 1440: 900}
 WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 
 
-@pytest.mark.parametrize('path, width', [pytest.param(p, w, id='/%s-%dpx' % (p, w)) for p in PAGES for w in WIDTHS])
-def test_no_wcag_a_or_aa_violation(browser, site_url, axe, axe_advice, path, width):
+COMPLETE = 'en/articles/foxtrot-has-every-component/'
+
+
+def audit(browser, address, axe, axe_advice, width, media='screen'):
+    """The violations of one page. What is only advice goes to the summary at the end."""
     # bypass_csp only in this test: the site's policy would block the injected axe script
     ctx = browser.new_context(viewport={'width': width, 'height': WIDTHS[width]}, timezone_id='UTC', bypass_csp=True)
     page = ctx.new_page()
-    page.goto(site_url + path)
+    page.emulate_media(media=media)
+    page.goto(address)
     page.wait_for_load_state('networkidle')
     page.evaluate('document.fonts.ready')
     page.evaluate('Promise.all(document.getAnimations().map(a => a.finished))')  # the page at rest
@@ -46,4 +53,16 @@ def test_no_wcag_a_or_aa_violation(browser, site_url, axe, axe_advice, path, wid
             violations.append('%s [%s] %s -> %s' % (v['id'], v['impact'], v['help'], v['nodes']))
         else:
             axe_advice.add('%s: %s' % (v['id'], v['help']))
+    return violations
+
+
+@pytest.mark.parametrize('path, width', [pytest.param(p, w, id='/%s-%dpx' % (p, w)) for p in PAGES for w in WIDTHS])
+def test_no_wcag_a_or_aa_violation(browser, site_url, axe, axe_advice, path, width):
+    violations = audit(browser, site_url + path, axe, axe_advice, width)
     assert not violations, '/%s at %d px: WCAG A/AA violations:\n  %s' % (path, width, '\n  '.join(violations))
+
+
+@pytest.mark.parametrize('width, media', [(360, 'screen'), (1440, 'screen'), (1440, 'print')], ids=['360px', '1440px', 'print'])
+def test_no_wcag_a_or_aa_violation_in_an_article_with_every_component(browser, forged_url, axe, axe_advice, width, media):
+    violations = audit(browser, forged_url + COMPLETE, axe, axe_advice, width, media)
+    assert not violations, '/%s at %d px (%s): WCAG A/AA violations:\n  %s' % (COMPLETE, width, media, '\n  '.join(violations))
