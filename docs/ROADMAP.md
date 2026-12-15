@@ -37,6 +37,7 @@ Ideas not yet triaged, one per line: date, idea, origin.
 - 2026-12-15: `README.md`, under "Tests", says that the message of a failed test is in Portuguese, with an example in Portuguese; the messages in `tests/` are in English since stage F (ADR 15). From the request for small pull request C of stage C.
 - 2026-12-15: `README.md`, in step 5 of "Publishing an article", says that nothing is looked for in an address written as text; the build spares only its `#` (`in_prose`, in `ci/obsidian_syntax.py`), so `https://example.org/100%%` is refused as a comment and `https://example.org/?a==b==` as a highlight. From small pull request C of stage C.
 - 2026-12-15: in an alternative text, the messages about a link between notes that could not be read and about a footnote cited and not defined say to write `\[\[` and `\[^1]`, and the build refuses what they say to write, since the `]` left without a backslash closes the text of the image. From small pull request C of stage C, whose own messages ask for a backslash before each bracket.
+- 2026-12-15: on Windows, with its output sent to a file, `python ci/defects.py` stops with a traceback at row 142 and runs no row after it: the output takes the system's encoding, which has no `⸺`, a character of that row's title. With `PYTHONUTF8=1` it runs to the end. From the pull request that accepts what Obsidian was checked to show as text (stage C).
 
 ## Queue
 
