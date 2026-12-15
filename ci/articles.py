@@ -60,7 +60,7 @@ def load(folder, today, categories, base, back):
     shows."""
     md = markdown(back)
     names = sorted(os.listdir(folder))
-    images = {name for name in names if IMAGE.fullmatch(name)}
+    images = {name: os.path.join(folder, name) for name in names if IMAGE.fullmatch(name)}
     notes, files, by_name = [], {}, {}
     for name in names:  # first every header: a body may name another note, whichever comes first
         where = 'src/articles/' + name
@@ -102,7 +102,7 @@ def load(folder, today, categories, base, back):
             linkedin=header.linkedin, cv=header.cv, summary=header.summary, path=path, lang='en',
             html=Markup(html), epigraph=quote, text=text,  # noqa: S704 -- rendered by markdown-it, escaped
             words=count, minutes=reading_minutes(count), images=pictures))
-    unused = sorted(images - shown)
+    unused = sorted(set(images) - shown)
     if unused:
         raise ArticleError('src/articles/%s: an image that no article shows; show it in one, as in ![what it shows](%s), or delete it'
                            % (unused[0], unused[0]))

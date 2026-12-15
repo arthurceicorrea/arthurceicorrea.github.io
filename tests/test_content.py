@@ -13,20 +13,23 @@ It also checks the articles (src/articles/), reading the YAML header here again,
 the build: the header has title, date and the four summaries, none empty; the slug follows its
 rule, the kind is one of the two, the category is one of those written here, and publish is true;
 the date is not in the future. And it checks that the build (ci/articles.py, with ci/header.py,
-ci/parser.py, ci/body.py and ci/obsidian_syntax.py) refuses, with a message that names the file and
+ci/parser.py, ci/body.py, ci/images.py and ci/obsidian_syntax.py) refuses, with a message that names the file and
 the field, or the line of the file, each problem it must refuse: what YAML reads differently from
 what was meant (an unquoted no, a day in quotes, a tag, a table), a field written twice, a comment
 that shares its line, where YAML cuts a text at a space and a #, a control character written as
 an escape, two articles with one slug (ADR 17), more than two articles marked for the CV, and a
 symbolic link among the articles; in the body, a
 footnote that would be dropped or changed, a block of code in a language Pygments does not know, an
-image without alternative text or that is not a file beside the note, a link to a note that is not
+image without alternative text, or that is not a file beside the note, or whose file is damaged, is
+not what its name says or is stored turned (FILES_REFUSED), a text that opens with what cannot be a
+drop cap, a link to a note that is not
 published, and the rest of Obsidian's syntax (REFUSED, IMAGES_REFUSED), with a table of texts that
 look like that syntax and must pass (TEXT_NOT_SYNTAX), and one of the characters after which a # is
 no tag for Obsidian, each tried both ways: the # after it published as written, and a tag on the
 same line still refused (NO_TAG_AFTER). What the build writes for each of those: the
 footnotes, numbered and linked both ways, with whole addresses in the feed; code highlighted with
-classes and no style, its text unchanged; an image at the article's own address; a link between
+classes and no style, its text unchanged; an image at the article's own address, with the width and
+the height of its file, in a <figure> when it is alone in its paragraph; a link between
 notes that leads to the slug of the note whose file it names. That the address
 comes from the slug field, whatever the file's name, and that the page of an article
 also published on LinkedIn carries the line "Originally published on LinkedIn". Finally, that a
@@ -48,6 +51,7 @@ import xml.etree.ElementTree as ET
 import pytest
 
 import helpers
+import pictures
 
 sys.path.insert(0, os.path.join(helpers.REPO, 'ci'))
 import articles
@@ -534,6 +538,11 @@ REFUSED = {
     'empty body': ('an-article.md', GOOD_HEADER, 'empty'),
     'level-1 heading': ('an-article.md', GOOD_HEADER + 'Text.\n\n# Title again\n', 'level-1 heading in the body (line 16 of the file)'),
     'level-1 heading, underlined': ('an-article.md', GOOD_HEADER + 'Title again\n===\n', 'level-1 heading in the body (line 14 of the file)'),
+    'a text that opens with a footnote': ('an-article.md', GOOD_HEADER + '## Two\n\n[^1] Text.\n\n[^1]: The note.\n',
+                                          'the text opens with the number of a footnote (line 16 of the file); its first letter is set as a large initial'),
+    'a text that opens with code': ('an-article.md', GOOD_HEADER + '`git rebase` rewrites history.\n', 'the text opens with code (line 14 of the file)'),
+    'a text that opens with code in bold': ('an-article.md', GOOD_HEADER + '> Quoted.\n\n- one\n\n**`git rebase`** rewrites history.\n',
+                                            'the text opens with code (line 18 of the file)'),
     'an image from another site': ('an-article.md', GOOD_HEADER + 'Text.\n![x](https://example.org/x.png)\n',
                                    'image https://example.org/x.png (line 15 of the file): the address of an image is the name of a file beside the note'),
     'http link': ('an-article.md', GOOD_HEADER + 'One line.\nA [link](http://example.org/) on the second.\n',
@@ -892,7 +901,7 @@ def test_braces_mark_only_a_passage_in_brackets_and_a_link_between_notes(tmp_pat
     found = with_image(tmp_path, 'A [link](https://example.org/){.vh lang=la}, `code`{.t}, *emphasis*{lang=la}, ![A figure](figure-one.png){.x} '
                        'and <https://example.org/>{target=_blank}.\n')[0]
     assert str(found.text) == ('<p>A <a href="https://example.org/">link</a>{.vh lang=la}, <code>code</code>{.t}, <em>emphasis</em>{lang=la}, '
-                               '<img src="/en/articles/an-article/figure-one.png" alt="A figure">{.x} '
+                               '<img src="/en/articles/an-article/figure-one.png" alt="A figure" width="40" height="30">{.x} '
                                'and <a href="https://example.org/">https://example.org/</a>{target=_blank}.</p>\n'), found.text
 
 
@@ -951,7 +960,7 @@ def test_message_about_a_mark_says_how_to_write_it_as_text_where_it_is(tmp_path)
 # might have read as a mark was checked there on 2026-12-15 (docs/ROADMAP.md, stage C), and it reads text.
 PUBLISHED_AS_WRITTEN = {
     # the mark itself, not quite
-    'about ~5 and ~6': '<p>about ~5 and ~6</p>', 'cd ~/a and ~/b': '<p>cd ~/a and ~/b</p>', '~~~\na\n~~~': '<pre><code>a\n</code></pre>',
+    'about ~5 and ~6': '<p>about ~5 and ~6</p>', 'cd ~/a and ~/b': '<p>cd ~/a and ~/b</p>', '~~~\na\n~~~': '<pre tabindex="0"><code>a\n</code></pre>',
     'A ~single~ word, ~two words~ and a~b~c': '<p>A ~single~ word, ~two words~ and a~b~c</p>',
     'It cost US$ 5.': '<p>It cost US$ 5.</p>', '$HOME': '<p>$HOME</p>', 'One $.\n\nAnother $.': '<p>One $.</p>\n<p>Another $.</p>',
     'It cost $5 and then $10.': '<p>It cost $5 and then $10.</p>', 'From $5 to $10, about US$3': '<p>From $5 to $10, about US$3</p>',
@@ -971,11 +980,11 @@ PUBLISHED_AS_WRITTEN = {
     '[Interviewer]: Why do you ask?': '<p>[Interviewer]: Why do you ask?</p>', 'One.\n[Interviewer]: Why do you ask?': '<p>One.\n[Interviewer]: Why do you ask?</p>',
     'x[0][1] and f(x)[0][1]': '<p>x[0][1] and f(x)[0][1]</p>', 'x[0][1][2]': '<p>x[0][1][2]</p>', 'A [text] here.': '<p>A [text] here.</p>',
     # in code
-    '`~~a~~`, `$x$`, `<b>`, `|-|-|`, `[a][b]` and `[a]: b`':
-        '<p><code>~~a~~</code>, <code>$x$</code>, <code>&lt;b&gt;</code>, <code>|-|-|</code>, <code>[a][b]</code> and <code>[a]: b</code></p>',
+    'In code, `~~a~~`, `$x$`, `<b>`, `|-|-|`, `[a][b]` and `[a]: b`':
+        '<p>In code, <code>~~a~~</code>, <code>$x$</code>, <code>&lt;b&gt;</code>, <code>|-|-|</code>, <code>[a][b]</code> and <code>[a]: b</code></p>',
     '```\n~~a~~ $x$ <b>\n| a |\n|---|\n- [ ] [a][b]\n[a]: b\n```':
-        '<pre><code>~~a~~ $x$ &lt;b&gt;\n| a |\n|---|\n- [ ] [a][b]\n[a]: b\n</code></pre>',
-    'One.\n\n    [a]: https://example.org/': '<p>One.</p>\n<pre><code>[a]: https://example.org/\n</code></pre>',
+        '<pre tabindex="0"><code>~~a~~ $x$ &lt;b&gt;\n| a |\n|---|\n- [ ] [a][b]\n[a]: b\n</code></pre>',
+    'One.\n\n    [a]: https://example.org/': '<p>One.</p>\n<pre tabindex="0"><code>[a]: https://example.org/\n</code></pre>',
     # in an address
     '<https://example.org/~~a~~/$x$>': '<p><a href="https://example.org/~~a~~/$x$">https://example.org/~~a~~/$x$</a></p>',
     '[x](https://example.org/~~a~~/$x$?a|b)': '<p><a href="https://example.org/~~a~~/$x$?a%7Cb">x</a></p>',
@@ -1082,7 +1091,7 @@ def test_title_and_alternative_text_take_a_hash_as_the_body_does(tmp_path, chara
     in_title = refusal(tmp_path, header('title: A title', "title: '%s and a #tag'" % passage) + 'Text.\n')
     assert 'title: %s and a #tag: a tag: #tag;' % passage in in_title, in_title
     shown = with_image(tmp_path, '![%s](figure-one.png)\n' % passage)[0]
-    assert str(shown.text) == '<p><img src="/en/articles/an-article/figure-one.png" alt="%s"></p>\n' % published, shown.text
+    assert str(shown.text) == '<figure><img src="/en/articles/an-article/figure-one.png" alt="%s" width="40" height="30"></figure>\n' % published, shown.text
     in_alt = refusal(tmp_path, '![%s and a #tag](figure-one.png)\n' % passage, 'figure-one.png')  # with files, refusal() writes the header
     assert '(line 14 of the file): in its alternative text, a tag: #tag;' in in_alt, in_alt
 
@@ -1146,21 +1155,21 @@ def test_link_between_notes_does_not_find_a_note_by_its_slug(tmp_path):
 
 # ---------- articles: images ----------
 
-PNG = b'\x89PNG\r\n\x1a\n' + bytes(range(256))  # not a picture: the build copies the bytes and never opens them
+PNG = pictures.png(40, 30)  # every image the tests write is 40 by 30, unless one says otherwise (tests/pictures.py)
 
 
 def with_image(tmp_path, body, *names):
     """The articles read from a folder with one article, with this body, and these files beside it."""
     for name in names or ['figure-one.png']:
-        (tmp_path / name).write_bytes(PNG)
+        (tmp_path / name).write_bytes(PNG if name.endswith('.svg') else pictures.picture(name))
     return load_one(tmp_path, GOOD_HEADER + body)
 
 
 def test_image_is_served_from_the_article_address_with_its_alternative_text(tmp_path):
     found = with_image(tmp_path, 'Text.\n\n![A chart: 2 < 3 & "more"\nthan \\*before\\*](figure-one.png)\n')[0]
     alt = 'alt="A chart: 2 &lt; 3 &amp; &quot;more&quot;\nthan *before*"'
-    assert '<p><img src="/en/articles/an-article/figure-one.png" %s></p>' % alt in str(found.text), 'on the page: %s' % found.text
-    assert '<p><img src="https://arthurceicorrea.dev/en/articles/an-article/figure-one.png" %s></p>' % alt in str(found.html), 'in the feed: %s' % found.html
+    assert '<figure><img src="/en/articles/an-article/figure-one.png" %s width="40" height="30"></figure>' % alt in str(found.text), 'on the page: %s' % found.text
+    assert '<figure><img src="https://arthurceicorrea.dev/en/articles/an-article/figure-one.png" %s width="40" height="30"></figure>' % alt in str(found.html), 'in the feed: %s' % found.html
     assert found.images == ['figure-one.png'] and found.words == 1, 'the images of the article, and its words: %s, %d' % (found.images, found.words)
 
 
@@ -1181,7 +1190,100 @@ def test_image_may_be_shown_twice_inside_a_link_and_by_two_articles(tmp_path):
                        'figure-one.png', 'figure-2.webp')
     assert {a.slug: a.images for a in found} == {'an-article': ['figure-2.webp', 'figure-one.png'], 'other': ['figure-one.png']}
     text = str([a for a in found if a.slug == 'an-article'][0].text)
-    assert '<a href="https://example.org/"><img src="/en/articles/an-article/figure-one.png" alt="A figure"></a>' in text, text
+    assert '<a href="https://example.org/"><img src="/en/articles/an-article/figure-one.png" alt="A figure" width="40" height="30"></a>' in text, text
+
+
+def test_paragraph_of_images_alone_is_a_figure(tmp_path):
+    """A paragraph with nothing but images, each in a link or not, is a <figure>, and the first <p> is then the first text,
+    whose first letter is the drop cap. An image among words stays in its paragraph, and one in a list, in its item."""
+    image = '<img src="/en/articles/an-article/figure-one.png" alt="A" width="40" height="30">'
+    written = {'![A](figure-one.png)': '<figure>%s</figure>' % image, '![A](figure-one.png)\n![A](figure-one.png)': '<figure>%s\n%s</figure>' % (image, image),
+               '[![A](figure-one.png)](https://example.org/)': '<figure><a href="https://example.org/">%s</a></figure>' % image,
+               'See ![A](figure-one.png)': '<p>See %s</p>' % image, '![A](figure-one.png) here': '<p>%s here</p>' % image,
+               '[![A](figure-one.png) here](https://example.org/)': '<p><a href="https://example.org/">%s here</a></p>' % image,
+               '- ![A](figure-one.png)': '<ul>\n<li>%s</li>\n</ul>' % image, 'Text.': '<p>Text.</p>'}
+    for text, html in written.items():
+        (tmp_path / 'an-article.md').unlink(missing_ok=True)
+        found = with_image(tmp_path, text + '\n\nThe text, with the ![A](figure-one.png) there too.\n')[0]
+        assert str(found.text).startswith(html + '\n<p>The text, '), '%r: %s' % (text, found.text)
+
+
+def test_text_may_have_a_footnote_and_code_anywhere_but_at_its_opening(tmp_path):
+    for text in ('A word, `code` and a note.[^1]', '![A](figure-one.png)\n\nA word.[^1]', '- `code`\n\nA word.[^1]\n\n`code` in the second paragraph.',
+                 '```\ncode\n```\n\nA word.[^1]', '## `code`\n\nA word.[^1]', '![A](figure-one.png) `code` after an image.[^1]', '- only a list[^1]'):
+        assert with_image(tmp_path, text + '\n\n![A](figure-one.png)\n\n[^1]: `code` in a note.\n')
+
+
+SIZES = {
+    'a PNG': ('figure.png', pictures.png(300, 200)), 'a PNG with other metadata': ('figure.png', pictures.png(300, 200, pictures.exif(1))),
+    'a JPEG': ('figure.jpg', pictures.jpeg(300, 200)), 'a JPEG named .jpeg': ('figure.jpeg', pictures.jpeg(300, 200)),
+    'a progressive JPEG': ('figure.jpg', pictures.jpeg(300, 200, marker=0xC2)), 'a JPEG with other metadata': ('figure.jpg', pictures.jpeg(300, 200, pictures.exif(1))),
+    'a JPEG with an orientation that means nothing': ('figure.jpg', pictures.jpeg(300, 200, pictures.exif(0))),
+    # a thumbnail inside the metadata has a size and an end of its own, and neither is the image's
+    'a JPEG with a thumbnail': ('figure.jpg', pictures.jpeg(300, 200, pictures.exif(1) + pictures.jpeg(16, 12))),
+    'a JPEG with filling between its blocks': ('figure.jpg', pictures.jpeg(300, 200).replace(b'\xff\xc0', b'\xff\xff\xff\xc0', 1)),
+    'a lossy WebP': ('figure.webp', pictures.webp(300, 200)), 'a lossless WebP': ('figure.webp', pictures.webp(300, 200, 'VP8L')),
+    'a WebP with more than the image': ('figure.webp', pictures.webp(300, 200, 'VP8X', pictures.exif(1))),
+}
+
+
+@pytest.mark.parametrize('case', list(SIZES))
+def test_image_carries_the_width_and_the_height_of_its_file(tmp_path, case):
+    """On the page and in the feed, so that the text does not move while the image loads."""
+    name, content = SIZES[case]
+    (tmp_path / name).write_bytes(content)
+    found = load_one(tmp_path, GOOD_HEADER + 'Text.\n\n![A](%s)\n' % name)[0]
+    for where, html in (('page', found.text), ('feed', found.html)):
+        assert '%s" alt="A" width="300" height="200">' % name in str(html), 'on the %s: %s' % (where, html)
+
+
+DAMAGED, TURNED = 'the file is damaged', 'it is stored turned, with an orientation in its metadata (EXIF %d)'
+# The file, and what the message must say of it. Every text has the image on line 15 of the file.
+FILES_REFUSED = {
+    'a JPEG named as a PNG': ('figure.png', pictures.jpeg(40, 30), 'its name says it is a PNG, and its content is a JPEG'),
+    'a PNG named as a JPEG': ('figure.jpg', pictures.png(40, 30), 'its name says it is a JPEG, and its content is a PNG'),
+    'a WebP named as a JPEG': ('figure.jpeg', pictures.webp(40, 30), 'its name says it is a JPEG, and its content is a WebP'),
+    'a PNG named as a WebP': ('figure.webp', pictures.png(40, 30), 'its name says it is a WebP, and its content is a PNG'),
+    'a text named as a PNG': ('figure.png', b'<svg onload="alert(1)">', 'its content is none of PNG, JPEG and WebP'),
+    'a sound in the same container as a WebP': ('figure.webp', b'RIFF\x04\0\0\0WAVE', 'its content is none of PNG, JPEG and WebP'),
+    'an empty file': ('figure.png', b'', 'its content is none of PNG, JPEG and WebP'),
+    'a PNG cut short': ('figure.png', pictures.png(40, 30)[:-20], DAMAGED),
+    'a PNG without its end': ('figure.png', pictures.png(40, 30)[:-12], DAMAGED),
+    'a PNG with a byte changed in its image': ('figure.png', pictures.png(40, 30)[:45] + b'\x55' + pictures.png(40, 30)[46:], 'does not match its checksum'),
+    'a PNG that does not start with its size': (
+        'figure.png', pictures.png(40, 30)[:8] + pictures.png_block(b'tEXt', b'a') + pictures.png(40, 30)[8:], 'does not start with its size'),
+    'a PNG with no image': ('figure.png', pictures.png(40, 30)[:33] + pictures.png_block(b'IEND', b''), 'the PNG has no image in it'),
+    'a PNG with no width': ('figure.png', pictures.png(0, 30), 'it says its size is 0 by 30'),
+    'a JPEG cut short': ('figure.jpg', pictures.jpeg(40, 30)[:-2], 'the JPEG has no end'),
+    'a JPEG cut short, with a thumbnail that is whole': ('figure.jpg', pictures.jpeg(40, 30, pictures.exif(1) + pictures.jpeg(16, 12))[:-2], 'the JPEG has no end'),
+    'a JPEG cut in its first blocks': ('figure.jpg', pictures.jpeg(40, 30)[:30], DAMAGED),
+    'a JPEG that says no size': ('figure.jpg', pictures.jpeg(40, 30, marker=0xC8), 'the JPEG does not say its size'),
+    'a JPEG with no image': ('figure.jpg', b'\xff\xd8\xff\xd9', 'the JPEG has no image in it'),
+    'a JPEG with a block out of place': ('figure.jpg', pictures.jpeg(40, 30).replace(b'\xff\xc4', b'\x00\xc4', 1), 'does not start where the one before it ends'),
+    'a JPEG with no height': ('figure.jpg', pictures.jpeg(40, 0), 'it says its size is 40 by 0'),
+    'a WebP cut short': ('figure.webp', pictures.webp(40, 30)[:-4], 'the WebP is shorter than it says'),
+    'a WebP with a block that goes past its end': (
+        'figure.webp', pictures.webp(40, 30)[:16] + b'\x7f\0\0\0' + pictures.webp(40, 30)[20:], 'a block of the WebP goes past its end'),
+    'a WebP with metadata and no image': (
+        'figure.webp', b'RIFF\x1c\0\0\0WEBP' + pictures.webp_block(b'EXIF', pictures.exif(1)[:8] + bytes(8)), 'the WebP has no image in it'),
+    'a lossy WebP whose image is not one': ('figure.webp', pictures.webp(40, 30).replace(b'\x9d\x01\x2a', b'\0\0\0'), 'does not start as one'),
+    'a lossless WebP whose image is not one': ('figure.webp', pictures.webp(40, 30, 'VP8L').replace(b'\x2f', b'\x2e'), 'does not start as one'),
+    'a PNG stored turned': ('figure.png', pictures.png(40, 30, pictures.exif(6)), TURNED % 6),
+    'a JPEG stored turned': ('figure.jpg', pictures.jpeg(40, 30, pictures.exif(8)), TURNED % 8),
+    'a JPEG stored mirrored, with the other order of bytes': ('figure.jpg', pictures.jpeg(40, 30, pictures.exif(2, '>')), TURNED % 2),
+    'a WebP stored turned': ('figure.webp', pictures.webp(40, 30, 'VP8X', pictures.exif(3)), TURNED % 3),
+    'a JPEG with metadata that cannot be read': ('figure.jpg', pictures.jpeg(40, 30, b'XX' + bytes(12)), 'its EXIF metadata cannot be read'),
+}
+
+
+@pytest.mark.parametrize('case', list(FILES_REFUSED))
+def test_build_refuses_an_image_whose_size_cannot_be_trusted(tmp_path, case):
+    """The message names the article's file, the image, the line and what is wrong with the image's file (ci/images.py)."""
+    name, content, message = FILES_REFUSED[case]
+    (tmp_path / name).write_bytes(content)
+    with pytest.raises(articles.ArticleError) as error:
+        load_one(tmp_path, GOOD_HEADER + 'Text.\n![A](%s)\n' % name)
+    assert str(error.value).startswith('src/articles/an-article.md: image %s (line 15 of the file): ' % name) and message in str(error.value), error.value
 
 
 def test_build_copies_each_image_to_the_address_of_its_article(tmp_path):
@@ -1243,7 +1345,7 @@ IMAGES_REFUSED = {
     'a link between notes in the alternative text': ('![see [[an-article]]](figure-one.png)\n', [], '(line 14 of the file): its alternative text'),
     'an image in a footnote that is not there': ('Text.[^1]\n\n[^1]: See ![x](figure-two.png).\n', [], 'image figure-two.png (line 16 of the file): there is no file'),
     'an image that no article shows': ('![x](figure-one.png)\n', ['figure-one.png', 'figure-two.png'], 'src/articles/figure-two.png: an image that no article shows'),
-    'an image shown only inside code': ('`![x](figure-one.png)`\n', [], 'src/articles/figure-one.png: an image that no article shows'),
+    'an image shown only inside code': ('In code, `![x](figure-one.png)`\n', [], 'src/articles/figure-one.png: an image that no article shows'),
     'an svg in the folder': ('Text.\n', ['figure.svg'], 'src/articles/figure.svg: src/articles/ holds only the articles'),
     'an image with capitals in the folder': ('Text.\n', ['Figure.png'], 'src/articles/Figure.png: src/articles/ holds only the articles'),
     'an image with a capital extension in the folder': ('Text.\n', ['figure.PNG'], 'src/articles/figure.PNG: src/articles/ holds only the articles'),
@@ -1330,13 +1432,13 @@ def test_build_writes_each_form_of_the_body_where_it_belongs(tmp_path, monkeypat
     build.main(['--no-cv', '--articles', str(source), '--out', str(site)])
     page = (site / 'en' / 'articles' / 'an-article' / 'index.html').read_text(encoding='utf-8')
     assert page.count('A quotation that opens.') == 1 and page.count('<figure class="epigraph">') == 1, 'the page shows the epigraph once, set apart'
-    assert '<a href="#fn1" id="fnref1">[1]</a>' in page and '<img src="/en/articles/an-article/figure-one.png" alt="A figure">' in page, page
+    assert '<a href="#fn1" id="fnref1">[1]</a>' in page and '<img src="/en/articles/an-article/figure-one.png" alt="A figure" width="40" height="30">' in page, page
     assert '<a href="#fnref1" class="footnote-backref" aria-label="Back to reference 1">' in page, 'the way back is named by articles.note_back, in English'
     assert (site / 'en' / 'articles' / 'an-article' / 'figure-one.png').read_bytes() == PNG, 'the image is copied to the address the page gives it'
     entry = html_text((site / 'feed.xml').read_text(encoding='utf-8'))
-    assert '<blockquote>\n<p>A quotation that opens.</p>\n<p>\u2014 Its author</p>\n</blockquote>\n<p>The text.' in entry and '<figure' not in entry, entry
+    assert '<blockquote>\n<p>A quotation that opens.</p>\n<p>\u2014 Its author</p>\n</blockquote>\n<p>The text.' in entry and 'epigraph' not in entry, entry
     there = 'https://arthurceicorrea.dev/en/articles/an-article/'
-    assert '<a href="%s#fn1" id="fnref1">' % there in entry and '<img src="%sfigure-one.png" alt="A figure">' % there in entry, entry
+    assert '<a href="%s#fn1" id="fnref1">' % there in entry and '<img src="%sfigure-one.png" alt="A figure" width="40" height="30">' % there in entry, entry
 
 
 WRITTEN = 'Fish & chips: a < b, and a "quoted" word'  # the characters XML keeps for itself
@@ -1365,7 +1467,7 @@ CODE = '\n\ndef f(x):\n    \'\'\'A <b> & "c".\'\'\'\n\treturn x < 1 and x > 0  #
 
 def painted(html):
     """The text and the tags of the first block of code in a piece of HTML."""
-    inside = re.search(r'<pre><code[^>]*>(.*?)</code></pre>', str(html), flags=re.S).group(1)
+    inside = re.search(r'<pre tabindex="0"><code[^>]*>(.*?)</code></pre>', str(html), flags=re.S).group(1)
     return html_text(re.sub(r'<[^>]+>', '', inside)), sorted(set(re.findall(r'<[^>]+>', inside)))
 
 
@@ -1378,7 +1480,7 @@ def test_code_is_highlighted_with_classes_and_nothing_else(tmp_path):
     """The security policy forbids style= (ADR 2): Pygments writes classes, and the stylesheet colours them."""
     found = load_one(tmp_path, GOOD_HEADER + 'Text.\n\n```python\n' + CODE + '```\n')[0]
     text, tags = painted(found.text)
-    assert '<pre><code class="language-python">' in str(found.text) and text == CODE, 'the code changed: %r; written: %r' % (text, CODE)
+    assert '<pre tabindex="0"><code class="language-python">' in str(found.text) and text == CODE, 'the code changed: %r; written: %r' % (text, CODE)
     assert '</span>' in tags and len(tags) > 3 and all(re.fullmatch(r'<span class="[A-Za-z0-9 -]+">|</span>', tag) for tag in tags), \
         'the code should be in <span class="..."> and nothing else: %s' % tags
     assert 'style=' not in str(found.html) and str(found.html) == str(found.text), 'the feed carries the same code, with no style='
@@ -1396,7 +1498,7 @@ def test_code_may_be_empty_and_name_its_language_with_a_backslash(tmp_path):
     """An empty block stays empty (Pygments would add a line break to it), and the language is read as the parser reads
     it when it writes the block: c\\+\\+ is c++."""
     found = load_one(tmp_path, GOOD_HEADER + '```python\n```\n\n```c\\+\\+\nint x;\n```\n')[0]
-    assert str(found.text).startswith('<pre><code class="language-python"></code></pre>\n<pre><code class="language-c++"><span'), found.text
+    assert str(found.text).startswith('<pre tabindex="0"><code class="language-python"></code></pre>\n<pre tabindex="0"><code class="language-c++"><span'), found.text
 
 
 def test_addresses_the_build_writes_are_escaped(tmp_path):
@@ -1406,7 +1508,7 @@ def test_addresses_the_build_writes_are_escaped(tmp_path):
     (tmp_path / 'an-article.md').write_text(GOOD_HEADER + 'A note.[^1] ![A figure](figure-one.png) [[an-article|here]]{lang=la}\n\n[^1]: The note.\n', encoding='utf-8')
     found = articles.load(str(tmp_path), TODAY, CATEGORIES, 'https://example.org/?a=1&b="2"/', BACK)[0]
     there = 'https://example.org/?a=1&amp;b=&quot;2&quot;/en/articles/an-article/'
-    for written in ('<a href="%s#fn1" id="fnref1">' % there, '<img src="%sfigure-one.png" alt="A figure">' % there, '<a href="%s" lang="la">here</a>' % there,
+    for written in ('<a href="%s#fn1" id="fnref1">' % there, '<img src="%sfigure-one.png" alt="A figure" width="40" height="30">' % there, '<a href="%s" lang="la">here</a>' % there,
                     '<a href="%s#fnref1" class="footnote-backref"' % there):
         assert written in str(found.html), 'the feed form should have %s: %s' % (written, found.html)
 
@@ -1414,8 +1516,8 @@ def test_addresses_the_build_writes_are_escaped(tmp_path):
 def test_code_without_a_language_is_written_as_before(tmp_path):
     """A block with no language, an indented one and code inside a sentence: no span, as before highlighting."""
     found = load_one(tmp_path, GOOD_HEADER + 'A `<b> & x` here.\n\n```\nif a < b:\n```\n\n    indented & kept\n')[0]
-    assert str(found.text) == ('<p>A <code>&lt;b&gt; &amp; x</code> here.</p>\n<pre><code>if a &lt; b:\n</code></pre>\n'
-                               '<pre><code>indented &amp; kept\n</code></pre>\n'), found.text
+    assert str(found.text) == ('<p>A <code>&lt;b&gt; &amp; x</code> here.</p>\n<pre tabindex="0"><code>if a &lt; b:\n</code></pre>\n'
+                               '<pre tabindex="0"><code>indented &amp; kept\n</code></pre>\n'), found.text
 
 
 # ---------- articles: footnotes ----------

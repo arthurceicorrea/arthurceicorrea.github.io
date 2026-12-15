@@ -23,7 +23,7 @@
     in other languages (no hreflang); the language switcher leads to the lists in the other
     languages.
 - Reads the articles from src/articles/ (ci/articles.py, with ci/header.py, ci/parser.py,
-  ci/body.py and ci/obsidian_syntax.py), each with its address in the slug field of its header,
+  ci/body.py, ci/images.py and ci/obsidian_syntax.py), each with its address in the slug field of its header,
   and stops, with a message that names the file and the field or the line, if one of them has a
   problem. Copies each article's images to its address, and writes the Atom feed, /feed.xml, with
   all the articles.
@@ -45,7 +45,8 @@ The build is split into modules, one per responsibility (ADR 18): ci/content.py 
 parity, the addresses, the anchors and the categories), ci/articles.py (the collection of articles,
 their images and the feed), ci/header.py (the header of an article), ci/parser.py (the Markdown of
 its body, read and written in HTML), ci/body.py (the checks of the body, the title, the epigraph and
-the reading time), ci/obsidian_syntax.py (the link between notes and the list of Obsidian's syntax
+the reading time), ci/images.py (the size of an image, and whether its file can be trusted),
+ci/obsidian_syntax.py (the link between notes and the list of Obsidian's syntax
 that is refused), and this script, which still holds the rest and calls them in order. A part leaves
 this script when a stage changes it.
 

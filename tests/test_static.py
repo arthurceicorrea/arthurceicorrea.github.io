@@ -168,7 +168,7 @@ def test_no_inline_event_handler(name):
 # (the HTML, the style attributes in it, the handlers in it)
 INLINE = {
     'none': ('<p class="x" lang="la">Text.</p>', 0, 0),
-    'the tag shown in code, escaped': ('<pre><code>&lt;p style=&quot;color:red&quot; onclick=&quot;go()&quot;&gt;</code></pre>', 0, 0),
+    'the tag shown in code, escaped': ('<pre tabindex="0"><code>&lt;p style=&quot;color:red&quot; onclick=&quot;go()&quot;&gt;</code></pre>', 0, 0),
     'the tag shown in a code span': ('<p>Write <code>&lt;p style="color:red" onclick="go()"&gt;</code> and style="x" in prose.</p>', 0, 0),
     'the words in a text, with their = sign': ('<p>Never write style = "x" or onload = "y" in a page.</p>', 0, 0),
     'an attribute that only starts like one': ('<p data-style="x" styles="1" data-onclick="y" on="z">Text.</p>', 0, 0),
@@ -1333,8 +1333,8 @@ BACK = '<a href="#fnref1" class="footnote-backref" aria-label="Back to reference
 # a footnote cited twice, a heading of each level, a line break and a link with a title
 GOOD_BODY = ('<p>A <a href="https://example.org/">link</a>, <span lang="la">Deo gratias</span>, '
              '<a href="https://arthurceicorrea.dev/en/articles/other/" lang="grc-Latn">telos</a>.' + NOTE + '</p>\n'
-             '<p><img src="/en/articles/an-article/figure-one.png" alt="A figure"> Again.<sup class="footnote-ref"><a href="#fn1" id="fnref1:1">[1:1]</a></sup></p>\n'
-             '<pre><code class="language-python"><span class="k">def</span> <span class="l l-Scalar">f</span>():\n</code></pre>\n<pre><code>plain\n</code></pre>\n'
+             '<p><img src="/en/articles/an-article/figure-one.png" alt="A figure" width="40" height="30"> Again.<sup class="footnote-ref"><a href="#fn1" id="fnref1:1">[1:1]</a></sup></p>\n'
+             '<pre tabindex="0"><code class="language-python"><span class="k">def</span> <span class="l l-Scalar">f</span>():\n</code></pre>\n<pre tabindex="0"><code>plain\n</code></pre>\n'
              '<h2>Two</h2>\n<h3>Three</h3>\n<h4>Four</h4>\n<h5>Five</h5>\n<h6>Six</h6>\n'
              '<p>A line<br>\nand another, with <a href="https://example.org/" title="A title">a link that has a title</a>.</p>\n'
              '<hr class="footnotes-sep">\n'
@@ -1381,18 +1381,30 @@ BAD_BODIES = {
     'an id on two tags': ('link', '<p>Text.' + NOTE + ' More.' + NOTE + '</p>' + NOTES % BACK, 'the id fnref1 is on 2 tags of the body'),
     'an address written twice, the first to run a script': ('link', '<p><a href="javascript:alert(1)" href="https://example.org/">x</a></p>',
                                                             'a link in the body is https'),
-    'an image from another site': ('resource', '<p><img src="https://example.org/x.png" alt="x"></p>', "an image comes from the article's own address"),
-    'an image of another article': ('resource', '<p><img src="/en/articles/other/x.png" alt="x"></p>', "an image comes from the article's own address"),
-    'an image from the site root': ('resource', '<p><img src="/og.png" alt="x"></p>', "an image comes from the article's own address"),
-    'an image written in its address': ('resource', '<p><img src="data:image/png;base64,iVBORw0KGgo=" alt="x"></p>', "an image comes from the article's own address"),
-    'an svg': ('resource', '<p><img src="/en/articles/an-article/x.svg" alt="x"></p>', "an image comes from the article's own address"),
-    'an image in a folder': ('resource', '<p><img src="/en/articles/an-article/img/x.png" alt="x"></p>', "an image comes from the article's own address"),
-    'an image without alt': ('resource', '<p><img src="/en/articles/an-article/x.png"></p>', 'an image has src and alt'),
-    'an image with an empty alt': ('resource', '<p><img src="/en/articles/an-article/x.png" alt=" "></p>', 'without alternative text'),
-    'an image with a title': ('resource', '<p><img src="/en/articles/an-article/x.png" alt="x" title="t"></p>', 'an image has src and alt'),
-    'an image with other sizes': ('resource', '<p><img src="/en/articles/an-article/x.png" alt="x" srcset="https://example.org/x.png 2x"></p>', 'an image has src and alt'),
+    'an image from another site': ('resource', '<p><img src="https://example.org/x.png" alt="x" width="40" height="30"></p>', "an image comes from the article's own address"),
+    'an image of another article': ('resource', '<p><img src="/en/articles/other/x.png" alt="x" width="40" height="30"></p>', "an image comes from the article's own address"),
+    'an image from the site root': ('resource', '<p><img src="/og.png" alt="x" width="40" height="30"></p>', "an image comes from the article's own address"),
+    'an image written in its address': ('resource', '<p><img src="data:image/png;base64,iVBORw0KGgo=" alt="x" width="40" height="30"></p>', "an image comes from the article's own address"),
+    'an svg': ('resource', '<p><img src="/en/articles/an-article/x.svg" alt="x" width="40" height="30"></p>', "an image comes from the article's own address"),
+    'an image in a folder': ('resource', '<p><img src="/en/articles/an-article/img/x.png" alt="x" width="40" height="30"></p>', "an image comes from the article's own address"),
+    'an image without alt': ('resource', '<p><img src="/en/articles/an-article/x.png" width="40" height="30"></p>', 'an image has src, alt, width and height'),
+    'an image with an empty alt': ('resource', '<p><img src="/en/articles/an-article/x.png" alt=" " width="40" height="30"></p>', 'without alternative text'),
+    'an image with a title': ('resource', '<p><img src="/en/articles/an-article/x.png" alt="x" title="t" width="40" height="30"></p>', 'an image has src, alt, width and height'),
+    'an image without its size': ('resource', '<p><img src="/en/articles/an-article/x.png" alt="x"></p>', 'an image has src, alt, width and height'),
+    'an image without its height': ('resource', '<p><img src="/en/articles/an-article/x.png" alt="x" width="40"></p>', 'an image has src, alt, width and height'),
+    'an image with a width that is not a number of pixels': (
+        'resource', '<p><img src="/en/articles/an-article/x.png" alt="x" width="100%" height="30"></p>', 'whole numbers of pixels'),
+    'an image with no height': ('resource', '<p><img src="/en/articles/an-article/x.png" alt="x" width="40" height="0"></p>', 'whole numbers of pixels'),
+    'an image that loads late by a mark of its own': (
+        'resource', '<p><img src="/en/articles/an-article/x.png" alt="x" width="40" height="30" loading="lazy"></p>', 'an image has src, alt, width and height'),
+    'code the keyboard may not reach': ('markup', '<pre><code>x</code></pre>', '<pre> without tabindex'),
+    'code before everything else for the keyboard': ('markup', '<pre tabindex="1"><code>x</code></pre>', '<pre> with tabindex="1"'),
+    'a paragraph the keyboard reaches': ('markup', '<p tabindex="0">x</p>', '<p> with tabindex="0"'),
+    'an image without its size in the feed': (
+        'feed', '<p><img src="https://arthurceicorrea.dev/en/articles/an-article/x.png" alt="x"></p>', 'an image has src, alt, width and height'),
+    'an image with other sizes': ('resource', '<p><img src="/en/articles/an-article/x.png" alt="x" srcset="https://example.org/x.png 2x" width="40" height="30"></p>', 'an image has src, alt, width and height'),
     'an image with two addresses, the first from another site': (
-        'resource', '<p><img src="https://example.org/x.png" src="/en/articles/an-article/x.png" alt="x"></p>', "an image comes from the article's own address"),
+        'resource', '<p><img src="https://example.org/x.png" src="/en/articles/an-article/x.png" alt="x" width="40" height="30"></p>', "an image comes from the article's own address"),
     'a script': ('resource', '<script src="/assets/x.js"></script>', '<script>: the body loads nothing but its own images'),
     'a frame': ('resource', '<iframe src="https://example.org/"></iframe>', '<iframe>: the body loads nothing'),
     'a video': ('resource', '<video src="/x.mp4"></video>', '<video>: the body loads nothing'),
@@ -1401,15 +1413,15 @@ BAD_BODIES = {
     'a form': ('resource', '<form action="/x"></form>', '<form>: the body loads nothing'),
     'a style attribute': ('resource', '<p style="color: red">x</p>', '<p> with style'),
     'a click handler': ('resource', '<p onclick="x()">x</p>', '<p> with onclick'),
-    'highlighted code with a style': ('resource', '<pre><code><span style="color: #008000">def</span></code></pre>', '<span> with style'),
+    'highlighted code with a style': ('resource', '<pre tabindex="0"><code><span style="color: #008000">def</span></code></pre>', '<span> with style'),
     'a span with a class outside code': ('markup', '<p><span class="k">x</span></p>', 'outside a block of code'),
     'a span with a class in code inside a sentence': ('markup', '<p><code><span class="k">x</span></code></p>', 'outside a block of code'),
     'a span with an empty language': ('markup', '<p><span lang="">x</span></p>', 'outside a block of code'),
     'a span with a language and a class': ('markup', '<p><span lang="la" class="x">x</span></p>', 'outside a block of code'),
     'a bare span': ('markup', '<p><span>x</span></p>', 'outside a block of code'),
-    'highlighted code with a style and no class': ('markup', '<pre><code><span style="color: #008000">def</span></code></pre>', 'highlighted code has a class'),
-    'highlighted code with a class and an id': ('markup', '<pre><code><span class="k" id="x">def</span></code></pre>', 'highlighted code has a class'),
-    'highlighted code with a language': ('markup', '<pre><code><span lang="la">def</span></code></pre>', 'highlighted code has a class'),
+    'highlighted code with a style and no class': ('markup', '<pre tabindex="0"><code><span style="color: #008000">def</span></code></pre>', 'highlighted code has a class'),
+    'highlighted code with a class and an id': ('markup', '<pre tabindex="0"><code><span class="k" id="x">def</span></code></pre>', 'highlighted code has a class'),
+    'highlighted code with a language': ('markup', '<pre tabindex="0"><code><span lang="la">def</span></code></pre>', 'highlighted code has a class'),
     'a span with a language that is not one': ('markup', '<p><span lang="not a language!!">x</span></p>', 'outside a block of code'),
     # a tag or an attribute that the build does not write, whatever it is: the rule lists what the body has
     'an image under the name browsers also read': ('markup', '<p><image src="https://example.org/x.png"></image></p>', '<image>: not a tag the build writes'),
@@ -1422,9 +1434,9 @@ BAD_BODIES = {
     'a link with its scheme in capitals': ('link', '<p><a href="HTTPS://example.org/x">x</a></p>', 'a link in the body is https'),
     'a way back that opens another tab': ('link', '<p>Text.' + NOTE + '</p>' + NOTES % BACK.replace(' class=', ' target="_blank" class='),
                                           'not the way back from a footnote'),
-    'an image whose name goes on to another file': ('resource', '<p><img src="/en/articles/an-article/x.png/../../../../og.svg" alt="x"></p>', "an image comes from the article's own address"),
-    'an image with a question in its address': ('resource', '<p><img src="/en/articles/an-article/x.png?a=b" alt="x"></p>', "an image comes from the article's own address"),
-    'an image of an article whose address ends like this one': ('resource', '<p><img src="/en/articles/my-article/x.png" alt="x"></p>', "an image comes from the article's own address"),
+    'an image whose name goes on to another file': ('resource', '<p><img src="/en/articles/an-article/x.png/../../../../og.svg" alt="x" width="40" height="30"></p>', "an image comes from the article's own address"),
+    'an image with a question in its address': ('resource', '<p><img src="/en/articles/an-article/x.png?a=b" alt="x" width="40" height="30"></p>', "an image comes from the article's own address"),
+    'an image of an article whose address ends like this one': ('resource', '<p><img src="/en/articles/my-article/x.png" alt="x" width="40" height="30"></p>', "an image comes from the article's own address"),
     'an epigraph hidden by a class of the site': ('markup', '<figure class="vh"></figure>', '<figure> with class="vh"'),
     'an item hidden by a class of the site': ('markup', '<ul><li class="vh">One.</li></ul>', '<li> with class="vh"'),
     'a rule hidden by a class of the site': ('markup', '<hr class="vh">', '<hr> with class="vh"'),
@@ -1438,15 +1450,15 @@ BAD_BODIES = {
     'a paragraph hidden by a class of the site': ('markup', '<p class="vh">Text.</p>', '<p> with class="vh"; in the body of an article, <p> has no attribute'),
     'a heading with a language': ('markup', '<h2 lang="la">Text.</h2>', '<h2> with lang="la"'),
     'a list with a class that is not the footnotes\'': ('markup', '<ol class="vh"><li>One.</li></ol>', '<ol> with class="vh"; in the body of an article, <ol> has class, start'),
-    'code with a class that is not a language': ('markup', '<pre><code class="t">x</code></pre>', '<code> with class="t"'),
+    'code with a class that is not a language': ('markup', '<pre tabindex="0"><code class="t">x</code></pre>', '<code> with class="t"'),
     'an item with an id that is not a footnote\'s': ('markup', '<ul><li id="content">One.</li></ul>', '<li> with id="content"'),
     'a quotation with its source in an attribute': ('markup', '<blockquote cite="https://example.org/"><p>Text.</p></blockquote>', '<blockquote> with cite='),
     'a footnote link as the feed may not carry it': ('feed', '<p>Text.' + NOTE + '</p>', '<a href="#fn1">: not a whole https address'),
-    'an image as the feed may not carry it': ('feed', '<p><img src="/en/articles/an-article/x.png" alt="x"></p>', '<img src="/en/articles/an-article/x.png">: not a whole'),
+    'an image as the feed may not carry it': ('feed', '<p><img src="/en/articles/an-article/x.png" alt="x" width="40" height="30"></p>', '<img src="/en/articles/an-article/x.png">: not a whole'),
     'an http link in the feed': ('feed', '<p><a href="http://example.org/">x</a></p>', 'not a whole https address'),
     # whole, and still not the site's: the feed's body is the page's, and keeps its rules
-    'an image from another site in the feed': ('feed', '<p><img src="https://example.org/x.png" alt="x"></p>', "an image comes from the article's own address"),
-    'an image of another article in the feed': ('feed', '<p><img src="https://arthurceicorrea.dev/en/articles/other/x.png" alt="x"></p>',
+    'an image from another site in the feed': ('feed', '<p><img src="https://example.org/x.png" alt="x" width="40" height="30"></p>', "an image comes from the article's own address"),
+    'an image of another article in the feed': ('feed', '<p><img src="https://arthurceicorrea.dev/en/articles/other/x.png" alt="x" width="40" height="30"></p>',
                                                 "an image comes from the article's own address"),
     'a way back to another site in the feed': (
         'feed', '<p>Text.' + NOTE.replace('"#', '"%s%s#' % (SITE, HERE[1:])) + '</p>'
