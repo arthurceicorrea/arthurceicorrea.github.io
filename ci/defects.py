@@ -6,8 +6,9 @@ from 27 on, of their body, ADR 17; a row follows its line when the code moves to
 rows 67 to 72 are defects of the build planted to see the rules the tests apply to a built page catch
 them on their own; rows 73 on are the rules that the reviews of the body found without a row, or added;
 rows 113 to 132 are the refusals older than stage C that had a test and no row, and rows 133 to 137
-prove the tests that came with them; rows 138 on are the refusals that hardened the header and the
-collection). Each row is one
+prove the tests that came with them; rows 138 to 140 are the refusals that hardened the header and the
+collection; rows 141 and 142 keep the # that Obsidian reads as no tag to the characters checked there).
+Each row is one
 small, deliberate defect: the edits that plant it (a file, a text that must occur in it exactly once,
 and what replaces it; or a file deleted), whether the site must be built before the tests run, and
 the tests that must catch it. For each row, in turn,
@@ -524,6 +525,14 @@ DEFECTS = [
     defect('140', 'A symbolic link among the articles followed: the file it points to published',
            [(ARTICLES, '        if os.path.islink(os.path.join(folder, name)):\n', '        if False:\n')],
            [CONTENT + 'test_build_refuses_a_symbolic_link_among_the_articles'], build=False),
+    # a tag only where Obsidian reads one: the characters after which a # is text, neither fewer nor more than those checked there
+    defect('141', 'A # after (, ", “, —, :, = or |, where Obsidian reads no tag, refused as one',
+           [(OBSIDIAN, '''NO_TAG_AFTER = r'[("“—:=|]'\n''', "NO_TAG_AFTER = r'(?!)'\n")],
+           [CONTENT + 'test_hash_after_a_character_obsidian_reads_no_tag_after_is_published_as_written',
+            CONTENT + 'test_title_and_alternative_text_take_a_hash_as_the_body_does'], build=False),
+    defect('142', 'The characters after which a # is text widened to those that look like them: a tag after [, ”, ‘, –, {, ^, a backtick or ⸺ published',
+           [(OBSIDIAN, '''NO_TAG_AFTER = r'[("“—:=|]'\n''', '''NO_TAG_AFTER = r'[("“—:=|\\[”‘–{^`⸺]'\n''')],
+           [REFUSED_ARTICLE, CONTENT + 'test_tag_is_still_refused_on_a_line_with_a_character_that_starts_none'], build=False),
 ]
 
 
