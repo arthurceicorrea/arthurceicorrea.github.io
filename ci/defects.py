@@ -6,7 +6,8 @@ from 27 on, of their body, ADR 17; a row follows its line when the code moves to
 rows 67 to 72 are defects of the build planted to see the rules the tests apply to a built page catch
 them on their own; rows 73 on are the rules that the reviews of the body found without a row, or added;
 rows 113 to 132 are the refusals older than stage C that had a test and no row, and rows 133 to 137
-prove the tests that came with them). Each row is one
+prove the tests that came with them; rows 138 on are the refusals that hardened the header and the
+collection). Each row is one
 small, deliberate defect: the edits that plant it (a file, a text that must occur in it exactly once,
 and what replaces it; or a file deleted), whether the site must be built before the tests run, and
 the tests that must catch it. For each row, in turn,
@@ -513,6 +514,10 @@ DEFECTS = [
     defect('137', 'A test file left out of the test command of the Makefile: its tests never run there',
            [('Makefile', 'tests/test_content.py tests/test_static.py tests/test_forged.py', 'tests/test_content.py tests/test_static.py')],
            [CONTENT + 'test_every_test_file_is_in_the_test_command'], build=False),
+    # the header and the collection, hardened (ADR 16, item 1): each row takes one refusal out of the build
+    defect('138', 'A comment after a value in the header accepted: a title published cut at a space and a #',
+           [(HEADER, '        if text[line:at].strip() and not any(start <= at < end for start, end in texts):\n', '        if False:\n')],
+           [REFUSED_ARTICLE], build=False),
 ]
 
 
