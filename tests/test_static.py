@@ -143,16 +143,51 @@ def test_csp_is_restrictive(name):
         "%s: the policy needs default-src 'none' and cannot have unsafe-inline or unsafe-eval: %s" % (name, csp)
 
 
+def inline_attributes(tags, wanted):
+    """The attributes of a page's tags whose name is wanted (a pattern), each as '<tag name="value">, line N'. It reads
+    the attributes the parser found, not the page's code: the text <p style="…"> shown in an article's code is no
+    attribute, and style= or onclick= written in capitals, or with spaces around the =, is one."""
+    return ['<%s %s="%s">, line %d' % (tag, key, a[key], line) for tag, a, line in tags for key in a if re.fullmatch(wanted, key)]
+
+
+STYLE_ATTRIBUTE, HANDLER_ATTRIBUTE = 'style', 'on[a-z]+'
+
+
 @on_every_page
 def test_no_inline_style_attribute(name):
-    found = re.search(r'\sstyle\s*=', page(name).code)
-    assert not found, '%s: an embedded style attribute (position %d); use a class and the CSS' % (name, found.start() if found else 0)
+    found = inline_attributes(page(name).tags, STYLE_ATTRIBUTE)
+    assert not found, '%s: an embedded style attribute (%s); use a class and the CSS' % (name, found[0])
 
 
 @on_every_page
 def test_no_inline_event_handler(name):
-    found = re.search(r'\son[a-z]+\s*=', page(name).code)
-    assert not found, '%s: an embedded event handler (%s); use src/js/' % (name, found.group(0).strip() if found else '')
+    found = inline_attributes(page(name).tags, HANDLER_ATTRIBUTE)
+    assert not found, '%s: an embedded event handler (%s); use src/js/' % (name, found[0])
+
+
+# (the HTML, the style attributes in it, the handlers in it)
+INLINE = {
+    'none': ('<p class="x" lang="la">Text.</p>', 0, 0),
+    'the tag shown in code, escaped': ('<pre><code>&lt;p style=&quot;color:red&quot; onclick=&quot;go()&quot;&gt;</code></pre>', 0, 0),
+    'the tag shown in a code span': ('<p>Write <code>&lt;p style="color:red" onclick="go()"&gt;</code> and style="x" in prose.</p>', 0, 0),
+    'the words in a text, with their = sign': ('<p>Never write style = "x" or onload = "y" in a page.</p>', 0, 0),
+    'an attribute that only starts like one': ('<p data-style="x" styles="1" data-onclick="y" on="z">Text.</p>', 0, 0),
+    'a style': ('<p style="color:red">Text.</p>', 1, 0),
+    'a handler': ('<a href="/" onclick="go()">Text.</a>', 0, 1),
+    'both, in capitals': ('<P STYLE="color:red" ONCLICK="go()">Text.</P>', 1, 1),
+    'both, with spaces around the = and on a line of their own': ('<p\n  style = "color:red"\n  onmouseover = go()>Text.</p>', 1, 1),
+    'a style with no value': ('<p style>Text.</p>', 1, 0),
+    'a handler beside the tag shown in code': ('<body onload="go()"><code>&lt;p style="x"&gt;</code></body>', 0, 1),
+}
+
+
+@pytest.mark.parametrize('case', list(INLINE))
+def test_inline_attributes_are_found_as_attributes_not_as_text(case):
+    text, styles, handlers = INLINE[case]
+    parser = helpers.Parser()
+    parser.feed(text)
+    found = (len(inline_attributes(parser.tags, STYLE_ATTRIBUTE)), len(inline_attributes(parser.tags, HANDLER_ATTRIBUTE)))
+    assert found == (styles, handlers), '%s: found %d style attributes and %d handlers; expected %d and %d' % (text, *found, styles, handlers)
 
 
 # ---------- HTML structure and editions ----------

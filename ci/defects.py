@@ -4,7 +4,9 @@ DEFECTS is the table written in stage B of docs/ROADMAP.md, kept here as code on
 (#58), and it grows: every new rule adds its row (rows 18 on are the rules of the articles' header and,
 from 27 on, of their body, ADR 17; a row follows its line when the code moves to another module;
 rows 67 to 72 are defects of the build planted to see the rules the tests apply to a built page catch
-them on their own; rows 73 on are the rules that the reviews of the body found without a row, or added). Each row is one
+them on their own; rows 73 on are the rules that the reviews of the body found without a row, or added;
+rows 113 to 132 are the refusals older than stage C that had a test and no row, and rows 133 to 137
+prove the tests that came with them). Each row is one
 small, deliberate defect: the edits that plant it (a file, a text that must occur in it exactly once,
 and what replaces it; or a file deleted), whether the site must be built before the tests run, and
 the tests that must catch it. For each row, in turn,
@@ -50,6 +52,7 @@ OBSIDIAN = 'ci/obsidian_syntax.py'
 REFUSED_ARTICLE = CONTENT + 'test_build_refuses_a_bad_article'
 REFUSED_IMAGE = CONTENT + 'test_build_refuses_a_bad_image'
 PAGE_RULES = CONTENT + 'test_page_rules_accept_a_body_with_every_component'
+FEED_TEXTS = CONTENT + 'test_feed_carries_a_title_and_a_summary_with_markup_characters_as_written'
 SKIP_LINK = ('<a class="skip" href="#content">\n{% for e in editions %}\n  <span class="t" lang="{{ e.tag }}">{{ e.ui.skip }}</span>\n'
              '{% endfor %}\n</a>\n')
 
@@ -428,6 +431,88 @@ DEFECTS = [
     defect('112', 'An image named figure.png.svg accepted: the name only has to start like one',
            [(BODY, '    if not IMAGE.fullmatch(name):\n', '    if not IMAGE.match(name):\n'), (ARTICLES, 'if IMAGE.fullmatch(name)}', 'if IMAGE.match(name)}')],
            [REFUSED_IMAGE], build=False),
+    # the refusals older than stage C of docs/ROADMAP.md that had a test and no row: each row takes one out of the build
+    defect('113', 'A file that does not start with its header read all the same',
+           [(HEADER, '    if not lines or lines[0].strip() != FENCE:\n', '    if False:\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('114', 'A header that is never closed takes the whole file, body included',
+           [(HEADER, "    raise ArticleError('%s: the %s line that closes the header is missing' % (where, FENCE))\n",
+             "    return '\\n'.join(lines[1:]), '', len(lines) + 1\n")],
+           [REFUSED_ARTICLE], build=False),
+    defect('115', 'A header that is not valid YAML stops the build with a traceback, not with a message that names the file',
+           [(HEADER, '    except yaml.YAMLError as error:\n', '    except KeyError as error:\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('116', 'A field left empty accepted: an article with a title or a summary of spaces',
+           [(HEADER, '    if value is None or (isinstance(value, str) and not value.strip()):\n', '    if False:\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('117', 'A required field that is missing not reported',
+           [(HEADER, '    if required:\n', '    if False:\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('118', 'A date in the future accepted',
+           [(HEADER, '    if value and value > today:\n', '    if False:\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('119', 'An unknown field in the header accepted, and dropped without a word',
+           [(HEADER, '    if unknown:\n', '    if False:\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('120', 'A slug with capitals, a space or an underscore accepted as an address',
+           [(HEADER, '    if not SLUG.fullmatch(slug):\n', '    if False:\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('121', 'A revision dated before the publication accepted',
+           [(HEADER, '    if updated and updated < date:\n', '    if False:\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('122', 'A summary in a language the site does not have accepted, and dropped without a word',
+           [(HEADER, '    if extra:\n', '    if False:\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('123', 'A linkedin field that leads anywhere accepted',
+           [(HEADER, '    if linkedin is not None and not linkedin.startswith(LINKEDIN):\n', '    if False:\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('124', 'A level-1 heading in the body accepted: a page with two',
+           [(BODY, "        if token.type == 'heading_open' and token.tag == 'h1':\n", '        if False:\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('125', 'A link that is not https accepted: http, relative, to a place in the page',
+           [(BODY, "        if token.type == 'link_open' and not HTTPS.match(str(token.attrGet('href') or '')):\n", '        if False:\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('126', 'A passage of the body marked with a class, a style or anything besides its language accepted',
+           [(BODY, "        if token.type == 'span_open' and marked_wrongly(token):\n            raise ArticleError('%s: passage marked with %s (%s);",
+             "        if False:\n            raise ArticleError('%s: passage marked with %s (%s);")],
+           [REFUSED_ARTICLE], build=False),
+    defect('127', 'Markup in the title accepted: a link, emphasis or code where the title goes as text',
+           [(BODY, "        if token.type not in ('text', 'span_open', 'span_close'):\n", '        if False:\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('128', 'A passage of the title marked with a class or anything besides its language accepted',
+           [(BODY, "        if token.type == 'span_open' and marked_wrongly(token):\n            raise ArticleError('%s: title: passage marked with",
+             "        if False:\n            raise ArticleError('%s: title: passage marked with")],
+           [REFUSED_ARTICLE], build=False),
+    defect('129', 'A file that is neither a note nor an image read as an article',
+           [(ARTICLES, "        if not (name in images or name.endswith('.md')) or not os.path.isfile(os.path.join(folder, name)):\n",
+             '        if not os.path.isfile(os.path.join(folder, name)):\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('130', 'An article with an empty body not reported as one',
+           [(ARTICLES, '        if not tokens:\n', '        if False:\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('131', 'A folder with no article accepted, for the home page to fail on',
+           [(ARTICLES, '    if not found:\n', '    if False:\n')],
+           [CONTENT + 'test_build_refuses_a_folder_without_articles'], build=False),
+    defect('132', 'More than two articles with cv: true accepted',
+           [(ARTICLES, '    if len(marked) > CV_MAX:\n', '    if False:\n')],
+           [CONTENT + 'test_build_refuses_more_than_two_articles_in_the_cv'], build=False),
+    # the two tests of the whole page that read the attributes, not the page's code: a real attribute is still found
+    defect('133', 'A style= attribute on a tag of the page, which the security policy forbids',
+           [('src/layout.html', '<a class="skip" href="#content">', '<a class="skip" href="#content" style="color: red">')],
+           [STATIC + 'test_no_inline_style_attribute']),
+    defect('134', 'A handler, onclick=, on a tag of the page, which the security policy forbids',
+           [('src/layout.html', '<a class="skip" href="#content">', '<a class="skip" href="#content" onclick="go()">')],
+           [STATIC + 'test_no_inline_event_handler']),
+    # the tests added with those rows, each proven by its own defect
+    defect('135', 'The title of an article written into the feed without escaping: with an & or a <, the feed is no longer XML',
+           [(ARTICLES, "TAG + a.slug, escape(a.title), quoteattr(base + a.path)", "TAG + a.slug, a.title, quoteattr(base + a.path)")],
+           [FEED_TEXTS], build=False),
+    defect('136', 'The summary of an article written into the feed without escaping',
+           [(ARTICLES, "escape(a.summary['en']), escape(str(a.html)))", "a.summary['en'], escape(str(a.html)))")],
+           [FEED_TEXTS], build=False),
+    defect('137', 'A test file left out of the test command of the Makefile: its tests never run there',
+           [('Makefile', 'tests/test_content.py tests/test_static.py tests/test_forged.py', 'tests/test_content.py tests/test_static.py')],
+           [CONTENT + 'test_every_test_file_is_in_the_test_command'], build=False),
 ]
 
 
