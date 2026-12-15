@@ -42,7 +42,7 @@
   writes version.txt with the published commit, which the monitoring checks on the live site.
 
 The build is split into modules, one per responsibility (ADR 18): ci/content.py (the texts, their
-parity, the addresses, the anchors and the categories), ci/articles.py (the collection of articles,
+parity, the addresses, the anchors and the labels of the kinds and of the categories), ci/articles.py (the collection of articles,
 their images and the feed), ci/header.py (the header of an article), ci/parser.py (the Markdown of
 its body, read and written in HTML), ci/body.py (the checks of the body, the title, the epigraph and
 the reading time), ci/images.py (the size of an image, and whether its file can be trusted),
@@ -244,6 +244,7 @@ def shared_context(content, day, table, posts):
         # the home page's article, the newest, and all of them, newest to oldest, for the lists
         'article': posts[0], 'posts': posts, 'home_posts': posts[:HOME_ARTICLES], 'updated': day, 'time_tag': time_tag,
         'feed_title': content[DEFAULT]['articles']['feed_title'],  # there is one feed, in English
+        'licence': articles.LICENCE,  # for the end of each article's page
         'languages': [types.SimpleNamespace(code=c, tag=t, name=NAMES[c]) for c, t in TAGS.items()],
         'all_editions': [edition(code, content) for code in TAGS],  # in an article, for the links at the end
         'addresses': {name: entry.paths for name, entry in table.items()},  # for the footer's links
@@ -415,7 +416,7 @@ def main(argv=None):
         cvs(content, posts, table)
     sitemap(table, posts)
     with open(os.path.join(OUT, 'feed.xml'), 'w', encoding='utf-8', newline='\n') as f:
-        f.write(articles.feed(posts, BASE, content[DEFAULT]['articles']['feed_title']))
+        f.write(articles.feed(posts, BASE, content[DEFAULT]['articles']['feed_title'], content[DEFAULT]['articles']['licence']))
     count = sum(len(files) for _, _, files in os.walk(OUT))
     print('Site built in %s: %d files, with the pages %s; version %s, updated on %s.' % (
         OUT, count, ', '.join('/' + entry.paths[code] for entry in table.values() for code in entry.built), version[:7], day.isoformat()))

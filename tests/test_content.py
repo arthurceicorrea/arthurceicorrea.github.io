@@ -6,8 +6,8 @@ check that stops ci/build.py (ci/content.py), here with one test per language: d
 it.toml fails test_texts_are_complete[it] and says which key is missing. The check itself is tested
 with a table of defects it must report (an item that disappears, an empty text, a wrong kind), so a
 check that reports nothing fails here (ADR 16). So are the refusals of two pages at one address and
-two sections with one anchor, and of a category that is not in all four languages. It does not need
-the built site.
+two sections with one anchor, of a category that is not in all four languages, and of a kind without its
+label in one of them. It does not need the built site.
 
 It also checks the articles (src/articles/), reading the YAML header here again, and not through
 the build: the header has title, date and the four summaries, none empty; the slug follows its
@@ -269,6 +269,44 @@ def test_build_refuses_bad_categories(case):
     with pytest.raises(texts.ContentError) as error:
         texts.categories(content)
     assert where in str(error.value), 'message without %r: %s' % (where, error.value)
+
+
+# ---------- the kinds (ADR 17): the keys of [kinds] in the language files ----------
+
+@pytest.mark.parametrize('code', list(helpers.CODES))
+def test_every_kind_has_its_label_in_the_language(code):
+    expected = {kind: label[code] for kind, label in helpers.KIND_LABELS.items()}
+    assert load(code)['kinds'] == expected, 'src/content/%s.toml: [kinds] should be %s: %s' % (code, expected, load(code)['kinds'])
+
+
+@pytest.mark.parametrize('kind', ['article', 'research'])
+@pytest.mark.parametrize('code', list(helpers.CODES))
+def test_build_refuses_a_kind_without_its_label(code, kind):
+    """In pt.toml, a refusal of its own; in the other three, the parity check, which compares them with it."""
+    content = copy.deepcopy(build.load_content())
+    del content[code]['kinds'][kind]
+    with pytest.raises(texts.ContentError) as error:
+        texts.check(content)
+    where = 'src/content/%s.toml: %s' % (code, '[kinds] has no label for ' + kind if code == 'pt' else 'missing kinds.' + kind)
+    assert where in str(error.value), 'message without %r: %s' % (where, error.value)
+
+
+# the change, in all four languages alike, which the parity check does not report
+KINDS_REFUSED = {
+    'no table of kinds': (lambda c: c.pop('kinds'), '[kinds] has no label for article and research'),
+    'a label that is not a text': (lambda c: c['kinds'].update(research=['Research']), '[kinds] has no label for research'),
+}
+
+
+@pytest.mark.parametrize('case', list(KINDS_REFUSED))
+def test_build_refuses_bad_kinds(case):
+    change, where = KINDS_REFUSED[case]
+    content = copy.deepcopy(build.load_content())
+    for code in helpers.CODES:
+        change(content[code])
+    with pytest.raises(texts.ContentError) as error:
+        texts.check(content)
+    assert 'src/content/pt.toml: ' + where in str(error.value), 'message without %r: %s' % (where, error.value)
 
 
 # ---------- articles: each file's header ----------
@@ -1447,19 +1485,20 @@ WRITTEN = 'Fish & chips: a < b, and a "quoted" word'  # the characters XML keeps
 
 
 def test_feed_carries_a_title_and_a_summary_with_markup_characters_as_written(tmp_path):
-    """A title and a summary with &, < and a quotation mark: the feed is still XML, and whoever reads it gets them
-    as they were written, in the entry and in the feed's own title."""
+    """A title, a summary and a licence with &, < and a quotation mark: the feed is still XML, and whoever reads it gets
+    them as they were written, in the entry and in the feed's own title."""
     text = header('title: A title', "title: '%s'" % WRITTEN).replace('en: Summary.', "en: 'Summary: %s'" % WRITTEN)
     found = load_one(tmp_path, text + 'Text.\n')
     assert (found[0].title, found[0].summary['en']) == (WRITTEN, 'Summary: ' + WRITTEN), 'the header was not read as written'
-    xml = articles.feed(found, SITE, 'Feed: ' + WRITTEN)
+    xml = articles.feed(found, SITE, 'Feed: ' + WRITTEN, WRITTEN + ' ({licence})')
     try:
         root = ET.fromstring(xml)  # noqa: S314 -- the build's own output
     except ET.ParseError as error:
         pytest.fail('the feed is not well-formed XML: %s\n%s' % (error, xml))
     atom = {'a': 'http://www.w3.org/2005/Atom'}
-    got = (root.find('a:title', atom).text, root.find('a:entry/a:title', atom).text, root.find('a:entry/a:summary', atom).text)
-    assert got == ('Feed: ' + WRITTEN, WRITTEN, 'Summary: ' + WRITTEN), 'the feed does not carry the texts as written: %s' % (got,)
+    got = (root.find('a:title', atom).text, root.find('a:entry/a:title', atom).text, root.find('a:entry/a:summary', atom).text,
+           root.find('a:entry/a:rights', atom).text)
+    assert got == ('Feed: ' + WRITTEN, WRITTEN, 'Summary: ' + WRITTEN, '%s (CC BY 4.0, %s)' % (WRITTEN, helpers.LICENCE_URL)), 'the feed does not carry the texts as written: %s' % (got,)
 
 
 # ---------- articles: code ----------

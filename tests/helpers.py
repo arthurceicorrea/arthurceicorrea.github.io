@@ -59,7 +59,26 @@ ALLOWED_EXTERNAL = (
     # the two policies cited on the privacy page
     'https://www.cloudflare.com/privacypolicy/',
     'https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement',
+    # the licence of the articles, at the end of each one's page: that address, and not the whole site
+    'https://creativecommons.org/licenses/by/4.0/',
 )
+# The labels of the kinds and of the categories, by language, and the sentence of the licence, written here again,
+# and not read from the language files, so the tests do not agree with the build by construction.
+KIND_LABELS = {
+    'article': {'pt': 'Artigo', 'en': 'Article', 'es': 'Artículo', 'it': 'Articolo'},
+    'research': {'pt': 'Pesquisa', 'en': 'Research', 'es': 'Investigación', 'it': 'Ricerca'},
+}
+CATEGORY_LABELS = {
+    'devops': {'pt': 'DevOps', 'en': 'DevOps', 'es': 'DevOps', 'it': 'DevOps'},
+    'philosophy-of-technology': {'pt': 'Filosofia da tecnologia', 'en': 'Philosophy of technology',
+                                 'es': 'Filosofía de la tecnología', 'it': 'Filosofia della tecnologia'},
+}
+LICENCE_URL = 'https://creativecommons.org/licenses/by/4.0/'
+LICENCE = ('This text, by Arthur Cei Corrêa, is licensed under Creative Commons Attribution 4.0 International (%s). '
+           'Passages quoted from others keep their own terms, and any images are all rights reserved.')
+# on the page, a link to the licence; in the feed, plain text with its address
+LICENCE_ON_THE_PAGE = LICENCE % ('<a href="%s" target="_blank" rel="noopener noreferrer">CC BY 4.0<span class="vh"> (opens in a new tab)</span></a>' % LICENCE_URL)
+LICENCE_IN_THE_FEED = LICENCE % ('CC BY 4.0, ' + LICENCE_URL)
 # Phone numbers (ADR 16): the shapes a number takes, each a candidate; phones() keeps those with as many
 # digits as a phone number has. Separators are spaces, dots or hyphens, also several in a row.
 SEP = r'[\s.\-]'
@@ -248,6 +267,22 @@ def expected_alternates(path=''):
     found = {tag: base() + code + '/' + paths[code] for code, tag in CODES.items()}
     found['x-default'] = base() + ('en/' + paths['en'] if paths['en'] else '')
     return found
+
+
+def list_labels(text):
+    """What an article list shows of each article between its title and its date, by slug: 'Article; DevOps; '."""
+    return dict(re.findall(r'<h2 lang="en"><a href="/en/articles/([^/"]+)/"[^>]*>(?:(?!</h2>).)*</h2>\s*<p class="meta">([^<]*)<time ', text, flags=re.S))
+
+
+def labels(kind, category, code):
+    """The same, as it should be: the kind and the category in the language of the list."""
+    return '%s; %s; ' % (KIND_LABELS[kind][code], CATEGORY_LABELS[category][code])
+
+
+def frontispiece(text):
+    """What an article's page shows above its title, and between the title and the date: ('Article', 'DevOps; ')."""
+    found = re.search(r'<p class="kicker">([^<]*)</p>\s*<h1>(?:(?!</h1>).)*</h1>\s*<p class="meta">([^<]*)<time ', text, flags=re.S)
+    return found.groups() if found else None
 
 
 # ---------- the body of an article: what the page may have (tests/test_static.py, tests/test_forged.py) ----------

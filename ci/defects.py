@@ -11,7 +11,7 @@ collection; rows 141 and 142 keep the # that Obsidian reads as no tag to the cha
 rows 143 to 151 are what Obsidian renders and the site does not, refused, and rows 154 to 162 keep that to
 what Obsidian was checked to render; 152 and 153 planted two refusals that the same check took out;
 rows 163 on are the size of an image, read from its file, and the look of the body; rows 188 to 190, the
-recipe of the fonts).
+recipe of the fonts; rows 191 to 203, the labels of the kind and of the category, and the licence).
 Each row is one small, deliberate defect: the edits that plant it (a file, a text that must occur in it
 exactly once, and what replaces it; or a file deleted), whether the site must be built before the tests
 run, and the tests that must catch it. For each row, in turn, this script makes a temporary git worktree
@@ -47,6 +47,7 @@ STATIC = 'tests/test_static.py::'
 CONTENT = 'tests/test_content.py::'
 BROWSER = 'tests/test_browser.py::'
 A11Y = 'tests/test_a11y.py::'
+FORGED = 'tests/test_forged.py::'
 PORTFOLIO_PROJECTS = STATIC + 'test_portfolio_shows_every_project_with_every_field'
 PHONE_TEST = STATIC + 'test_no_phone_number_in_published_file'
 ARTICLE = 'src/articles/built-like-a-production-system.md'
@@ -64,6 +65,7 @@ REFUSED_FILE = CONTENT + 'test_build_refuses_an_image_whose_size_cannot_be_trust
 AS_WRITTEN = CONTENT + 'test_text_that_only_looks_like_what_obsidian_renders_is_published_as_written'
 PAGE_RULES = CONTENT + 'test_page_rules_accept_a_body_with_every_component'
 FEED_TEXTS = CONTENT + 'test_feed_carries_a_title_and_a_summary_with_markup_characters_as_written'
+LICENCE_TEST = STATIC + 'test_licence_is_the_last_thing_on_each_articles_page_and_on_no_other'
 SKIP_LINK = ('<a class="skip" href="#content">\n{% for e in editions %}\n  <span class="t" lang="{{ e.tag }}">{{ e.ui.skip }}</span>\n'
              '{% endfor %}\n</a>\n')
 
@@ -394,7 +396,7 @@ DEFECTS = [
            [('src/article.html', '{{ post.text }}', '{{ post.html }}')],
            [CONTENT + 'test_build_writes_each_form_of_the_body_where_it_belongs'], build=False),
     defect('97', 'The way back from a footnote named by another text of the site',
-           [('ci/build.py', "content[DEFAULT]['articles']['note_back'])", "content[DEFAULT]['articles']['kicker'])")],
+           [('ci/build.py', "content[DEFAULT]['articles']['note_back'])", "content[DEFAULT]['articles']['others'])")],
            [CONTENT + 'test_build_writes_each_form_of_the_body_where_it_belongs'], build=False),
     defect('98', 'The images copied from another folder than the one the articles were read from',
            [('ci/build.py', '        articles.copy_images(posts, options.articles, OUT)', "        articles.copy_images(posts, os.path.join(SRC, 'articles'), OUT)")],
@@ -688,6 +690,46 @@ DEFECTS = [
     defect('190', 'An original of the fonts taken from a branch, which moves',
            [('ci/fonts.py', "GOOGLE + '45071f07c63e863a539442ef3562b71ab1f147a6/", "GOOGLE + 'main/")],
            [CONTENT + 'test_every_original_of_the_fonts_is_pinned'], build=False),
+    defect('191', 'A kind without its label accepted, until a page that shows it breaks',
+           [('ci/content.py', '    if absent:\n', '    if False:\n')],
+           [CONTENT + 'test_build_refuses_a_kind_without_its_label', CONTENT + 'test_build_refuses_bad_kinds'], build=False),
+    defect('192', 'A research note published under the word Article',
+           [('src/article.html', '{{ e.kinds[post.kind] }}', '{{ e.kinds.article }}')],
+           [FORGED + 'test_page_shows_the_kind_above_the_title_and_the_category_under_it'], build=False),
+    defect('193', "An article's page with the key of its category, not the label",
+           [('src/article.html', '{{ e.categories[post.category] }}', '{{ post.category }}')],
+           [STATIC + 'test_article_frontispiece']),
+    defect('194', 'The lists without the kind: nothing tells research from an article',
+           [('src/articles.html', '{{ e.kinds[p.kind] }}; ', '')],
+           [STATIC + 'test_list_shows_the_kind_and_the_category_in_its_language']),
+    defect('195', 'The lists with their labels in English, whatever their language',
+           [('src/articles.html', '{{ e.kinds[p.kind] }}; {{ e.categories[p.category] }}', '{{ all_editions[1].kinds[p.kind] }}; {{ all_editions[1].categories[p.category] }}')],
+           [FORGED + 'test_list_shows_the_kind_and_the_category_of_each_in_its_language'], build=False),
+    defect('196', 'Labels that do not wrap: a list scrolls sideways on a phone',
+           [(STYLES, '    color: var(--muted);\n    font-style: italic;\n  }\n\n  .facts {', '    color: var(--muted);\n    font-style: italic;\n    white-space: nowrap;\n  }\n\n  .facts {')],
+           [BROWSER + 'test_labels_cause_no_horizontal_scroll'], build=False),
+    defect('197', 'The labels set as inscriptions, in spaced capitals of Cinzel',
+           [(STYLES, '    color: var(--muted);\n    font-style: italic;\n  }\n\n  .facts {',
+             '    color: var(--muted);\n    font: 400 0.8rem/1.5 var(--cinzel);\n    letter-spacing: 0.16em;\n    text-transform: uppercase;\n  }\n\n  .facts {')],
+           [BROWSER + 'test_only_the_kind_above_the_title_is_an_inscription'], build=False),
+    defect('198', "An article's page without its licence",
+           [('src/article.html', """      <p class="licence">{{ e.articles.licence | replace('{licence}', licence_link(e)) }}</p>\n""", '')],
+           [LICENCE_TEST]),
+    defect('199', 'The licence without its exceptions: it would cover the images and what is quoted from others',
+           [('src/content/en.toml', ' Passages quoted from others keep their own terms, and any images are all rights reserved."', '"')],
+           [LICENCE_TEST, STATIC + 'test_each_feed_entry_carries_the_licence']),
+    defect('200', 'The licence of the articles on a page it does not cover',
+           [('src/privacy.html', '{% block main %}\n', '{% block main %}\n<p class="licence">CC BY 4.0</p>\n')],
+           [LICENCE_TEST]),
+    defect('201', 'The licence in a colour with too little contrast',
+           [(STYLES, '    margin: 1.5rem 0 0 auto;\n    color: var(--muted);\n', '    margin: 1.5rem 0 0 auto;\n    color: var(--rule);\n')],
+           [A11Y + 'test_no_wcag_a_or_aa_violation_where_the_labels_are'], build=False),
+    defect('202', 'The entries of the feed without their licence',
+           [(ARTICLES, "        '    <rights>%s</rights>\\n'\n", "        '    <!-- %s -->\\n'\n")],
+           [STATIC + 'test_each_feed_entry_carries_the_licence']),
+    defect('203', 'The licence written into the feed without escaping',
+           [(ARTICLES, 'escape(rights)', 'rights')],
+           [FEED_TEXTS], build=False),
 ]
 
 

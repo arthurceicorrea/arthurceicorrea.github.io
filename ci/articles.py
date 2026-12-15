@@ -43,6 +43,9 @@ TAG = 'tag:arthurceicorrea.dev,2026-11-25:'
 # becomes midnight in the author's time zone (São Paulo).
 ZONE = datetime.timezone(datetime.timedelta(hours=-3))
 AUTHOR = 'Arthur Cei Corrêa'
+# The licence of the articles (the License section of README.md): its short name and its address, which the
+# sentence of the licence carries on each article's page and in the feed ([articles] licence, in en.toml).
+LICENCE = types.SimpleNamespace(name='CC BY 4.0', url='https://creativecommons.org/licenses/by/4.0/')
 
 
 def load(folder, today, categories, base, back):
@@ -132,9 +135,13 @@ def stamp(day):
     return datetime.datetime.combine(day, datetime.time(), ZONE).isoformat()
 
 
-def feed(articles, base, title):
-    """A single Atom feed, in English: the summary and full text of each article, the author and the dates."""
+def feed(articles, base, title, licence):
+    """A single Atom feed, in English: the summary and full text of each article, the author, the dates
+    and the licence. licence is the sentence the article's page ends with, with {licence} where the name
+    of the licence goes; here, as plain text, the licence's address comes after it. Each entry carries
+    it in its own <rights>, so that an entry copied out of the feed keeps it."""
     updated = max(a.modified for a in articles)
+    rights = licence.replace('{licence}', '%s, %s' % (LICENCE.name, LICENCE.url))
     entries = ''.join(
         '  <entry>\n'
         '    <id>%s</id>\n'
@@ -142,9 +149,10 @@ def feed(articles, base, title):
         '    <link rel="alternate" type="text/html" href=%s/>\n'
         '    <published>%s</published>\n'
         '    <updated>%s</updated>\n'
+        '    <rights>%s</rights>\n'
         '    <summary>%s</summary>\n'
         '    <content type="html">%s</content>\n'
-        '  </entry>\n' % (TAG + a.slug, escape(a.title), quoteattr(base + a.path), stamp(a.date), stamp(a.modified),
+        '  </entry>\n' % (TAG + a.slug, escape(a.title), quoteattr(base + a.path), stamp(a.date), stamp(a.modified), escape(rights),
                           escape(a.summary['en']), escape(str(a.html)))
         for a in articles)
     return ('<?xml version="1.0" encoding="utf-8"?>\n'

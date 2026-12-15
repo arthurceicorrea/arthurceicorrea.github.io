@@ -5,8 +5,11 @@ This file builds, with the real build (ci/build.py, without the CVs), a site wit
 tests/forged/articles/ into a temporary folder (forged_site, in tests/conftest.py): five articles and a
 research note. It checks: the home page and the four portfolio pages show exactly the three newest,
 newest first, the newest featured and the other two on a line each; the four lists show them all, newest
-first; and the feed has them all. The dates, written here again, are chosen so that the order of the
+first, each with its kind and its category in the language of the list; and the feed has them all. The dates, written here again, are chosen so that the order of the
 slugs is not the order of the dates.
+
+The published texts are all of the kind "article", so here is where a research note is seen under its own name:
+"Research" above its title, and its label on each list.
 
 The research note has the name a note has in the vault, its title, and a slug that differs from it
 (ADR 17). It links an article by the name of the article's file, and the article links it back: each
@@ -41,6 +44,12 @@ IMAGES = {'the-path-of-a-note.png': (1200, 420), 'check-mark.png': (28, 28), 'a-
 # The research note: its slug, the name of its file, and the article it links, which links it back.
 NOTE, NOTE_FILE, LINKED = 'echo-is-a-research-note', 'Echo, a Research Note.md', 'delta-is-the-second-newest'
 BASE = 'https://arthurceicorrea.dev/'
+# The kind and the category of each, written here as well.
+KIND_AND_CATEGORY = {
+    'bravo-is-the-newest': ('article', 'philosophy-of-technology'), 'echo-is-a-research-note': ('research', 'devops'),
+    'delta-is-the-second-newest': ('article', 'philosophy-of-technology'), 'alpha-is-the-second-oldest': ('article', 'devops'),
+    'foxtrot-has-every-component': ('article', 'devops'), 'charlie-is-the-oldest': ('article', 'devops'),
+}
 HOME = 3  # articles on the home page: the newest featured and two on a line each
 SECTION = {'pt': 'artigos', 'en': 'articles', 'es': 'articulos', 'it': 'articoli'}  # the articles section's anchor
 PORTFOLIO = {'index.html': 'en', **{'%s/index.html' % code: code for code in CODES}}
@@ -70,7 +79,7 @@ def test_the_forged_articles_are_the_ones_listed_here():
 
 
 def test_the_forged_note_is_a_research_note_and_the_links_are_links_between_notes():
-    """Read in the sources, since no page shows the kind yet and a link written by hand gives the same page."""
+    """Read in the sources, since a link written by hand gives the same page."""
     with open(os.path.join(FORGED, NOTE_FILE), encoding='utf-8') as f:
         note = f.read()
     with open(os.path.join(FORGED, LINKED + '.md'), encoding='utf-8') as f:
@@ -101,6 +110,22 @@ def test_list_shows_them_all_newest_first(forged_site, code):
     main = read(forged_site, name).split('<main', 1)[1].split('</main>', 1)[0]
     shown = list(dict.fromkeys(slugs(main)))
     assert shown == NEWEST_FIRST, '%s: the list shows %s; expected them all, newest first: %s' % (name, shown, NEWEST_FIRST)
+
+
+@pytest.mark.parametrize('code', list(CODES))
+def test_list_shows_the_kind_and_the_category_of_each_in_its_language(forged_site, code):
+    name = '%s/%sindex.html' % (code, ARTICLE_LISTS[code])
+    shown = helpers.list_labels(read(forged_site, name))
+    expected = {slug: helpers.labels(*both, code) for slug, both in KIND_AND_CATEGORY.items()}
+    assert shown == expected, '%s: before each date, the labels %s; expected %s' % (name, shown, expected)
+
+
+@pytest.mark.parametrize('slug', NEWEST_FIRST)
+def test_page_shows_the_kind_above_the_title_and_the_category_under_it(forged_site, slug):
+    kind, category = KIND_AND_CATEGORY[slug]
+    expected = (helpers.KIND_LABELS[kind]['en'], helpers.CATEGORY_LABELS[category]['en'] + '; ')
+    shown = helpers.frontispiece(page_of(forged_site, slug))
+    assert shown == expected, '/en/articles/%s/: above the title and before the date, %s; expected %s' % (slug, shown, expected)
 
 
 def feed_entries(site):
