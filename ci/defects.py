@@ -495,6 +495,13 @@ DEFECTS = [
     defect('132', 'More than two articles with cv: true accepted',
            [(ARTICLES, '    if len(marked) > CV_MAX:\n', '    if False:\n')],
            [CONTENT + 'test_build_refuses_more_than_two_articles_in_the_cv'], build=False),
+    # the two tests of the whole page that read the attributes, not the page's code: a real attribute is still found
+    defect('133', 'A style= attribute on a tag of the page, which the security policy forbids',
+           [('src/layout.html', '<a class="skip" href="#content">', '<a class="skip" href="#content" style="color: red">')],
+           [STATIC + 'test_no_inline_style_attribute']),
+    defect('134', 'A handler, onclick=, on a tag of the page, which the security policy forbids',
+           [('src/layout.html', '<a class="skip" href="#content">', '<a class="skip" href="#content" onclick="go()">')],
+           [STATIC + 'test_no_inline_event_handler']),
     # the tests added with those rows, each proven by its own defect
     defect('135', 'The title of an article written into the feed without escaping: with an & or a <, the feed is no longer XML',
            [(ARTICLES, "TAG + a.slug, escape(a.title), quoteattr(base + a.path)", "TAG + a.slug, a.title, quoteattr(base + a.path)")],
