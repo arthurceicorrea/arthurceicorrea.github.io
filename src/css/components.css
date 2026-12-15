@@ -331,6 +331,16 @@
     margin-top: 2.4rem;
   }
 
+  /* where the labels and the date take two lines, on a phone, the labels fill the first and the date goes
+     whole to the second */
+  .list .meta {
+    text-wrap: wrap;
+  }
+
+  .list .meta time {
+    white-space: nowrap;
+  }
+
   /* ---- Articles section on the home page: the ones before the featured article on a line each, with the
      date in italics, and the link to the list ---- */
   .sec .earlier {
@@ -374,6 +384,11 @@
 
   .post .hero .meta {
     margin-top: 1rem;
+    text-wrap: balance;
+  }
+
+  .post .hero .meta time {
+    white-space: nowrap;
   }
 
   /* in the right-hand column, as on the other pages, but narrower: about 65 to 70 characters. The type
@@ -685,6 +700,10 @@
     color: var(--muted);
     font-size: 0.875em;
     text-align: right;
+  }
+
+  .post .licence a {
+    white-space: nowrap;
   }
 
   @media (min-width: 36rem) {

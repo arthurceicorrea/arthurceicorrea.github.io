@@ -1044,11 +1044,19 @@ LABELS = """() => [...document.querySelectorAll('.kicker, .entry .meta, .hero .m
 })"""
 
 
+# the dates beside the labels, and the link to the licence, that start on one line and end on another
+SPLIT = """() => [...document.querySelectorAll('.entry .meta time, .hero .meta time, .licence a')].filter(e => {
+  const r = document.createRange();
+  r.selectNodeContents(e.firstChild);
+  return new Set([...r.getClientRects()].map(b => Math.round(b.top))).size !== 1;
+}).map(e => e.textContent)"""
+
+
 def labelled(browser, forged_url, path, width):
     errors = []
     ctx, page = open_page(browser, forged_url, path, errors, viewport={'width': width, 'height': WIDTHS[width]})
     page.evaluate('document.fonts.ready')
-    state = dict(page.evaluate(STATE), labels=page.evaluate(LABELS))
+    state = dict(page.evaluate(STATE), labels=page.evaluate(LABELS), split=page.evaluate(SPLIT))
     ctx.close()
     return state, errors
 
@@ -1063,6 +1071,12 @@ def test_labels_cause_no_horizontal_scroll(once, browser, forged_url, path, widt
 def test_labelled_page_has_its_fonts_and_no_errors_or_csp_blocks(once, browser, forged_url, path, width):
     s, errors = once(labelled, browser, forged_url, path, width)
     assert not errors and s['fonts'] and all(f == 'loaded' for f in s['fonts']), '/%s: errors %s; fonts %s' % (path, errors[:3], s['fonts'])
+
+
+@on_labelled_pages
+def test_no_date_beside_a_label_is_split_between_two_lines(once, browser, forged_url, path, width):
+    s, errors = once(labelled, browser, forged_url, path, width)
+    assert s['split'] == [], '/%s at %d px: split between two lines: %s' % (path, width, s['split'])
 
 
 @on_labelled_pages

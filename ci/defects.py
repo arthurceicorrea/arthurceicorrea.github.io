@@ -11,7 +11,7 @@ collection; rows 141 and 142 keep the # that Obsidian reads as no tag to the cha
 rows 143 to 151 are what Obsidian renders and the site does not, refused, and rows 154 to 162 keep that to
 what Obsidian was checked to render; 152 and 153 planted two refusals that the same check took out;
 rows 163 on are the size of an image, read from its file, and the look of the body; rows 188 to 190, the
-recipe of the fonts; rows 191 to 203, the labels of the kind and of the category, and the licence).
+recipe of the fonts; rows 191 to 204, the labels of the kind and of the category, and the licence).
 Each row is one small, deliberate defect: the edits that plant it (a file, a text that must occur in it
 exactly once, and what replaces it; or a file deleted), whether the site must be built before the tests
 run, and the tests that must catch it. For each row, in turn, this script makes a temporary git worktree
@@ -730,6 +730,9 @@ DEFECTS = [
     defect('203', 'The licence written into the feed without escaping',
            [(ARTICLES, 'escape(rights)', 'rights')],
            [FEED_TEXTS], build=False),
+    defect('204', 'A date beside the labels split between two lines on a phone',
+           [(STYLES, '  .list .meta time {\n    white-space: nowrap;\n', '  .list .meta time {\n    white-space: normal;\n')],
+           [BROWSER + 'test_no_date_beside_a_label_is_split_between_two_lines'], build=False),
 ]
 
 
