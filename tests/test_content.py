@@ -39,6 +39,7 @@ import re
 import shutil
 import sys
 import tomllib
+import xml.etree.ElementTree as ET
 
 import pytest
 
@@ -984,6 +985,25 @@ def test_build_writes_each_form_of_the_body_where_it_belongs(tmp_path, monkeypat
     assert '<blockquote>\n<p>A quotation that opens.</p>\n<p>\u2014 Its author</p>\n</blockquote>\n<p>The text.' in entry and '<figure' not in entry, entry
     there = 'https://arthurceicorrea.dev/en/articles/an-article/'
     assert '<a href="%s#fn1" id="fnref1">' % there in entry and '<img src="%sfigure-one.png" alt="A figure">' % there in entry, entry
+
+
+WRITTEN = 'Fish & chips: a < b, and a "quoted" word'  # the characters XML keeps for itself
+
+
+def test_feed_carries_a_title_and_a_summary_with_markup_characters_as_written(tmp_path):
+    """A title and a summary with &, < and a quotation mark: the feed is still XML, and whoever reads it gets them
+    as they were written, in the entry and in the feed's own title."""
+    text = header('title: A title', "title: '%s'" % WRITTEN).replace('en: Summary.', "en: 'Summary: %s'" % WRITTEN)
+    found = load_one(tmp_path, text + 'Text.\n')
+    assert (found[0].title, found[0].summary['en']) == (WRITTEN, 'Summary: ' + WRITTEN), 'the header was not read as written'
+    xml = articles.feed(found, SITE, 'Feed: ' + WRITTEN)
+    try:
+        root = ET.fromstring(xml)  # noqa: S314 -- the build's own output
+    except ET.ParseError as error:
+        pytest.fail('the feed is not well-formed XML: %s\n%s' % (error, xml))
+    atom = {'a': 'http://www.w3.org/2005/Atom'}
+    got = (root.find('a:title', atom).text, root.find('a:entry/a:title', atom).text, root.find('a:entry/a:summary', atom).text)
+    assert got == ('Feed: ' + WRITTEN, WRITTEN, 'Summary: ' + WRITTEN), 'the feed does not carry the texts as written: %s' % (got,)
 
 
 # ---------- articles: code ----------

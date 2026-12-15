@@ -51,6 +51,7 @@ OBSIDIAN = 'ci/obsidian_syntax.py'
 REFUSED_ARTICLE = CONTENT + 'test_build_refuses_a_bad_article'
 REFUSED_IMAGE = CONTENT + 'test_build_refuses_a_bad_image'
 PAGE_RULES = CONTENT + 'test_page_rules_accept_a_body_with_every_component'
+FEED_TEXTS = CONTENT + 'test_feed_carries_a_title_and_a_summary_with_markup_characters_as_written'
 SKIP_LINK = ('<a class="skip" href="#content">\n{% for e in editions %}\n  <span class="t" lang="{{ e.tag }}">{{ e.ui.skip }}</span>\n'
              '{% endfor %}\n</a>\n')
 
@@ -494,6 +495,13 @@ DEFECTS = [
     defect('132', 'More than two articles with cv: true accepted',
            [(ARTICLES, '    if len(marked) > CV_MAX:\n', '    if False:\n')],
            [CONTENT + 'test_build_refuses_more_than_two_articles_in_the_cv'], build=False),
+    # the tests added with those rows, each proven by its own defect
+    defect('135', 'The title of an article written into the feed without escaping: with an & or a <, the feed is no longer XML',
+           [(ARTICLES, "TAG + a.slug, escape(a.title), quoteattr(base + a.path)", "TAG + a.slug, a.title, quoteattr(base + a.path)")],
+           [FEED_TEXTS], build=False),
+    defect('136', 'The summary of an article written into the feed without escaping',
+           [(ARTICLES, "escape(a.summary['en']), escape(str(a.html)))", "a.summary['en'], escape(str(a.html)))")],
+           [FEED_TEXTS], build=False),
 ]
 
 
