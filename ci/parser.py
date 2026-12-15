@@ -21,7 +21,13 @@ did.
 
 An image is a file beside the note, written by its name: ![what it shows](figure-name.png). The
 site serves it at the article's own address, /en/articles/<slug>/figure-name.png, so nothing comes
-from elsewhere.
+from elsewhere. It carries its width and height, which ci/body.py reads from the file (ci/images.py),
+so that the browser keeps its place while it loads. A paragraph with nothing but images is a
+<figure>, not a <p>: the page's drop cap goes on the first letter of the first <p>, and an article
+may open with an image. It has no caption: nothing in the Markdown would say one.
+
+A block of code can be focused with the keyboard (tabindex="0"): a long line scrolls inside the
+block, and not every browser lets the keyboard into a block that scrolls.
 
 A link between notes, [[note]] or [[note|text]], is Obsidian's (ci/obsidian_syntax.py): it becomes
 a link to the article whose file is note.md, with the site's whole address, as the links written
@@ -72,8 +78,11 @@ def markdown(back):
     md.use(attrs_plugin, after=('span_close', 'notelink'), spans=True).use(footnote_plugin)
     keep_braces(md)
     keep_lines(md)
+    md.core.ruler.after('inline', 'figures', figures)
     md.core.ruler.before('footnote_tail', 'record_notes', record_notes)
     md.core.ruler.before('text_join', 'keep_plain', keep_plain)
+    for name in ('fence', 'code_block'):
+        md.add_render_rule(name, focusable(md.renderer.rules[name]))
     md.add_render_rule('image', picture)
     md.add_render_rule('notelink', link_to_note)
     md.add_render_rule('footnote_ref', note_reference)
@@ -228,14 +237,33 @@ def record_notes(state):
             inline_notes(token.children, token.map[0])
 
 
+def figures(state):
+    """Parser rule: a paragraph with nothing but images, each in a link or not, is a <figure>. The type of
+    its tokens does not change: for every check it is still a paragraph."""
+    for i, token in enumerate(state.tokens):
+        kinds = {child.type for child in token.children or []}
+        if token.type == 'inline' and 'image' in kinds and kinds <= {'image', 'link_open', 'link_close', *BREAKS} \
+                and state.tokens[i - 1].type == 'paragraph_open':
+            state.tokens[i - 1].tag = state.tokens[i + 1].tag = 'figure'
+
+
+def focusable(written):
+    """The render rule of a block of code (written: the parser's own), with tabindex="0" on its <pre>."""
+    def rule(self, tokens, idx, options, env):
+        return written(tokens, idx, options, env).replace('<pre>', '<pre tabindex="0">', 1)
+    return rule
+
+
 def alt_text(image):
     """The alternative text of an image: the text between its brackets, a line break included."""
     return ''.join('\n' if token.type == 'softbreak' else token.content for token in image.children or [])
 
 
 def picture(self, tokens, idx, options, env):
-    """Render rule: an image, at the article's own address, with its alternative text."""
-    return '<img src="%s" alt="%s">' % (escapeHtml(env['files'] + tokens[idx].attrGet('src')), escapeHtml(alt_text(tokens[idx])))
+    """Render rule: an image, at the article's own address, with its alternative text and the width and
+    height that the check read from its file (ci/body.py)."""
+    return '<img src="%s" alt="%s" width="%d" height="%d">' % (
+        escapeHtml(env['files'] + tokens[idx].attrGet('src')), escapeHtml(alt_text(tokens[idx])), *tokens[idx].meta['size'])
 
 
 def link_to_note(self, tokens, idx, options, env):
@@ -263,9 +291,11 @@ def note_reference(self, tokens, idx, options, env):
 
 def note_way_back(back):
     """The render rule for the link from a footnote back to where it is cited, as the plugin writes
-    it, with a name: the arrow alone says nothing to whoever does not see the page."""
+    it, with a name, since the arrow alone says nothing to whoever does not see the page; and with
+    another arrow: EB Garamond has ↑ (U+2191) and not the plugin's U+21A9, which each system would draw with a
+    font of its own, or not at all."""
     def rule(self, tokens, idx, options, env):
         number = note_number(tokens[idx])
-        return ' <a href="%s#fnref%s" class="footnote-backref" aria-label="%s">\u21a9\ufe0e</a>' % (
+        return ' <a href="%s#fnref%s" class="footnote-backref" aria-label="%s">\u2191</a>' % (
             escapeHtml(env['page']), number, escapeHtml(back.replace('{n}', number)))
     return rule

@@ -19,18 +19,21 @@ up, at least 1 minute.
 An image's name is lowercase letters, digits and hyphens, since it ends an address, and ends in
 .png, .jpg, .jpeg or .webp (not .svg, which can carry a script that the security policy, a tag of
 the page, does not reach when the file is opened at its own address). Alternative text is
-required, and is plain text. Every highlighted block of code is checked: without its tags, it
+required, and is plain text. Its width and height are read from its file (ci/images.py), for the
+page to write. Every highlighted block of code is checked: without its tags, it
 must be the code as written.
 
 The build stops, with a message that names the file and the line of the file, if the body has a
 level-1 heading (the title comes from the header), a link that is not https, an image that is not
 a file beside the note, or without alternative text, or with a title or with markup in that text,
+or whose file is damaged, is not what its name says or is stored turned,
 a passage or a link between notes followed by braces that are not exactly {lang=…}, or a block of
 code in a language Pygments does not know, or with more than the language after its ```. And if
 it has what would be published differently from what was written, or not at all (ADR 16): a
 control character; a footnote that nothing cites, one defined twice, one with no text, one defined
 inside a quotation or a list, one inside the text of a link; and markup left as text because the
-parser could not read it (LEFT). And if it has what
+parser could not read it (LEFT). And if its text opens with a footnote's number or with code, which
+the page would set as the drop cap (ADR 9). And if it has what
 Obsidian reads as its own and the site does not publish (ci/obsidian_syntax.py): a link to a note
 that is not published, or to a heading; an embed, a callout, a highlight, a comment, a block
 reference or a tag. And if it has what Obsidian renders and the site does not (the same module): a
@@ -45,6 +48,7 @@ from html import unescape
 from markdown_it.common.utils import MD_TRIM_RE, mdTrim, unescapeAll
 from markupsafe import Markup
 
+import images as files
 from header import CONTROL, ArticleError
 from obsidian_syntax import CALLOUT, DEFINITION, HOLE, IMAGE_SIZE, REFUSED, TASK, in_prose, read_link
 from parser import BREAKS, alt_text, lexer_of, paint
@@ -58,7 +62,7 @@ HTTPS = re.compile(r'https://[^\s/]')
 # it drops part of what it reads without a word (ci/parser.py).
 BRACES = re.compile(r'\{lang=%s\}' % LANG.pattern)
 # A block of code in the body's HTML, for the word count.
-BLOCK = re.compile(r'<pre><code[^>]*>.*?</code></pre>', flags=re.S)
+BLOCK = re.compile(r'<pre[^>]*><code[^>]*>.*?</code></pre>', flags=re.S)
 # Reading: words per minute, for each article's reading time. A word is letters or digits, with
 # apostrophes and hyphens inside it (it’s, Aristotelian-Thomistic: one word each).
 WORDS_PER_MINUTE = 230
@@ -66,6 +70,10 @@ WORD = re.compile(r"\w+(?:[’'-]\w+)*")
 # The name of an image, which ends its address: written as a slug is, and of a kind every browser
 # shows. Also what ci/articles.py takes for an image among the files of the folder.
 IMAGE = re.compile(r'[a-z0-9]+(-[a-z0-9]+)*\.(png|jpg|jpeg|webp)')
+# What may stand before the first letter of a paragraph without being text: the opening of a mark.
+OPENINGS = ('em_open', 'strong_open', 'link_open', 'span_open')
+# What cannot be the drop cap, the first letter of the text set as a large initial in Cinzel (ADR 9).
+NO_INITIAL = {'footnote_ref': 'the number of a footnote', 'code_inline': 'code'}
 # The dash that opens an epigraph's source.
 DASH = '—'
 # The only tags Pygments may write around the pieces of a block of code: a span with its classes
@@ -152,10 +160,11 @@ def check_blocks(tokens, i, where, first):
 def check_body(tokens, env, where, first, images, notes):
     """Refuses what the body may not have, with the file and the line, and returns the names of the
     images it shows. env: what the parser recorded while it read the body; first: the line of the
-    file on which the body starts (split, in ci/header.py); images: the names of the images in the
-    articles' folder; notes: the address of each published note, by the name of its file without
+    file on which the body starts (split, in ci/header.py); images: the path of each image in the
+    articles' folder, by its name; notes: the address of each published note, by the name of its file without
     .md."""
     lines = check_notes(env, where, first)
+    check_opening(tokens, where, first)
     shown = set()
     note = None  # the number of the footnote whose text is being read, once the body's own text is over
     for i, token in enumerate(tokens):
@@ -178,6 +187,22 @@ def check_body(tokens, env, where, first, images, notes):
         if token.type == 'inline':  # the text of an inline footnote has no line of its own: it counts from where the note is written
             shown.update(check_text(token, where, first + (token.map[0] if token.map else env['written'][note]), images, notes))
     return sorted(shown)
+
+
+def check_opening(tokens, where, first):
+    """The first paragraph of the text, outside an epigraph or a list, begins with a letter of a word:
+    the page sets it as the drop cap. A footnote's number would be set as one, bracket included, and a
+    letter of code would leave the code for Cinzel, which has capitals only. No style can tell either
+    from a paragraph that has one further on."""
+    for i, token in enumerate(tokens):
+        if token.type == 'footnote_block_open':
+            return
+        if token.type == 'paragraph_open' and token.level == 0 and token.tag == 'p':
+            begins = [child for child in tokens[i + 1].children if child.type not in OPENINGS and (child.type != 'text' or child.content.strip())]
+            if begins and begins[0].type in NO_INITIAL:
+                raise ArticleError('%s: the text opens with %s (line %d of the file); its first letter is set as a large initial, and that is '
+                                   'not one: begin with a word' % (where, NO_INITIAL[begins[0].type], first + token.map[0]))
+            return
 
 
 def opens(tokens, i, container):
@@ -233,7 +258,8 @@ def check_notes(env, where, first):
 
 def check_image(image, where, line, images):
     """An image: a file beside the note, with a name that can end an address, and alternative text
-    that is plain text. line: where it is, as spot() says it. Returns the file's name."""
+    that is plain text. line: where it is, as spot() says it. Keeps the width and height of the file,
+    for the render, and returns its name."""
     name = image.attrGet('src')
     what = '%s: image %s (%s)' % (where, name, line)
     if not IMAGE.fullmatch(name):
@@ -251,12 +277,16 @@ def check_image(image, where, line, images):
         raise ArticleError('%s: an image without alternative text; say what it shows, as in ![what it shows](figure-name.png)' % what)
     size = IMAGE_SIZE.search(image.meta['plain'])
     if size:
-        raise ArticleError('%s: its alternative text ends with a size, as Obsidian writes one (%s); the site gives an image no size, and it '
-                           'would be read aloud with the text: leave it out; or, if the characters are the text, write \\|' % (what, size.group(0)))
+        raise ArticleError('%s: its alternative text ends with a size, as Obsidian writes one (%s); the site shows an image at the size '
+                           'of its file, and this would be read aloud with the text: leave it out; or, if the characters are the text, write \\|' % (what, size.group(0)))
     left = left_as_text(image.meta['plain'])
     if left:
         raise ArticleError('%s: in its alternative text, %s; it would be read aloud as it is written: take it out; or, if the characters are '
                            'the text, write %s' % (what, left[1], left[3]))
+    try:
+        image.meta['size'] = files.size(images[name])
+    except files.ImageError as error:
+        raise ArticleError('%s: %s' % (what, error)) from None
     return name
 
 

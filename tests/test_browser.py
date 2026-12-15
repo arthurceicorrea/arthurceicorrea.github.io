@@ -41,6 +41,14 @@ Serves the site's folder locally and checks:
 - the keyboard, on the portfolio in the four languages, a list, the privacy page and an article: the
   first Tab focuses the "Skip to content" link, visible on the screen, Enter on it moves focus to the
   <main id="content">, and every element Tab reaches after it has an outline of at least 2px.
+- the body of an article, on the forged one that has every component (tests/forged/articles/, built in
+  a temporary folder: the published ones have no figure, footnote or code), on a phone, at the width
+  where the subheadings move into the margin and on a wide screen: no horizontal scroll and no error in
+  the console; a subheading beside an image and beside code; images with the size of their files, which
+  keep their place while they load; a long line of code that scrolls inside its block with the arrow
+  keys; a visible outline on the blocks of code and on the links of the footnotes; the drop cap on the
+  first letter of the text, whatever the text opens with; every character outside code in the site's
+  own fonts, and no Cinzel but the drop cap; and in print, the light palette and no line cut.
 
 Each scenario (page, width, time zone, browser language) is opened only once; the tests check, one
 by one, what was read from it. The scenario appears in brackets in the test's name.
@@ -52,6 +60,8 @@ from urllib.parse import urlparse
 
 import pytest
 
+import pictures
+from conftest import build_site, serving
 from helpers import ARTICLE_LISTS, CODES, GRATIARUM, PRIVACY, published
 
 STATE = """() => ({
@@ -1018,3 +1028,300 @@ def test_every_focused_element_has_a_visible_outline(once, browser, site_url, pa
     without = ['%s %r: outline %s %spx' % (f['tag'], f['text'] or f['href'], f['outline'], f['width'])
                for f in focused if f['outline'] == 'none' or f['width'] < 2]
     assert focused and not without, '/%s: elements focused by Tab without an outline of at least 2px: %s' % (path, without or 'none focused')
+
+
+# ---------- the body of an article: figures, footnotes and code, on the forged article with every component ----------
+
+COMPLETE = 'en/articles/foxtrot-has-every-component/'
+BODY_WIDTHS = {360: 740, 992: 900, 1440: 900}
+on_body_widths = pytest.mark.parametrize('width', list(BODY_WIDTHS), ids=['%dpx' % w for w in BODY_WIDTHS])
+BODY = """() => {
+  const prose = document.querySelector('.prose'), box = e => { const r = e.getBoundingClientRect(); return {left: r.left, right: r.right, top: r.top + scrollY, bottom: r.bottom + scrollY, width: r.width, height: r.height}; };
+  const column = box(prose);
+  return {
+    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    column,
+    outside: [...prose.querySelectorAll('img, pre, p, li')].filter(e => box(e).right > column.right + 0.5).map(e => e.outerHTML.slice(0, 80)),
+    beside: [...prose.querySelectorAll('h2')].map(h => ({next: h.nextElementSibling.tagName.toLowerCase(), heading: box(h), block: box(h.nextElementSibling), left: box(prose.querySelector(':scope > p')).left})),
+    images: [...prose.querySelectorAll('img')].map(i => ({src: i.getAttribute('src'), written: [i.getAttribute('width'), i.getAttribute('height')].map(Number), file: [i.naturalWidth, i.naturalHeight], shown: box(i)})),
+    code: [...prose.querySelectorAll('pre')].map(e => ({text: e.innerText.slice(0, 40), hidden: e.scrollWidth - e.clientWidth, color: getComputedStyle(e.firstElementChild).color})),
+    back: [...prose.querySelectorAll('.footnote-backref')].map(box),
+    background: getComputedStyle(document.body).backgroundColor,
+    color: getComputedStyle(prose).color
+  };
+}"""
+
+
+def complete_body(browser, forged_url, width):
+    errors = []
+    ctx, page = open_page(browser, forged_url, COMPLETE, errors, viewport={'width': width, 'height': BODY_WIDTHS[width]})
+    page.evaluate('document.fonts.ready')
+    state = page.evaluate(BODY)
+    ctx.close()
+    return state, errors
+
+
+@on_body_widths
+def test_body_has_no_horizontal_scroll(once, browser, forged_url, width):
+    s, errors = once(complete_body, browser, forged_url, width)
+    assert s['overflow'] <= 0 and not s['outside'], '/%s at %d px: the page scrolls %d px horizontally; wider than the column: %s' % (
+        COMPLETE, width, s['overflow'], s['outside'])
+
+
+@on_body_widths
+def test_body_console_has_no_errors_or_csp_blocks(once, browser, forged_url, width):
+    s, errors = once(complete_body, browser, forged_url, width)
+    assert not errors, '/%s: console errors or failed resources: %s' % (COMPLETE, errors[:3])
+
+
+@on_body_widths
+def test_subheading_is_beside_an_image_and_beside_code(once, browser, forged_url, width):
+    """From 992 px, the subheading hangs in the margin, level with what follows it; on a phone, it is above."""
+    s, errors = once(complete_body, browser, forged_url, width)
+    assert {'pre', 'figure'} <= {h['next'] for h in s['beside']}, 'the forged article should have code and an image right after a subheading'
+    for h in s['beside']:
+        heading, block = h['heading'], h['block']
+        if width >= 992:
+            fits = 0 <= heading['left'] and heading['right'] < block['left'] and abs(heading['top'] - block['top']) < 48
+        else:
+            fits = heading['bottom'] <= block['top']
+        assert fits and abs(block['left'] - h['left']) < 1, '%d px: the subheading before <%s> is at %s, and the block at %s (the text starts at %s)' % (
+            width, h['next'], heading, block, h['left'])
+
+
+@on_body_widths
+def test_image_has_the_size_of_its_file_and_keeps_its_proportion(once, browser, forged_url, width):
+    """The width and the height written on the page are the ones Chrome reads in the file; and the image is never wider than
+    the column, nor larger than its file, nor stretched."""
+    s, errors = once(complete_body, browser, forged_url, width)
+    assert {i['src'].rsplit('.', 1)[1] for i in s['images']} == {'png', 'jpg', 'webp'}, 'an image in each format: %s' % s['images']
+    for i in s['images']:
+        w, h = i['file']
+        shown = i['shown']
+        assert i['written'] == [w, h], '%s: written %s; the file has %s' % (i['src'], i['written'], i['file'])
+        assert shown['width'] <= min(w, s['column']['width']) + 0.5 and abs(shown['width'] / shown['height'] - w / h) < 0.02 * w / h, \
+            '%s: shown %s; the file is %d x %d' % (i['src'], shown, w, h)
+
+
+@on_body_widths
+def test_way_back_from_a_footnote_is_large_enough_to_touch(once, browser, forged_url, width):
+    s, errors = once(complete_body, browser, forged_url, width)
+    assert s['back'] and all(b['width'] >= 24 and b['height'] >= 24 for b in s['back']), 'the arrows back measure less than 24 x 24 px: %s' % s['back']
+
+
+PLACES = """() => [...document.querySelectorAll('.prose > *, .prose li, footer')].map(e => { const r = e.getBoundingClientRect(); return [e.tagName, Math.round(r.top + scrollY), Math.round(r.height)]; })"""
+
+
+def slow_images(browser, forged_url, width):
+    """Where each block is while the images are still on their way, and once they have arrived."""
+    ctx = browser.new_context(viewport={'width': width, 'height': BODY_WIDTHS[width]}, timezone_id='UTC', locale='en-US')
+    page = ctx.new_page()
+    waiting = []
+    page.route('**/%s*' % COMPLETE, lambda route: waiting.append(route) if route.request.resource_type == 'image' else route.continue_())
+    page.goto(forged_url + COMPLETE, wait_until='domcontentloaded')
+    page.evaluate('document.fonts.ready')
+    page.wait_for_timeout(200)
+    arrived = page.evaluate("[...document.querySelectorAll('.prose img')].filter(i => i.naturalWidth).length")
+    before = page.evaluate(PLACES)
+    held = len(waiting)
+    for route in waiting:
+        route.continue_()
+    page.wait_for_load_state('load')
+    page.wait_for_function("[...document.querySelectorAll('.prose img')].every(i => i.complete && i.naturalWidth)")
+    after = page.evaluate(PLACES)
+    ctx.close()
+    return held, arrived, before, after
+
+
+@on_body_widths
+def test_text_does_not_move_when_an_image_arrives(once, browser, forged_url, width):
+    held, arrived, before, after = once(slow_images, browser, forged_url, width)
+    assert held and not arrived, 'the images should not have arrived yet: %d held, %d arrived' % (held, arrived)
+    moved = ['%s: %s, then %s' % (a[0], a[1:], b[1:]) for a, b in zip(before, after, strict=True) if a != b]
+    assert not moved, '%d px: what moved when the images arrived (top, height): %s' % (width, moved[:5])
+
+
+def body_keyboard(browser, forged_url, width):
+    """Tab from the top of the article to its end: what it focuses in the body; and the arrow key on the longest line."""
+    ctx, page = open_page(browser, forged_url, COMPLETE, viewport={'width': width, 'height': BODY_WIDTHS[width]})
+    page.evaluate('document.fonts.ready')
+    focused, scrolled = [], None
+    for _ in range(TABS):
+        page.keyboard.press('Tab')
+        now = page.evaluate(FOCUSED)
+        if now['tag'] == 'body':
+            break
+        if not page.evaluate("!!document.activeElement.closest('.prose')"):
+            continue
+        focused.append(now)
+        if now['tag'] == 'pre' and scrolled is None:
+            for _ in range(5):
+                page.keyboard.press('ArrowRight')
+            page.wait_for_timeout(400)
+            scrolled = page.evaluate('[document.activeElement.scrollLeft, scrollX, document.activeElement.scrollWidth - document.activeElement.clientWidth]')
+    blocks = page.evaluate("document.querySelectorAll('.prose pre').length")
+    links = page.evaluate("document.querySelectorAll('.prose a').length")
+    ctx.close()
+    return {'focused': focused, 'scrolled': scrolled, 'blocks': blocks, 'links': links}
+
+
+@on_body_widths
+def test_long_line_of_code_scrolls_with_the_arrow_keys(once, browser, forged_url, width):
+    s = once(body_keyboard, browser, forged_url, width)
+    block, page, hidden = s['scrolled']
+    assert hidden > 100 and block > 0 and page == 0, 'the arrow key moved the block %s px and the page %s px, with %s px of the line out of sight' % (
+        block, page, hidden)
+
+
+@on_body_widths
+def test_tab_reaches_code_and_footnotes_with_a_visible_outline(once, browser, forged_url, width):
+    s = once(body_keyboard, browser, forged_url, width)
+    tags = [f['tag'] for f in s['focused']]
+    assert (tags.count('pre'), tags.count('a')) == (s['blocks'], s['links']) and s['blocks'] and s['links'], \
+        'Tab reached %d of %d blocks of code and %d of %d links' % (tags.count('pre'), s['blocks'], tags.count('a'), s['links'])
+    without = ['%s %r: outline %s %spx' % (f['tag'], f['text'], f['outline'], f['width']) for f in s['focused'] if f['outline'] == 'none' or f['width'] < 2]
+    assert not without, 'focused by Tab without an outline of at least 2px: %s' % without
+
+
+def body_fonts(browser, forged_url):
+    """The fonts Chrome draws each piece of text of the body with; each one is put in a <span> of its own, to be asked about."""
+    ctx, page = open_page(browser, forged_url, COMPLETE, viewport={'width': 1440, 'height': 900})
+    page.evaluate('document.fonts.ready')
+    texts = page.evaluate("""() => {
+      const walk = document.createTreeWalker(document.querySelector('.prose'), NodeFilter.SHOW_TEXT), nodes = [];
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) if (n.data.trim()) nodes.push(n);
+      return nodes.map((n, i) => {
+        const span = document.createElement('span');
+        span.setAttribute('data-text', i);
+        n.replaceWith(span);
+        span.append(n);
+        return {code: !!span.closest('code'), text: n.data.trim().slice(0, 40)};
+      });
+    }""")
+    cdp = ctx.new_cdp_session(page)
+    cdp.send('DOM.enable')
+    cdp.send('CSS.enable')
+    root = cdp.send('DOM.getDocument')['root']['nodeId']
+    for i, text in enumerate(texts):
+        node = cdp.send('DOM.querySelector', {'nodeId': root, 'selector': '[data-text="%d"]' % i})['nodeId']
+        text['fonts'] = [(f['familyName'], f['isCustomFont']) for f in cdp.send('CSS.getPlatformFontsForNode', {'nodeId': node})['fonts']]
+    ctx.close()
+    return texts
+
+
+def test_every_character_outside_code_is_in_the_sites_fonts(once, browser, forged_url):
+    """A character that the site's fonts do not have is drawn with a font of each system, or not at all: the arrow back from
+    a footnote was one (U+21A9). Cinzel is for inscriptions, and the body has none but the drop cap (ADR 9)."""
+    drawn = [t for t in once(body_fonts, browser, forged_url) if not t['code']]
+    assert any('\u2191' in t['text'] for t in drawn), 'the arrow back from a footnote was not read'
+    cinzel = [t['text'] for t in drawn if any(name == 'Cinzel' for name, ours in t['fonts'])]
+    strange = ['%r: %s' % (t['text'], t['fonts']) for t in drawn if not t['fonts'] or any(not ours or name not in ('EB Garamond', 'EB Garamond SemiBold', 'Cinzel') for name, ours in t['fonts'])]
+    assert not strange, 'text of the body that is not in EB Garamond: %s' % strange
+    assert len(cinzel) == 1 and cinzel[0].startswith('This article is forged'), 'only the drop cap is in Cinzel; it is in: %s' % cinzel
+
+
+def test_code_is_not_in_the_fonts_of_the_text(once, browser, forged_url):
+    code = [t for t in once(body_fonts, browser, forged_url) if t['code']]
+    assert code and not [t for t in code if any('Cinzel' in name or 'Garamond' in name for name, _ in t['fonts'])], \
+        'code should be in a monospaced font: %s' % [t for t in code if any('Cinzel' in n or 'Garamond' in n for n, _ in t['fonts'])]
+
+
+# What a text may open with before, or with, its first word: the drop cap goes on the first letter of the text.
+WORDS = ('Some words follow, as many as it takes for the paragraph to have more than four lines on the widest screen, since the large initial '
+         'takes three of them and the fourth has to start at the edge of the column, under it. These are a few more, so that there is no doubt, '
+         'and then a few more still, because the column of the wide screen holds about seventy characters on each of its lines.\n')
+OPENINGS = {
+    'a-word': WORDS,
+    'an-image': '![A grey square](square.png)\n\n' + WORDS,
+    'a-block-of-code': '```python\nimport os\n```\n\n' + WORDS,
+    'a-quotation': '> A quotation.\n>\n> Its author\n\n' + WORDS,
+    'a-heading': '## A heading\n\n' + WORDS,
+    'a-cited-word': 'Some[^1] ' + WORDS.split(' ', 1)[1] + '\n[^1]: A note.\n',
+    'a-link': '[Some words](https://example.org/) ' + WORDS.split(' ', 2)[2],
+    'emphasis': '*Some words* ' + WORDS.split(' ', 2)[2],
+}
+HEADER = """---
+title: "It Opens with {name}"
+slug: {name}
+date: 2026-01-0{day}
+kind: article
+category: devops
+summary:
+  en: "Forged."
+  pt: "Forjado."
+  es: "Falso."
+  it: "Falso."
+publish: true
+---
+
+"""
+
+
+@pytest.fixture(scope='module')
+def openings_url(tmp_path_factory):
+    folder = tmp_path_factory.mktemp('openings')
+    (folder / 'articles').mkdir()
+    (folder / 'articles' / 'square.png').write_bytes(pictures.png(40, 40))
+    for day, (name, text) in enumerate(OPENINGS.items(), 1):
+        (folder / 'articles' / (name + '.md')).write_text(HEADER.format(name=name, day=day) + text, encoding='utf-8', newline='\n')
+    with serving(str(build_site(folder / 'articles', folder / '_site'))) as address:
+        yield address
+
+
+def opening(browser, openings_url, name, width):
+    ctx, page = open_page(browser, openings_url, 'en/articles/%s/' % name, viewport={'width': width, 'height': WIDTHS[width]})
+    page.evaluate('document.fonts.ready')
+    state = page.evaluate("""() => {
+      const p = [...document.querySelectorAll('.prose > p')].find(e => /^Some/.test(e.textContent));
+      const lines = [];
+      let first = true;
+      const walk = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        if (n.parentElement.closest('sup')) continue;
+        for (let i = 0; i < n.data.length; i++) {
+          const range = document.createRange();
+          range.setStart(n, i); range.setEnd(n, i + 1);
+          const r = range.getBoundingClientRect();
+          if (first) { first = false; continue; }
+          if (!r.width || !n.data[i].trim()) continue;
+          const last = lines[lines.length - 1];
+          if (!last || r.top > last.top + 10) lines.push({top: r.top, left: r.left - p.getBoundingClientRect().left});
+        }
+      }
+      return {family: getComputedStyle(p, '::first-letter').fontFamily, lines: lines.map(l => l.left),
+              others: [...document.querySelectorAll('.prose > *')].filter(e => e !== p && getComputedStyle(e, '::first-letter').fontFamily.includes('Cinzel')).map(e => e.outerHTML.slice(0, 60))};
+    }""")
+    ctx.close()
+    return state
+
+
+@pytest.mark.parametrize('name, width', [pytest.param(n, w, id='%s-%dpx' % (n, w)) for n in OPENINGS for w in WIDTHS])
+def test_drop_cap_is_the_first_letter_of_the_text(once, browser, openings_url, name, width):
+    """Whatever the text opens with: the first letter is in Cinzel and takes three lines, which start after it, and the
+    fourth starts at the edge of the column. An opening that CSS could not treat this way is refused by the build."""
+    s = once(opening, browser, openings_url, name, width)
+    assert 'Cinzel' in s['family'] and not s['others'], 'the first letter is in %s; also with a first letter in Cinzel: %s' % (s['family'], s['others'])
+    assert len(s['lines']) > 4 and all(left > 20 for left in s['lines'][:3]) and abs(s['lines'][3]) < 5, 'where each line starts: %s' % s['lines'][:5]
+
+
+def printed_body(browser, forged_url):
+    """The page with the print styles, as wide as the text of an A4 page with 2 cm margins."""
+    ctx, page = open_page(browser, forged_url, COMPLETE, viewport={'width': 643, 'height': 972})
+    page.emulate_media(media='print')
+    page.evaluate('document.fonts.ready')
+    state = page.evaluate(BODY)
+    ctx.close()
+    return state
+
+
+def test_print_cuts_no_line_of_code(once, browser, forged_url):
+    s = once(printed_body, browser, forged_url)
+    cut = [c for c in s['code'] if c['hidden'] > 0]
+    assert s['code'] and not cut and s['overflow'] <= 0 and not s['outside'], 'in print, lines of code cut: %s; wider than the page: %s' % (cut, s['outside'])
+
+
+def test_print_has_dark_text_on_white_also_in_code(once, browser, forged_url):
+    s = once(printed_body, browser, forged_url)
+    colours = {c['color'] for c in s['code']} | {s['color']}
+    light = [c for c in colours if max(int(n) for n in c[4:-1].split(', ')) > 80]
+    assert s['background'] == 'rgb(255, 255, 255)' and not light, 'in print: background %s, text %s' % (s['background'], sorted(colours))

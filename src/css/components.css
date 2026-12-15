@@ -488,14 +488,130 @@
     overflow-wrap: anywhere;
   }
 
+  /* a block of code: a long line scrolls inside the block, which the keyboard reaches (tabindex, in
+     ci/parser.py), and the page stays still */
   .post .prose pre {
     overflow-x: auto;
     padding: 1rem;
     border: 1px solid var(--rule);
+    font-size: 0.8em;
+    line-height: 1.5;
+    tab-size: 4;
+  }
+
+  .post .prose > pre {
+    margin-bottom: 0;
   }
 
   .post .prose pre code {
+    font-size: 1em;
     overflow-wrap: normal;
+  }
+
+  /* highlighted code, in the classes Pygments writes when the site is built: three treatments, with
+     the site's colours, and the rest as text. Weight and italics say it too: in print the golds are
+     one colour. The marks of a diff, + and -, are in its text */
+  .post .prose pre :is(.c, .ch, .cm, .c1, .cs, .cpf) {
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  .post .prose pre :is(.k, .kc, .kd, .kn, .kp, .kr, .kt, .ow, .nt, .cp) {
+    color: var(--gold-text);
+    font-weight: 600;
+  }
+
+  .post
+    .prose
+    pre
+    :is(
+      .s,
+      .sa,
+      .sb,
+      .sc,
+      .dl,
+      .sd,
+      .s2,
+      .se,
+      .sh,
+      .si,
+      .sx,
+      .sr,
+      .s1,
+      .ss,
+      .ld,
+      .gi
+    ) {
+    color: var(--gold-hi);
+  }
+
+  .post .prose pre .gd {
+    color: var(--muted);
+  }
+
+  .post .prose pre :is(.gh, .gu, .gs) {
+    font-weight: 600;
+  }
+
+  .post .prose pre .ge {
+    font-style: italic;
+  }
+
+  /* images: never wider than the column, with the height in proportion to the width and height written
+     on them, which keep their place while they load. Alone in a paragraph, a block (figure); among
+     words, on the line */
+  .post .prose img {
+    max-width: 100%;
+    height: auto;
+    vertical-align: middle;
+  }
+
+  .post .prose figure img {
+    display: block;
+  }
+
+  .post .prose figure img + img {
+    margin-top: 1rem;
+  }
+
+  /* an image or a block of code inside an item, a quotation or a footnote */
+  .post .prose :is(li, blockquote) > :is(figure, pre) {
+    margin-block: 0.75rem;
+  }
+
+  /* footnotes: the number does not push the lines apart, and an invisible character (word joiner) keeps
+     it on the line of the word it follows; the notes are in smaller type, under the short rule; and the
+     way back from each is as tall and as wide as a finger needs (24 px) */
+  .post .prose .footnote-ref {
+    font-size: 0.75em;
+    line-height: 0;
+    white-space: nowrap;
+  }
+
+  .post .prose .footnote-ref::before {
+    content: "\2060";
+    content: "\2060" / "";
+  }
+
+  .post .prose .footnotes-sep {
+    margin-top: 2.75rem;
+  }
+
+  .post .prose .footnotes {
+    font-size: 0.9em;
+    line-height: 1.55;
+  }
+
+  .post .prose .footnote-item > p + p {
+    margin-top: 0.75rem;
+  }
+
+  .post .prose .footnote-backref {
+    display: inline-block;
+    min-width: 1.5rem;
+    line-height: 1.5rem;
+    text-align: center;
+    text-decoration: none;
   }
 
   .post .prose hr {
@@ -695,6 +811,29 @@
 
     .motto blockquote p {
       font-size: 2rem;
+    }
+
+    /* paper does not scroll: a long line of code goes on below, and is not cut. A block that fits on a
+       page is not split between two, and a heading stays with the block or the image under it */
+    .post .prose pre {
+      break-inside: avoid;
+      overflow: visible;
+      white-space: pre-wrap;
+    }
+
+    .post .prose pre code {
+      overflow-wrap: anywhere;
+    }
+
+    .post .prose :is(h2, h3):has(+ :is(pre, figure)) {
+      break-after: avoid;
+    }
+
+    /* an image fits on a page, and is not split between two */
+    .post .prose img {
+      width: auto;
+      max-height: 90vh;
+      break-inside: avoid;
     }
   }
 }

@@ -262,9 +262,13 @@ LANGUAGE = r'[a-z]{2,3}(-[A-Za-z0-9]{2,8})*'
 # What the body of an article is made of, besides its links, its images and its <span>s, which have
 # rules of their own below: every other tag the build writes there, with the attributes it may carry
 # and what the value of each looks like. A list of what there is, and not of what is forbidden: a
-# tag or an attribute that is not here is reported, whatever it is.
+# tag or an attribute that is not here is reported, whatever it is. What REQUIRED_MARKUP lists may not
+# be missing either: a block of code scrolls, and the keyboard reaches it in every browser only if it
+# can be focused.
+REQUIRED_MARKUP = {'pre': {'tabindex'}}
 BODY_MARKUP = {
-    'p': {}, 'h2': {}, 'h3': {}, 'h4': {}, 'h5': {}, 'h6': {}, 'blockquote': {}, 'ul': {}, 'em': {}, 'strong': {}, 'br': {}, 'pre': {},
+    'p': {}, 'h2': {}, 'h3': {}, 'h4': {}, 'h5': {}, 'h6': {}, 'blockquote': {}, 'ul': {}, 'em': {}, 'strong': {}, 'br': {},
+    'pre': {'tabindex': '0'},
     'figcaption': {}, 'figure': {'class': 'epigraph'}, 'code': {'class': r'language-\S+'},
     # a list that starts at another number; and the footnotes, as the plugin writes them
     'ol': {'start': r'\d+', 'class': 'footnotes-list'}, 'li': {'id': r'fn\d+', 'class': 'footnote-item'}, 'hr': {'class': 'footnotes-sep'},
@@ -327,8 +331,9 @@ def body_link_problems(tags):
 
 def body_resource_problems(tags, address):
     """What an article's body loads, or carries, that it may not. It loads nothing but its own images:
-    <img> with src and alt and nothing else, the src at the article's own address (address:
-    /en/articles/<slug>/) with a name as the build accepts them, the alt not empty. No other tag that
+    <img> with src, alt, width and height and nothing else, the src at the article's own address
+    (address: /en/articles/<slug>/) with a name as the build accepts them, the alt not empty, the
+    width and the height whole numbers of pixels, so that the text does not move while it loads. No other tag that
     loads something, no <link>, <style> or <form>, and no style= or on...= attribute."""
     problems = []
     for tag, a, line, _inside in tags:
@@ -337,13 +342,16 @@ def body_resource_problems(tags, address):
             problems.append('line %d: <%s> with %s' % (line, tag, ', '.join(forbidden)))
         if tag == 'img':
             src = a.get('src') or ''
-            if sorted(a) != ['alt', 'src']:
-                problems.append('line %d: <img> with %s; an image has src and alt, and nothing else' % (line, ', '.join(sorted(a))))
+            if sorted(a) != ['alt', 'height', 'src', 'width']:
+                problems.append('line %d: <img> with %s; an image has src, alt, width and height, and nothing else' % (line, ', '.join(sorted(a))))
             elif not src.startswith(address) or not re.fullmatch(IMAGE_NAME, src[len(address):]):
                 problems.append('line %d: <img src="%s">: an image comes from the article\'s own address, %s, with a name in lowercase '
                                 'letters, digits and hyphens that ends in .png, .jpg, .jpeg or .webp' % (line, src, address))
             elif not (a['alt'] or '').strip():
                 problems.append('line %d: <img src="%s"> without alternative text' % (line, src))
+            elif not all(re.fullmatch(r'[1-9]\d*', a[k] or '') for k in ('width', 'height')):
+                problems.append('line %d: <img src="%s" width="%s" height="%s">: the width and the height are whole numbers of pixels, from 1 up'
+                                % (line, src, a['width'], a['height']))
         elif tag in RESOURCE_TAGS + ('link', 'style', 'form'):
             problems.append('line %d: <%s>: the body loads nothing but its own images' % (line, tag))
     return problems
@@ -365,6 +373,8 @@ def body_markup_problems(tags):
             wrong = sorted(k for k in a if k not in known or not re.fullmatch(known[k], a[k] or '', flags=re.S)) if known is not None else []
             if known is None:
                 problems.append('line %d: <%s>: not a tag the build writes in the body of an article' % (line, tag))
+            elif REQUIRED_MARKUP.get(tag, set()) - set(a):
+                problems.append('line %d: <%s> without %s' % (line, tag, ', '.join(sorted(REQUIRED_MARKUP[tag] - set(a)))))
             elif wrong:
                 problems.append('line %d: <%s> with %s; in the body of an article, <%s> has %s' % (
                     line, tag, ', '.join('%s="%s"' % (k, a[k]) for k in wrong), tag, ', '.join(sorted(known)) or 'no attribute'))

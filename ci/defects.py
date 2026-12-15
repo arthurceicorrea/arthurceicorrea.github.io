@@ -9,13 +9,14 @@ rows 113 to 132 are the refusals older than stage C that had a test and no row, 
 prove the tests that came with them; rows 138 to 140 are the refusals that hardened the header and the
 collection; rows 141 and 142 keep the # that Obsidian reads as no tag to the characters checked there;
 rows 143 to 151 are what Obsidian renders and the site does not, refused, and rows 154 to 162 keep that to
-what Obsidian was checked to render; 152 and 153 planted two refusals that the same check took out).
-Each row is one
-small, deliberate defect: the edits that plant it (a file, a text that must occur in it exactly once,
-and what replaces it; or a file deleted), whether the site must be built before the tests run, and
-the tests that must catch it. For each row, in turn,
-this script makes a temporary git worktree of HEAD, plants the defect there, builds the site if the row
-asks for it (without the CVs), runs the row's tests and reports:
+what Obsidian was checked to render; 152 and 153 planted two refusals that the same check took out;
+rows 163 on are the size of an image, read from its file, and the look of the body; rows 188 to 190, the
+recipe of the fonts).
+Each row is one small, deliberate defect: the edits that plant it (a file, a text that must occur in it
+exactly once, and what replaces it; or a file deleted), whether the site must be built before the tests
+run, and the tests that must catch it. For each row, in turn, this script makes a temporary git worktree
+of HEAD, plants the defect there, builds the site if the row asks for it (without the CVs), runs the
+row's tests and reports:
 
   caught          at least one of the row's tests failed;
   missed          they all passed: the defect would reach production;
@@ -38,12 +39,14 @@ import tempfile
 import types
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+AXE = os.path.join(ROOT, 'ci', 'node_modules', 'axe-core', 'axe.min.js')  # a worktree has no node_modules of its own
 DELETE = None  # an edit whose old and new texts are DELETE deletes the file
 
 # The tests, by file and function: every parameter of a function runs.
 STATIC = 'tests/test_static.py::'
 CONTENT = 'tests/test_content.py::'
 BROWSER = 'tests/test_browser.py::'
+A11Y = 'tests/test_a11y.py::'
 PORTFOLIO_PROJECTS = STATIC + 'test_portfolio_shows_every_project_with_every_field'
 PHONE_TEST = STATIC + 'test_no_phone_number_in_published_file'
 ARTICLE = 'src/articles/built-like-a-production-system.md'
@@ -53,8 +56,11 @@ HEADER = 'ci/header.py'
 BODY = 'ci/body.py'
 PARSER = 'ci/parser.py'
 OBSIDIAN = 'ci/obsidian_syntax.py'
+IMAGES = 'ci/images.py'
+STYLES = 'src/css/components.css'
 REFUSED_ARTICLE = CONTENT + 'test_build_refuses_a_bad_article'
 REFUSED_IMAGE = CONTENT + 'test_build_refuses_a_bad_image'
+REFUSED_FILE = CONTENT + 'test_build_refuses_an_image_whose_size_cannot_be_trusted'
 AS_WRITTEN = CONTENT + 'test_text_that_only_looks_like_what_obsidian_renders_is_published_as_written'
 PAGE_RULES = CONTENT + 'test_page_rules_accept_a_body_with_every_component'
 FEED_TEXTS = CONTENT + 'test_feed_carries_a_title_and_a_summary_with_markup_characters_as_written'
@@ -413,13 +419,13 @@ DEFECTS = [
            [(BODY, "        if token.type == 'link_open' and not HTTPS.match(", "        if token.type == 'link_open' and token.markup != 'autolink' and not HTTPS.match(")],
            [REFUSED_ARTICLE], build=False),
     defect('105', 'The alternative text of an image written into the page without escaping',
-           [(PARSER, "escapeHtml(alt_text(tokens[idx])))", "alt_text(tokens[idx]))")],
+           [(PARSER, "escapeHtml(alt_text(tokens[idx])), ", "alt_text(tokens[idx]), ")],
            [CONTENT + 'test_image_is_served_from_the_article_address_with_its_alternative_text'], build=False),
     defect('106', 'The text of a link between notes written into the page without escaping',
            [(PARSER, "lang, escapeHtml(token.meta['text']))", "lang, token.meta['text'])")],
            [CONTENT + 'test_link_between_notes_names_the_file_and_leads_to_the_slug'], build=False),
     defect('107', 'The address of the site written into the feed\'s links without escaping',
-           [(PARSER, "(escapeHtml(env['files'] + tokens[idx].attrGet('src')), escapeHtml(alt_text", "(env['files'] + tokens[idx].attrGet('src'), escapeHtml(alt_text")],
+           [(PARSER, "escapeHtml(env['files'] + tokens[idx].attrGet('src')), ", "env['files'] + tokens[idx].attrGet('src'), ")],
            [CONTENT + 'test_addresses_the_build_writes_are_escaped'], build=False),
     defect('108', 'The line of a problem inside a paragraph is the paragraph\'s first',
            [(BODY, '            breaks += 1\n', '            breaks += 0\n')],
@@ -593,6 +599,95 @@ DEFECTS = [
     defect('162', 'A type with a comma in it, Map<String, Integer>, refused as an HTML tag',
            [(OBSIDIAN, '[A-Za-z0-9-]*(?=[\\s/>])[^<>]*', '[^<>]*')],
            [AS_WRITTEN], build=False),
+    # the size of an image, read from its file: each row takes one refusal out, or writes the size wrong
+    defect('163', 'A damaged PNG accepted: a block that does not match its checksum',
+           [(IMAGES, "        if struct.unpack_from('>I', data, at + 8 + length)[0] != zlib.crc32(name + content):\n", '        if False:\n')],
+           [REFUSED_FILE], build=False),
+    defect('164', 'A JPEG cut short accepted',
+           [(IMAGES, "    if data.find(b'\\xff\\xd9', at) < 0:\n", '    if False:\n')],
+           [REFUSED_FILE], build=False),
+    defect('165', 'A WebP with no image in it accepted',
+           [(IMAGES, "    if not pixels:\n        raise damaged('the WebP has no image in it')\n    return (*found, exif)\n", '    return (*(found or (1, 1)), exif)\n')],
+           [REFUSED_FILE], build=False),
+    defect('166', 'An image with no width or no height accepted',
+           [(IMAGES, '    if not width or not height:\n', '    if False:\n')],
+           [REFUSED_FILE], build=False),
+    defect('167', 'A JPEG named as a PNG accepted',
+           [(IMAGES, '    if found != named:\n', '    if found is None:\n')],
+           [REFUSED_FILE], build=False),
+    defect('168', 'An image stored turned accepted, with the width and the height of the image lying down',
+           [(IMAGES, '    if turned != 1:\n', '    if False:\n')],
+           [REFUSED_FILE], build=False),
+    defect('169', 'An image without its width and height, so that the text moves when it loads',
+           [(PARSER, '<img src="%s" alt="%s" width="%d" height="%d">\' % (', '<img src="%s" alt="%s">\' % ('), (PARSER, ", *tokens[idx].meta['size'])", ')')],
+           [PAGE_RULES]),
+    defect('170', 'The width and the height of an image changed for one another',
+           [(PARSER, ", *tokens[idx].meta['size'])", ", *reversed(tokens[idx].meta['size']))")],
+           [CONTENT + 'test_image_carries_the_width_and_the_height_of_its_file'], build=False),
+    defect('171', 'An image alone in its paragraph taken for the first text, which loses its drop cap',
+           [(PARSER, "state.tokens[i + 1].tag = 'figure'", "state.tokens[i + 1].tag = 'p'")],
+           [CONTENT + 'test_paragraph_of_images_alone_is_a_figure'], build=False),
+    defect('172', 'A block of code that the keyboard may not reach',
+           [(PARSER, ".replace('<pre>', '<pre tabindex=\"0\">', 1)", '')],
+           [PAGE_RULES], build=False),
+    defect('173', "A text that opens with a footnote's number, or with code, accepted: the drop cap would take it",
+           [(BODY, '    check_opening(tokens, where, first)\n', '')],
+           [REFUSED_ARTICLE], build=False),
+    defect('174', 'The way back from a footnote drawn with a character the fonts of the site do not have',
+           [(PARSER, 'aria-label="%s">\\u2191</a>', 'aria-label="%s">\\u21a9\\ufe0e</a>')],
+           [BROWSER + 'test_every_character_outside_code_is_in_the_sites_fonts'], build=False),
+    defect('175', 'A long line of code that does not scroll inside its block, and makes the page wider than the screen',
+           [(STYLES, '    overflow-x: auto;\n    padding: 1rem;\n', '    padding: 1rem;\n')],
+           [BROWSER + 'test_body_has_no_horizontal_scroll', BROWSER + 'test_long_line_of_code_scrolls_with_the_arrow_keys'], build=False),
+    defect('176', 'An image as wide as its file, wider than the column',
+           [(STYLES, '    max-width: 100%;\n    height: auto;\n    vertical-align: middle;\n', '    vertical-align: middle;\n')],
+           [BROWSER + 'test_body_has_no_horizontal_scroll', BROWSER + 'test_image_has_the_size_of_its_file_and_keeps_its_proportion'], build=False),
+    defect('177', 'An image stretched: as narrow as the column and as tall as its file',
+           [(STYLES, '    max-width: 100%;\n    height: auto;\n    vertical-align: middle;\n', '    max-width: 100%;\n    vertical-align: middle;\n')],
+           [BROWSER + 'test_image_has_the_size_of_its_file_and_keeps_its_proportion'], build=False),
+    defect('178', 'The stylesheet takes the place of an image away until it arrives, and the text moves',
+           [(STYLES, '    height: auto;\n    vertical-align: middle;\n', '    height: auto;\n    aspect-ratio: auto;\n    vertical-align: middle;\n')],
+           [BROWSER + 'test_text_does_not_move_when_an_image_arrives'], build=False),
+    defect('179', 'A long line of code cut at the edge of the paper',
+           [(STYLES, '      white-space: pre-wrap;\n', '')],
+           [BROWSER + 'test_print_cuts_no_line_of_code'], build=False),
+    defect('180', 'The comments of the code in a colour with too little contrast',
+           [(STYLES, '.cs, .cpf) {\n    color: var(--muted);\n', '.cs, .cpf) {\n    color: var(--rule);\n')],
+           [A11Y + 'test_no_wcag_a_or_aa_violation_in_an_article_with_every_component'], build=False),
+    defect('181', 'A kind of comment the stylesheet forgets',
+           [(STYLES, '.cs, .cpf) {', '.cs) {')],
+           [CONTENT + 'test_stylesheet_colours_the_classes_pygments_writes'], build=False),
+    defect('182', 'A block of code focused by the keyboard without an outline',
+           [(STYLES, '    tab-size: 4;\n', '    tab-size: 4;\n    outline: none;\n')],
+           [BROWSER + 'test_tab_reaches_code_and_footnotes_with_a_visible_outline'], build=False),
+    defect('183', 'The arrow back from a footnote smaller than a finger needs',
+           [(STYLES, '    min-width: 1.5rem;\n', '')],
+           [BROWSER + 'test_way_back_from_a_footnote_is_large_enough_to_touch'], build=False),
+    defect('184', 'A subheading that does not hang in the margin when code follows it',
+           [(STYLES, '    tab-size: 4;\n', '    tab-size: 4;\n    clear: both;\n')],
+           [BROWSER + 'test_subheading_is_beside_an_image_and_beside_code'], build=False),
+    defect('185', 'The drop cap only where a paragraph comes first, and not after an image',
+           [(STYLES, '  .post .prose > p:first-of-type::first-letter {\n    float: left;\n', '  .post .prose > p:first-child::first-letter {\n    float: left;\n'),
+            (STYLES, '    .post .prose > p:first-of-type::first-letter {\n      float: none;\n', '    .post .prose > p:first-child::first-letter {\n      float: none;\n')],
+           [BROWSER + 'test_drop_cap_is_the_first_letter_of_the_text'], build=False),
+    defect('186', 'The articles forged for the tests copied into the site',
+           [('ci/build.py', "    shutil.copytree(os.path.join(ROOT, 'static'), OUT, dirs_exist_ok=True)\n",
+             "    shutil.copytree(os.path.join(ROOT, 'static'), OUT, dirs_exist_ok=True)\n"
+             "    shutil.copytree(os.path.join(ROOT, 'tests', 'forged', 'articles'), os.path.join(OUT, 'forged'))\n")],
+           [STATIC + 'test_no_forged_article_is_in_the_site']),
+    defect('187', 'Text set in Cinzel in a footnote',
+           [(STYLES, '    font-size: 0.9em;\n    line-height: 1.55;\n', '    font-family: var(--cinzel);\n    font-size: 0.9em;\n    line-height: 1.55;\n')],
+           [BROWSER + 'test_every_character_outside_code_is_in_the_sites_fonts'], build=False),
+    defect('188', 'A font in the repository without its row in the recipe',
+           [('ci/fonts.py', "    copy('src/fonts/atkinson-hyperlegible-next-600.woff2', 'Atkinson Hyperlegible Next SemiBold',\n"
+             "         '4ab00275cc496a478fce7baafe89ed44af875acf57655dfd1183ff22bd23829a'),\n", '')],
+           [CONTENT + 'test_every_font_file_has_its_row_in_the_recipe'], build=False),
+    defect('189', 'A font replaced by another, with the recipe of the old one',
+           [('ci/fonts.py', "'2026-11-16T06:12:22Z',\n        '268d1f7a", "'2026-11-16T06:12:22Z',\n        '368d1f7a")],
+           [CONTENT + 'test_every_font_file_has_its_row_in_the_recipe'], build=False),
+    defect('190', 'An original of the fonts taken from a branch, which moves',
+           [('ci/fonts.py', "GOOGLE + '45071f07c63e863a539442ef3562b71ab1f147a6/", "GOOGLE + 'main/")],
+           [CONTENT + 'test_every_original_of_the_fonts_is_pinned'], build=False),
 ]
 
 
@@ -647,7 +742,7 @@ def check(row, folder, build, tests):
         built = run([sys.executable, 'ci/build.py', '--no-cv'], folder)
         if built.returncode:
             return 'error', 'the build stopped: %s' % (built.stderr.strip().splitlines() or ['?'])[-1]
-    ran = run([sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider', *tests], folder)
+    ran = run([sys.executable, '-m', 'pytest', '-q', '-p', 'no:cacheprovider', '--axe=' + AXE, *tests], folder)
     failed = [line.split(' ', 1)[1].split(' - ')[0] for line in ran.stdout.splitlines() if line.startswith(('FAILED ', 'ERROR '))]
     last = (ran.stdout.strip().splitlines() or ['?'])[-1]
     if ran.returncode == 0:
