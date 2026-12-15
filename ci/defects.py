@@ -12,12 +12,11 @@ rows 143 to 151 are what Obsidian renders and the site does not, refused, and ro
 what Obsidian was checked to render; 152 and 153 planted two refusals that the same check took out;
 rows 163 on are the size of an image, read from its file, and the look of the body; rows 188 to 190, the
 recipe of the fonts).
-Each row is one
-small, deliberate defect: the edits that plant it (a file, a text that must occur in it exactly once,
-and what replaces it; or a file deleted), whether the site must be built before the tests run, and
-the tests that must catch it. For each row, in turn,
-this script makes a temporary git worktree of HEAD, plants the defect there, builds the site if the row
-asks for it (without the CVs), runs the row's tests and reports:
+Each row is one small, deliberate defect: the edits that plant it (a file, a text that must occur in it
+exactly once, and what replaces it; or a file deleted), whether the site must be built before the tests
+run, and the tests that must catch it. For each row, in turn, this script makes a temporary git worktree
+of HEAD, plants the defect there, builds the site if the row asks for it (without the CVs), runs the
+row's tests and reports:
 
   caught          at least one of the row's tests failed;
   missed          they all passed: the defect would reach production;

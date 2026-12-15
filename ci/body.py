@@ -277,8 +277,8 @@ def check_image(image, where, line, images):
         raise ArticleError('%s: an image without alternative text; say what it shows, as in ![what it shows](figure-name.png)' % what)
     size = IMAGE_SIZE.search(image.meta['plain'])
     if size:
-        raise ArticleError('%s: its alternative text ends with a size, as Obsidian writes one (%s); the site gives an image no size, and it '
-                           'would be read aloud with the text: leave it out; or, if the characters are the text, write \\|' % (what, size.group(0)))
+        raise ArticleError('%s: its alternative text ends with a size, as Obsidian writes one (%s); the site shows an image at the size '
+                           'of its file, and this would be read aloud with the text: leave it out; or, if the characters are the text, write \\|' % (what, size.group(0)))
     left = left_as_text(image.meta['plain'])
     if left:
         raise ArticleError('%s: in its alternative text, %s; it would be read aloud as it is written: take it out; or, if the characters are '
