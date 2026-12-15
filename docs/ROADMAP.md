@@ -41,6 +41,8 @@ Ideas not yet triaged, one per line: date, idea, origin.
 - 2026-12-15: an animated PNG or WebP is accepted as an article's image: it would play on its own, with no way to stop it, which WCAG 2.2.2 asks for when it lasts more than five seconds. From pull request 3 of stage C, which reads the file of each image and could see it.
 - 2026-12-15: the W3C validator reads only `_site/`, and no published article has a figure, a footnote or a block of code, so the pipeline never validates the HTML of one; run by hand on the forged site, it finds no error. From pull request 3 of stage C.
 - 2026-12-15: `ci/compare_screens.py` rests on the same Chrome giving the same PNG; on `/en/articles/from-purism-to-prudence/` at 1440 px, which it does not open, two captures of the same build sometimes differ in one pixel, by one level of 255, so a page like it would be reported as different at random. From pull request 3 of stage C, which compared the two published articles with its `capture()`.
+- 2026-12-15: the privacy page says that the rules of LinkedIn and GitHub apply after a link to them (`closing`, in `[privacy]`); each article's page now also links to Creative Commons, which it does not name. From pull request 4 of stage C, which added the link to the licence.
+- 2026-12-15: in print, a subheading followed by a paragraph may be left alone at the foot of a page: *From Purism to Prudence*, on A4 with margins of 15 mm, ends its third page with "Prudence, not enthusiasm or refusal"; the stylesheet keeps a heading only with a block of code or an image under it. From pull request 4 of stage C, in the capture of the printed article.
 
 ## Queue
 
