@@ -46,7 +46,7 @@ from markdown_it.common.utils import MD_TRIM_RE, mdTrim, unescapeAll
 from markupsafe import Markup
 
 from header import CONTROL, ArticleError
-from obsidian_syntax import CALLOUT, DEFINITION, HOLE, IMAGE_SIZE, ONE_COLUMN, REFUSED, TABLE, TASK, in_prose, read_link
+from obsidian_syntax import CALLOUT, DEFINITION, HOLE, IMAGE_SIZE, REFUSED, TASK, in_prose, read_link
 from parser import BREAKS, alt_text, lexer_of, paint
 
 # language tag (BCP 47) of a passage: la, grc-Latn, pt-BR...
@@ -136,7 +136,7 @@ def not_published(where, what, line, instead, escaped):
 
 def check_blocks(tokens, i, where, first):
     """Refuses what only the blocks tell, and not the text of one (ci/obsidian_syntax.py): the
-    definition of a reference link, a task, and a table of one column read as a heading."""
+    definition of a reference link, and a task."""
     token = tokens[i]
     if token.type == 'definition':
         what, _pattern, instead, escaped = DEFINITION
@@ -147,11 +147,6 @@ def check_blocks(tokens, i, where, first):
     task = pattern.match(token.meta['plain']) if opens(tokens, i, 'list_item_open') else None
     if task:
         raise not_published(where, '%s: %s' % (what, task.group(0)), 'line %d of the file' % (first + token.map[0]), instead, escaped)
-    heading = tokens[i - 1]
-    if heading.type == 'heading_open' and heading.markup == '-' and ONE_COLUMN.search(token.meta['plain']):
-        what, _pattern, instead, escaped = TABLE
-        last = token.meta['plain'].rsplit('\n', 1)[-1].replace(HOLE, '…')  # the table's first line, right above the dashes
-        raise not_published(where, '%s: %s' % (what, last), 'line %d of the file' % (first + heading.map[1] - 2), instead, escaped)
 
 
 def check_body(tokens, env, where, first, images, notes):

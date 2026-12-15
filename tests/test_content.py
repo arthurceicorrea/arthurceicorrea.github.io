@@ -754,16 +754,24 @@ REFUSED = {
     'a strikethrough over two lines': ('an-article.md', GOOD_HEADER + 'One.\nA ~~strike\nhere~~.\n', 'a strikethrough: ~~ (line 15 of the file)'),
     'a strikethrough around code': ('an-article.md', GOOD_HEADER + '~~`code`~~\n', 'a strikethrough: ~~ (line 14 of the file)'),
     'two tildes with no pair': ('an-article.md', GOOD_HEADER + 'One ~~ two\n', 'a strikethrough: ~~ (line 14 of the file)'),
-    'a strikethrough with one tilde on each side': (
-        'an-article.md', GOOD_HEADER + 'One.\n\nA ~strike~ here.\n', 'a strikethrough: ~strike~ (line 16 of the file)'),
     'a formula': ('an-article.md', GOOD_HEADER + 'One.\nAn $x^2$ formula.\n', 'a formula: $x^2$ (line 15 of the file); the site has no formulas'),
     'a formula on lines of its own': ('an-article.md', GOOD_HEADER + 'Text.\n\n$$\nx\n$$\n', 'a formula: $$ (line 16 of the file)'),
     'a formula with emphasis in it': ('an-article.md', GOOD_HEADER + 'The $a *b* c$ here.\n', 'a formula: $a …b… c$ (line 14 of the file)'),
     'a formula in a footnote': ('an-article.md', GOOD_HEADER + 'T.[^1]\n\n[^1]: The $x$.\n', 'a formula: $x$ (line 16 of the file)'),
-    'two prices, which were not checked in Obsidian': (
-        'an-article.md', GOOD_HEADER + 'It cost $5 and then $10.\n', 'a formula: $5 and then $ (line 14 of the file)'),
-    'two prices in reais, which were not checked in Obsidian': (
-        'an-article.md', GOOD_HEADER + 'From R$ 50 to R$ 60.\n', 'a formula: $ 50 to R$ (line 14 of the file)'),
+    'a formula over two lines': ('an-article.md', GOOD_HEADER + 'One.\nThe $x\ny$ here.\n', 'a formula: $x y$ (line 15 of the file)'),
+    'two names after a $, with no space before the second': ('an-article.md', GOOD_HEADER + 'In $HOME/$USER here.\n', 'a formula: $HOME/$ (line 14 of the file)'),
+    'a price in dollars and one in reais, which are a formula for Obsidian': (
+        'an-article.md', GOOD_HEADER + 'It cost $5 (about R$ 27).\n', 'a formula: $5 (about R$ (line 14 of the file)'),
+    'a formula that goes over a $ that cannot close it': (
+        'an-article.md', GOOD_HEADER + 'From $5 and $6, then R$ 7.\n', 'a formula: $5 and $6, then R$ (line 14 of the file)'),
+    'two prices with a no-break space, which are a formula for Obsidian': (
+        'an-article.md', GOOD_HEADER + 'From R$\u00a050 to R$\u00a060.\n', 'a formula: $\u00a050 to R$ (line 14 of the file)'),
+    'two prices with a narrow no-break space, which are a formula for Obsidian': (
+        'an-article.md', GOOD_HEADER + 'From R$\u202f50 to R$\u202f60.\n', 'a formula: $\u202f50 to R$ (line 14 of the file)'),
+    'a formula closed after a no-break space': ('an-article.md', GOOD_HEADER + 'The $5 and x\u00a0$ y.\n', 'a formula: $5 and x\u00a0$ (line 14 of the file)'),
+    'a formula closed inside an address': (
+        'an-article.md', GOOD_HEADER + 'It cost $5 at https://example.org/a$ here.\n', 'a formula: $5 at https://example.org/a$ (line 14 of the file)'),
+    'two $ with nothing between them': ('an-article.md', GOOD_HEADER + 'One $$ alone.\n', 'a formula: $$ (line 14 of the file)'),
     'an HTML tag': ('an-article.md', GOOD_HEADER + 'One.\nSome <b>bold</b>.\n', 'an HTML tag: <b> (line 15 of the file); the site publishes no HTML'),
     'an HTML tag that runs a script': ('an-article.md', GOOD_HEADER + 'A <script>alert(1)</script> here.\n', 'an HTML tag: <script> (line 14 of the file)'),
     'an HTML tag with a style and a handler': (
@@ -782,8 +790,8 @@ REFUSED = {
     'a section of XML': ('an-article.md', GOOD_HEADER + '<![CDATA[x]]>\n', 'an HTML tag: <![ (line 14 of the file)'),
     'a comparison that is a tag for CommonMark': ('an-article.md', GOOD_HEADER + 'if a<b and b>c\n', 'an HTML tag: <b and b> (line 14 of the file)'),
     'a type that is a tag for CommonMark': ('an-article.md', GOOD_HEADER + 'A List<String> here.\n', 'an HTML tag: <String> (line 14 of the file)'),
-    'a type that is no tag for CommonMark, and was not checked in Obsidian': (
-        'an-article.md', GOOD_HEADER + 'A Map<String, Integer> here.\n', 'an HTML tag: <String, Integer> (line 14 of the file)'),
+    'a name with a value, which is a tag for CommonMark and for Obsidian': (
+        'an-article.md', GOOD_HEADER + 'A <j k=l, m> here.\n', 'an HTML tag: <j k=l, m> (line 14 of the file)'),
     'a table': (
         'an-article.md', GOOD_HEADER + 'Text.\n\n| a | b |\n|---|---|\n| 1 | 2 |\n', 'a table: | a | b | |---|---| (line 16 of the file); the site has no tables'),
     'a table without the outer bars': ('an-article.md', GOOD_HEADER + 'a | b\n--- | ---\n1 | 2\n', 'a table: a | b --- | --- (line 14 of the file)'),
@@ -794,9 +802,6 @@ REFUSED = {
         'an-article.md', GOOD_HEADER + 'a | b | c\n---|---\n', 'a table: a | b | c ---|--- (line 14 of the file)'),
     'a table of one column': ('an-article.md', GOOD_HEADER + '| a |\n|-|\n', 'a table: | a | |-| (line 14 of the file)'),
     'a table of one column with a colon and no bar under it': ('an-article.md', GOOD_HEADER + 'a |\n:---\n', 'a table: a | :--- (line 14 of the file)'),
-    'a table of one column that the parser reads as a heading': ('an-article.md', GOOD_HEADER + 'One.\n\n| a\n---\n', 'a table: | a (line 16 of the file)'),
-    'a table of one column read as a heading, its bar at the end, under a line of text': (
-        'an-article.md', GOOD_HEADER + 'One.\na |\n---\n', 'a table: a | (line 15 of the file)'),
     'a table with one dash for each column': ('an-article.md', GOOD_HEADER + 'a | b\n- | -\n1 | 2\n', 'a table: | - (line 15 of the file)'),
     'a task to do': ('an-article.md', GOOD_HEADER + 'One.\n\n- [ ] to do\n', 'a task: [ ] (line 16 of the file); the site has no task lists'),
     'a task that is done': ('an-article.md', GOOD_HEADER + '- one\n- [x] done\n', 'a task: [x] (line 15 of the file)'),
@@ -804,9 +809,10 @@ REFUSED = {
     'a task in a quotation': ('an-article.md', GOOD_HEADER + '> - [X] done\n', 'a task: [X] (line 14 of the file)'),
     'a task with no text': ('an-article.md', GOOD_HEADER + '- [ ]\n', 'a task: [ ] (line 14 of the file)'),
     'a task with a line under its text': ('an-article.md', GOOD_HEADER + '- [ ] to do\n  ---\n', 'a task: [ ] (line 14 of the file)'),
-    'a task with another mark, which was not checked in Obsidian': ('an-article.md', GOOD_HEADER + '- [-] other\n', 'a task: [-] (line 14 of the file)'),
-    'a task with no space after its mark, which was not checked in Obsidian': (
-        'an-article.md', GOOD_HEADER + '- [T]he author\n', 'a task: [T] (line 14 of the file)'),
+    'a task with another mark': ('an-article.md', GOOD_HEADER + '- [-] other\n', 'a task: [-] (line 14 of the file)'),
+    'a task with a digit for its mark': ('an-article.md', GOOD_HEADER + '- [1] Smith, 2020\n', 'a task: [1] (line 14 of the file)'),
+    'a task with a tab after its mark': ('an-article.md', GOOD_HEADER + '- [x]\tdone\n', 'a task: [x] (line 14 of the file)'),
+    'a task with nothing but a space after its mark': ('an-article.md', GOOD_HEADER + '- [ ] \n- two\n', 'a task: [ ] (line 14 of the file)'),
     'the definition of a link that nothing uses': (
         'an-article.md', GOOD_HEADER + 'Text.\n\n[a]: https://example.org/\n', 'the definition of a reference link: [a]: (line 16 of the file); the site has no reference links'),
     'a private comment written as a definition': (
@@ -941,17 +947,25 @@ def test_message_about_a_mark_says_how_to_write_it_as_text_where_it_is(tmp_path)
     assert in_alt.endswith('if the characters are the text, write \\=\\=') and 'in code' not in in_alt and 'emphasis' not in in_alt, in_alt
 
 
-# What looks like a mark that Obsidian renders and the site does not, and is text: how the build publishes it.
+# What looks like a mark that Obsidian renders and the site does not, and is text: how the build publishes it. What Obsidian
+# might have read as a mark was checked there on 2026-12-15 (docs/ROADMAP.md, stage C), and it reads text.
 PUBLISHED_AS_WRITTEN = {
     # the mark itself, not quite
     'about ~5 and ~6': '<p>about ~5 and ~6</p>', 'cd ~/a and ~/b': '<p>cd ~/a and ~/b</p>', '~~~\na\n~~~': '<pre><code>a\n</code></pre>',
+    'A ~single~ word, ~two words~ and a~b~c': '<p>A ~single~ word, ~two words~ and a~b~c</p>',
     'It cost US$ 5.': '<p>It cost US$ 5.</p>', '$HOME': '<p>$HOME</p>', 'One $.\n\nAnother $.': '<p>One $.</p>\n<p>Another $.</p>',
+    'It cost $5 and then $10.': '<p>It cost $5 and then $10.</p>', 'From $5 to $10, about US$3': '<p>From $5 to $10, about US$3</p>',
+    'It cost $5-$10.': '<p>It cost $5-$10.</p>', 'It cost $5 and\n$10.': '<p>It cost $5 and\n$10.</p>',
+    'From R$ 50 to R$ 60.': '<p>From R$ 50 to R$ 60.</p>', '$HOME and $USER': '<p>$HOME and $USER</p>',
     'a < b and c > d': '<p>a &lt; b and c &gt; d</p>', 'x <3 y and 2 > 1': '<p>x &lt;3 y and 2 &gt; 1</p>', 'if a<b then': '<p>if a&lt;b then</p>',
+    'A Map<String, Integer> here.': '<p>A Map&lt;String, Integer&gt; here.</p>', '<String, Integer> first': '<p>&lt;String, Integer&gt; first</p>',
+    'a <foo_bar> and a <g.h>': '<p>a &lt;foo_bar&gt; and a &lt;g.h&gt;</p>',
     'a <- b -> c': '<p>a &lt;- b -&gt; c</p>', 'if a<b and c == "d"': '<p>if a&lt;b and c == &quot;d&quot;</p>',
     'a | b, a bar in a sentence': '<p>a | b, a bar in a sentence</p>', 'a | b\nc | d': '<p>a | b\nc | d</p>', '+---+---+': '<p>+---+---+</p>',
-    'a -- b | c': '<p>a -- b | c</p>', 'A | B\n---': '<h2>A | B</h2>', '## | a': '<h2>| a</h2>', '| one |\n\n---': '<p>| one |</p>\n<hr>',
+    'a -- b | c': '<p>a -- b | c</p>', 'A | B\n---': '<h2>A | B</h2>', '| a\n---': '<h2>| a</h2>', 'a |\n---': '<h2>a |</h2>', '| a |\n---': '<h2>| a |</h2>', '## | a': '<h2>| a</h2>', '| one |\n\n---': '<p>| one |</p>\n<hr>',
     '- [x](https://example.org/) a link': '<ul>\n<li><a href="https://example.org/">x</a> a link</li>\n</ul>',
     '- [x]{lang=la} a passage': '<ul>\n<li><span lang="la">x</span> a passage</li>\n</ul>', '- [two] letters': '<ul>\n<li>[two] letters</li>\n</ul>',
+    '- [T]he author': '<ul>\n<li>[T]he author</li>\n</ul>', '- [x]no space': '<ul>\n<li>[x]no space</li>\n</ul>',
     '- [`x`] in code': '<ul>\n<li>[<code>x</code>] in code</li>\n</ul>', '[ ] in no list': '<p>[ ] in no list</p>',
     '- one\n\n  [ ] its second paragraph': '<ul>\n<li>\n<p>one</p>\n<p>[ ] its second paragraph</p>\n</li>\n</ul>',
     '[Interviewer]: Why do you ask?': '<p>[Interviewer]: Why do you ask?</p>', 'One.\n[Interviewer]: Why do you ask?': '<p>One.\n[Interviewer]: Why do you ask?</p>',
@@ -966,6 +980,8 @@ PUBLISHED_AS_WRITTEN = {
     '<https://example.org/~~a~~/$x$>': '<p><a href="https://example.org/~~a~~/$x$">https://example.org/~~a~~/$x$</a></p>',
     '[x](https://example.org/~~a~~/$x$?a|b)': '<p><a href="https://example.org/~~a~~/$x$?a%7Cb">x</a></p>',
     'See https://example.org/~one/two as text.': '<p>See https://example.org/~one/two as text.</p>',
+    'See https://example.org/a$b$c as text.': '<p>See https://example.org/a$b$c as text.</p>',
+    'See https://example.org/a$b and c$ here.': '<p>See https://example.org/a$b and c$ here.</p>',
     # with a backslash
     '\\~\\~a\\~\\~ and \\~b\\~': '<p>~~a~~ and ~b~</p>', '\\$x\\$': '<p>$x$</p>', '\\<b>bold\\</b>': '<p>&lt;b&gt;bold&lt;/b&gt;</p>',
     'a \\| b\n---\\|---': '<p>a | b\n---|---</p>', 'a \\|\n:---': '<p>a |\n:---</p>', '\\| a\n---': '<h2>| a</h2>',
@@ -992,7 +1008,6 @@ def test_passage_in_brackets_before_a_footnote_is_no_reference_link(tmp_path):
 # Each mark of those, where it is refused; how its message says to write it; the text written so; and the text it publishes.
 WRITTEN_AS_TEXT = {
     'two tildes': ('~~a~~', '\\~\\~', '\\~\\~a\\~\\~'),
-    'one tilde': ('~a~', '\\~', '\\~a\\~'),
     'a formula': ('$a$', '\\$', '\\$a\\$'),
     'an HTML tag': ('<b>a</b>', '\\<', '\\<b>a\\</b>'),
     'a table': ('|-|-|', '\\| for each bar', '\\|-\\|-\\|'),
@@ -1216,7 +1231,6 @@ IMAGES_REFUSED = {
     'a tag in the alternative text': ('![a chart of #devops](figure-one.png)\n', [], '(line 14 of the file): in its alternative text, a tag: #devops'),
     'a highlight in the alternative text': ('![a ==big== chart](figure-one.png)\n', [], 'in its alternative text, a highlight: ==big=='),
     'a strikethrough in the alternative text': ('![a ~~big~~ chart](figure-one.png)\n', [], '(line 14 of the file): in its alternative text, a strikethrough: ~~'),
-    'a strikethrough with one tilde in the alternative text': ('![a ~big~ chart](figure-one.png)\n', [], '(line 14 of the file): in its alternative text, a strikethrough: ~big~'),
     'a formula in the alternative text': ('![a $x$ chart](figure-one.png)\n', [], '(line 14 of the file): in its alternative text, a formula: $x$'),
     'an HTML tag in the alternative text': ('![a <b>big</b> chart](figure-one.png)\n', [], '(line 14 of the file): in its alternative text, an HTML tag: <b>'),
     'a reference link in the alternative text': ('![a [big][b] chart](figure-one.png)\n', [], '(line 14 of the file): in its alternative text, a reference link: [big][b]'),
