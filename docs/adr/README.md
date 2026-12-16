@@ -12,7 +12,7 @@ Each record explains one decision about how this site is built and published: th
 | [6](0006-one-pull-request-per-change-with-required-pipeline.md) | One pull request per change, with the pipeline required (the check's name amended by 15) | 2026-11-23 |
 | [7](0007-github-actions-pinned-by-commit-hash.md) | GitHub Actions pinned by commit hash | 2026-11-20 |
 | [8](0008-cvs-printed-by-the-build-in-a-legible-typeface.md) | CVs printed by the build, in a legible typeface | 2026-11-24 |
-| [9](0009-cinzel-only-where-the-page-is-an-inscription.md) | Cinzel only where the page is an inscription | 2026-11-25, amended 2026-12-15 |
+| [9](0009-cinzel-only-where-the-page-is-an-inscription.md) | Cinzel only where the page is an inscription | 2026-11-25, amended 2026-12-15 and 2026-12-16 |
 | [10](0010-cloudflare-in-front-of-github-pages-managed-by-terraform.md) | Cloudflare in front of GitHub Pages, managed by Terraform (the plan on pull requests superseded by 14) | 2026-11-25 |
 | [11](0011-articles-in-markdown-in-english-built-by-the-same-script.md) | Articles in Markdown, in English, built by the same script (superseded in part by 17 and 18) | 2026-11-27 |
 | [12](0012-proportionality-nothing-heavier-without-a-concrete-trigger.md) | Proportionality: nothing heavier without a concrete trigger | 2026-12-02 |

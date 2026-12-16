@@ -30,8 +30,8 @@ text of a block (ci/parser.py), in which code, an address and a character writte
 backslash are each one HOLE. An address written as text, which is no link for the parser and is
 one for Obsidian, keeps its # and its $ as well (in_prose).
 
-What Obsidian was checked to read as text is text here as well (docs/ROADMAP.md, stage C, "What
-Arthur needs to understand", has each reading with its date): a # right after one of the characters
+What Obsidian was checked to read as text is text here as well (ADR 17, "What was checked in
+Obsidian", has each reading with its date): a # right after one of the characters
 of NO_TAG_AFTER; one ~ on each side of a word; a $ that opens or closes no formula, so that two
 prices are two prices; brackets with a letter right after them, at the start of an item of a list;
 a < and a name with no space, / or > after it, as in Map<String, Integer>; and a line with a bar
@@ -62,8 +62,8 @@ OF_A_TAG = r'[^\s\x00!-,.:-@\[-\^`{-~ -⁯⸀-⹿]'
 NOT_A_DIGIT = r'[^\s\x00\d!-,.:-@\[-\^`{-~ -⁯⸀-⹿]'
 # The characters right after which a # starts no tag for Obsidian, though none of them is a
 # character of one: (#tag), "#tag", key:#tag. Each was checked in Obsidian, in Reading view and in
-# the Tags pane, and only those that were are here (docs/ROADMAP.md, stage C, "What Arthur checked
-# in Obsidian on 2026-12-14"): a character that looks like one of them and was not checked is not.
+# the Tags pane, and only those that were are here (ADR 17, "What was checked in Obsidian", on
+# 2026-12-14): a character that looks like one of them and was not checked is not.
 # The character is itself, in the text: written with a backslash or as an entity, it is a HOLE.
 NO_TAG_AFTER = r'[("“—:=|]'
 # An address written as text, which Obsidian makes a link: the # in it starts no tag, and the $ no
