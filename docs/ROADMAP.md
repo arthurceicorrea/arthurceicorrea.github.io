@@ -40,6 +40,7 @@ Ideas not yet triaged, one per line: date, idea, origin.
 - 2026-12-15: `ci/compare_screens.py` rests on the same Chrome giving the same PNG; on `/en/articles/from-purism-to-prudence/` at 1440 px, which it does not open, two captures of the same build sometimes differ in one pixel, by one level of 255, so a page like it would be reported as different at random. From pull request 3 of stage C, which compared the two published articles with its `capture()`.
 - 2026-12-15: the privacy page says that the rules of LinkedIn and GitHub apply after a link to them (`closing`, in `[privacy]`); each article's page now also links to Creative Commons, which it does not name. From pull request 4 of stage C, which added the link to the licence.
 - 2026-12-15: in print, a subheading followed by a paragraph may be left alone at the foot of a page: *From Purism to Prudence*, on A4 with margins of 15 mm, ends its third page with "Prudence, not enthusiasm or refusal"; the stylesheet keeps a heading only with a block of code or an image under it. From pull request 4 of stage C, in the capture of the printed article.
+- 2026-12-16: an article that is not in UTF-8 stops the build with a traceback (`UnicodeDecodeError`), not with a message that names the file. Proposed outcome: a small pull request of its own. From the build's part of pull request 5 of stage C.
 
 ## Queue
 
