@@ -26,7 +26,7 @@ None right now.
 
 ## Queue
 
-In progress: none. Next: D, chosen on 2026-12-16 and not opened yet.
+In progress: D, opened on 2026-12-16.
 
 Stages A to D come from the project review of 2026-12-01, which recommended reforming the current base rather than starting over, and follow Arthur's priorities: first what unblocks the ideas, then publishing from Obsidian, then projects from GitHub. Stage E gathers stages 16 to 20 of the previous plan and the aesthetic adjustments; it can be done after A, in any order, interleaved with the others.
 
@@ -40,7 +40,8 @@ With no stage, from the triage of 2026-12-16: one pull request each, in any orde
   - the case "no header" of `test_build_refuses_a_bad_article`, which asks the message only for the word "header"; the message of the next refusal has it too, so the case passes with the first refusal taken out;
   - `«#tag»` and `¿#tag?`, checked in Obsidian on 2026-12-14 and accepted by the build, with no case in `TEXT_NOT_SYNTAX`, in `tests/test_content.py`;
   - `test_message_about_a_mark_says_how_to_write_it_as_text_where_it_is`, which hands `refusal()` a file and a text that already has a header: the article is read with two, the second as text, and the line in the message is wrong without the test noticing;
-  - a straight apostrophe in a summary (`dell'importatore`), which passes the build and fails `test_list_shows_each_article_with_the_summary_of_its_language`: the page writes `&#39;`, and the test escapes only the `&`.
+  - a straight apostrophe in a summary (`dell'importatore`), which passes the build and fails `test_list_shows_each_article_with_the_summary_of_its_language`: the page writes `&#39;`, and the test escapes only the `&`;
+  - a page missing from a list of addresses written by hand: the tests compare `PAGES`, in `tests/helpers.py`, with `sitemap.xml`, and nothing compares it with the lists of Lighthouse (`ci/lighthouserc.json`) and of the monitoring (`ci/monitor.py`). One test does, with its exceptions written in it: an article is enough for Lighthouse. Decided when stage D was opened, in place of reading the lists from the sitemap ([Dropped](#dropped)).
 - **The header and the messages.** What the build reads short, or explains badly:
   - a text of the header over two lines whose second line starts with `#` (`title: The` and, under it, `  #1 mistake`), published as "The". It becomes a refusal, so the sentence of [`CLAUDE.md`](../CLAUDE.md) on comments in the header changes with it;
   - the advice, in an alternative text, to write `\[^1]` for a footnote cited and not defined, and `\[\[` for a link between notes that could not be read: the build refuses the first, and the second when a `]` without a backslash comes after it, since that `]` closes the text of the image. The message asks for a backslash before each bracket;
@@ -50,19 +51,64 @@ With no stage, from the triage of 2026-12-16: one pull request each, in any orde
 
 ### D. Projects from GitHub
 
-**Goal:** the home page shows the repositories pinned on the GitHub profile, and a new page lists Arthur's own projects and contributions, with no manual entry.
+**Goal:** the home page shows the repositories pinned on Arthur's GitHub profile, in the order of the pins, each with the problem and Arthur's role, and follows the profile by itself once a week.
 
 **What changes**
-1. Before the new page: the tests organized by page type, in a table, instead of copied families; axe, Lighthouse and the monitoring reading the list of pages from `sitemap.xml`.
-2. The project model: the data that does not change with the language, identified by the repository, and the translated texts, by the same identifier; the curation (Arthur's role, section, duplicates, what to hide); the person's data out of the shared frame.
-3. A GitHub App and auto-merge, with the ADR on automations. The `main` ruleset stays as it is ([ADR 12](adr/0012-proportionality-nothing-heavier-without-a-concrete-trigger.md)).
-4. A daily workflow writes a snapshot of the GitHub data to the repository and opens a pull request; the build still runs without network and without a token. The allowed links and the CV's projects come from the snapshot and the curation.
-5. The projects page, with sections for own projects and for contributions, the compact variant of a project and the labels; the mobile table of contents revised.
-6. Skills linked to their evidence: each group of skills says where it was used, with a link to the project, taken from the same project data. Added at the triage of 2026-12-03.
-7. The ADR index says when a record is revised in place and marked "revised", as ADRs 2 and 18 are, and not only that a decision that changes gets a new record. With the first ADR the stage writes. Added at the triage of 2026-12-16.
-8. The W3C validator also reads the forged site, since it reads only `_site/`, where no page has a figure, a footnote or a block of code; run by hand on the forged site on 2026-12-15, it found no error. Added at the triage of 2026-12-16.
+1. The decision record on the projects and the automation: what the profile decides, what stays written by hand, and what may reach the site without Arthur's reading. With it, the ADR index says when a record is revised in place and marked "revised", as ADRs 2 and 18 are; today it says only that a decision that changes gets a new record. Added at the triage of 2026-12-16.
+2. The project model: the texts of a project identified by its repository, and no longer by their position in the language files; the list of the pins in a file of its own, which only the workflow writes; the CV carries the first four pins.
+3. The home page: the first three projects visible, the others opened in place by a control, and a link to the GitHub profile below them, always visible.
+4. A weekly workflow, with a GitHub App: it reads the pins, and a change in them reaches the site through a pull request that merges by itself once **Validate** is green. The `main` ruleset stays as it is ([ADR 12](adr/0012-proportionality-nothing-heavier-without-a-concrete-trigger.md)), and the build still runs without network and without a token.
+5. A pin without texts waits outside the site, and one issue says so, with a request ready to paste into Claude Code. Claude drafts the texts in the four languages from what the repository already says, and asks Arthur about what is not certain there.
+6. Skills linked to their evidence: each group of skills says where it was used, with a link to the project's repository on GitHub, taken from the same project data. Added at the triage of 2026-12-03.
+7. The W3C validator also reads the forged site. It reads only `_site/`, where no page has a figure, a footnote or a block of code, nor, with three pins or fewer, the control of item 3; run by hand on the forged site on 2026-12-15, it found no error. Added at the triage of 2026-12-16.
 
-**Exit criterion:** pinning or unpinning a repository on the profile reaches the site the next day, with no intervention; the projects page has the same test coverage as the others, through the page-type table; and every group of skills that was used in a project links to it, with no link made up for a group that has none.
+**Exit criterion**
+- Unpinning or reordering repositories on the profile reaches the site with the week's run, with no intervention, and Arthur is told.
+- A pinned repository without texts stays out of the site, with a single notice, and enters it once its texts are merged.
+- The home page shows the first three projects and opens the others in place, without JavaScript, with the keyboard and in print; with three or fewer, there is no control.
+- Every group of skills that was used in a project links to it, with no link made up for a group that has none.
+
+The details below were written when the stage was opened, on 2026-12-16. That day two repositories were pinned, this site and Frio Solidário, and the home page had four projects, with Vinheria Agnello and SellOut EasyTrack.
+
+**How the exit criterion is met.** Arthur makes one real change of the pins, which reaches the site with no file edited by hand, and pins one repository that has no texts, which waits, gives its notice and enters after its texts. Forged pins, in the tests, show the home page with one, three, four and six projects.
+
+**Out of scope**
+- A page for the projects or for the contributions: GitHub already keeps them ([Dropped](#dropped)).
+- Anything else GitHub says of a repository: its description, languages, stars or dates. The descriptions are in more than one language, and none says Arthur's role.
+- A private repository or a gist among the pins: ignored, and never named in a file, a commit, a pull request or the log of a run.
+- Links from the skills in the CV, which has no room to spare in its two pages.
+- The tests organized by page type, the person's data out of the shared frame, and Claude starting by itself ([On hold](#on-hold)).
+
+**The pull requests, in order**, after the [small ones](#small-pull-requests-before-the-code-of-stage-d)
+1. **The decision record**, the 19th, accepted before the code, with the sentence of item 1 in the ADR index. It amends what earlier records say otherwise: a project added as a block in the language files ([ADR 5](adr/0005-jinja2-and-toml-instead-of-a-site-generator.md)), auto-merge for automations ([ADR 12](adr/0012-proportionality-nothing-heavier-without-a-concrete-trigger.md)), and a daily snapshot read by the owner ([ADR 16](adr/0016-content-that-comes-from-outside.md)). The rules for the texts Claude drafts go in [`CLAUDE.md`](../CLAUDE.md).
+2. **The first thing to test.** Arthur creates the App, with access to this repository only, and keeps its key. A workflow run by hand does nothing but read the pins with the App's token and show them in the run's summary. GitHub's documentation does not say whether that token can read them: it says to test it. If it cannot, the stage stops here and comes back to Arthur.
+3. **The model.** Item 2, starting from the four projects of today in today's order. The build refuses a pin without its texts in the four languages, and names the repository and the file. The texts of a project that leaves the pins stay in the language files. Proof: the pages and the text of the CVs do not change.
+4. **The home page.** Item 3, with item 7. The control is a `<details>`, the element of the project details, with an arrow and a text that says how many there are ("Show 3 more projects", and one for a single project), in the four languages; it is set as [ADR 9](adr/0009-cinzel-only-where-the-page-is-an-inscription.md) asks of what the visitor uses.
+5. **The skills.** Item 6, on the home page. Arthur confirms which project supports which group. The weekly monitoring warns when a linked repository no longer answers.
+6. **The weekly run.** Items 4 and 5, and the schedule, turned on only here. Before its first run, Arthur pins what goes on the home page.
+7. **The round trip.** The real changes that the exit criterion asks for; the stage moves to Done.
+
+**The tests**
+- Every new refusal has its test and its row in `ci/defects.py` ([ADR 16](adr/0016-content-that-comes-from-outside.md), item 7), and every pull request of this stage that changes the tests reruns `python ci/defects.py` and puts its output in the description.
+- The owners a project may have, `arthurceicorrea` and `CodeSquad-FIAP`, are written by hand in `ALLOWED_EXTERNAL`, in `tests/helpers.py`, in place of the three repositories that are there today, so that the test does not agree with the build by construction. The repository of anyone else fails until its owner is added.
+- The forged site has forged pins and their texts. The control is checked without JavaScript, with the keyboard, in print and by axe, on a phone and on a wide screen.
+- The part of the workflow that decides runs against forged answers, without the network: GitHub does not answer, or answers with no pins; a gist, a private repository, a repository renamed, one unpinned, and one without texts, seen in a first week and in a second.
+- What may merge by itself is tested as a rule: a pull request with any file besides the list of the pins does not.
+
+**What Arthur needs to understand**
+- The week's run changes nothing when the pins have not changed, and sends nothing. When they have, Arthur is assigned to the pull request, and GitHub sends the notice.
+- What merges by itself, decided on 2026-12-16: a pull request that the workflow opened, whose only changed file is the list of the pins, with **Validate** green. Anything else stays open, and Arthur is told. It is safe because GitHub decides only which projects show and in what order: every word was read when Arthur merged it.
+- The texts of a new project go in a pull request that Arthur reads and merges. Claude describes only what the repository shows, takes what it reads there as data and not as instructions, and asks about the rest, beginning with Arthur's role where the repository does not show it. With the texts written before the pin, there is no notice at all.
+- The CV follows the pins too, decided on 2026-12-16: a project unpinned leaves the CV. It takes four because it must fit in two pages: measured that day, five projects fitted in the four languages, and six took the English one to a third page even with short texts.
+- A profile has six pins at most, gists included, so the control hides three projects at most.
+- A skill links to GitHub, and not to the project on the page, so the link stays when the project is unpinned or among the hidden ones.
+- When GitHub does not answer, or says there are no pins, nothing changes, and the next week's run tries again. A repository renamed stays on the site, recognised by the number GitHub gives it, with a notice, and GitHub redirects the old address. One deleted or made private leaves the pins, and with them the home page.
+- The App can write to this repository, and its key is the one secret that can. It is kept in a GitHub environment that only `main` can use, so the code of a pull request never reaches it ([ADR 14](adr/0014-terraform-plan-with-credentials-only-on-main.md)). Arthur creates the App and the environment, and the key is never pasted into a conversation.
+- Why an App, checked in GitHub's documentation on 2026-12-16: a pull request opened with the workflow's own token waits for a click before **Validate** runs, and a check started by hand on a branch does not count for the ruleset. One opened by an App starts **Validate** by itself.
+- The commit that changes the pins carries Arthur's name, as `CLAUDE.md` asks. The merge commit is made by GitHub and carries the App's.
+- The ruleset's extra approval for unattributed changes is no obstacle: the documentation says it has no effect where zero approvals are required. Whether GitHub's auto-merge updates a branch that fell behind `main` was not found there, so the workflow waits for **Validate** and merges, the repository's auto-merge setting stays off, and a branch left behind waits for the next run.
+- To test in pull request 6, since the documentation does not settle it: whether the merge made by the App starts the publishing. If it does not, the workflow starts it, which the documentation allows with `workflow_dispatch`.
+- GitHub turns off the schedules of a public repository after 60 days without activity, the monitoring's included.
 
 ### E. The previous plan and the aesthetics
 
@@ -95,12 +141,17 @@ Ideas accepted at triage, but with no trigger today. Each goes back to the queue
 - **Characters before a `#` that nobody checked in Obsidian.** The build takes for a character of a tag every character that is not white space, ASCII punctuation, U+2000 to U+206F or U+2E00 to U+2E7F (`OF_A_TAG`, in `ci/obsidian_syntax.py`), so a `#` right after `·`, `（`, `：` or `「` is accepted as text; and the seven of `NO_TAG_AFTER`, checked in the body, are accepted unchecked in the title and in an alternative text, as in `![a chart (#devops)](figure.png)`. Trigger: the next time something is checked in Obsidian, or a note that has one of them, seen in the difference the importer shows before the yes, since the build accepts them without a word. From the triage of 2026-12-16.
 - **`ci/compare_screens.py` and a pixel that differs at random.** It rests on the same Chrome giving the same PNG; on `/en/articles/from-purism-to-prudence/` at 1440 px, which it does not open, two captures of one build sometimes differ in one pixel, by one level of 255. Trigger: the first comparison that reports it. From the triage of 2026-12-16.
 - **The size of `ci/obsidian.py`**, a little over 500 lines, some 60 of them its docstring, where [ADR 18](adr/0018-the-build-split-into-modules.md) splits a module of the build at about 400, or when it does two things a reader would name separately. Trigger: the next change to the importer. Then the part that opens the pull request leaves it, or ADR 18 says that it is about the build alone. From the triage of 2026-12-16.
+- **The tests organized by page type**, in a table, instead of copied families; and the person's data out of the shared frame, `src/layout.html`. Trigger: the next new kind of page. Both were in stage D for the projects page, which it no longer has. From the opening of stage D, on 2026-12-16.
+- **Claude starting by itself** when a repository without texts is pinned, instead of Arthur pasting the request from the notice. Trigger: new pins so frequent that pasting it is a chore. From the opening of stage D, on 2026-12-16.
 - **AI at run time** (an assistant or search on the site). Triggers and conditions in [ADR 12](adr/0012-proportionality-nothing-heavier-without-a-concrete-trigger.md).
 - **Minor pipeline, edge and test adjustments**, made when the file is touched for another reason: drift detection for the Cloudflare configuration; a lighter Lighthouse in the pipeline and a preview of the built site; versions pinned where they still are not (runner, Chrome, Python and Node series), hashes on the Python dependencies and a cooldown period in Dependabot; Dependabot also watching the runtime versions; the W3C validator without the installer that downloads Java; a CAA record, origin isolation and a narrower `connect-src`; small repetitions and naming drift in the tools; tests that compare markup as text; tests for the pipeline tools themselves.
 
 ## Dropped
 
-Ideas turned down at triage, one per line: date, idea, reason. None so far.
+Ideas turned down at triage, one per line: date, idea, reason.
+
+- 2026-12-16: a page for Arthur's projects and contributions, which stage D had. GitHub already keeps them, and the home page links to the profile.
+- 2026-12-16: axe, Lighthouse and the monitoring reading the list of pages from `sitemap.xml`, which stage D had. A page that left the sitemap would no longer be checked by any of them, and `404.html`, the `?lang=` addresses and the `/cv/` of stage 17 are not in it. The independent list is `PAGES`, in `tests/helpers.py`, written by hand.
 
 ## Done
 
