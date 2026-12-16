@@ -22,7 +22,6 @@ One stage is in progress at a time. The order of the queue is Arthur's, and chan
 
 Ideas not yet triaged, one per line: date, idea, origin.
 
-- 2026-12-16: `README.md` says that `ci/compare_screens.py` captures every page; it opens six, the home page, the four languages and the 404 page (`PAGES`, in the script). Proposed outcome: a small fix of the sentence. From the triage that opened stage D.
 
 ## Queue
 
