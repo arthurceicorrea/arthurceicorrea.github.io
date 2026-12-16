@@ -72,7 +72,7 @@ jobs:
         run: git fetch --no-tags --depth=1 origin main
 
       - name: Static validation (CSP, HTML, links, languages, structured data, privacy)
-        run: python -m pytest tests/test_content.py tests/test_static.py tests/test_forged.py
+        run: python -m pytest tests/test_content.py tests/test_static.py tests/test_forged.py tests/test_obsidian.py
 
       - name: The W3C's official HTML validator (Nu Html Checker)
         run: java -jar ci/node_modules/vnu-jar/build/dist/vnu.jar --errors-only --format gnu --skip-non-html _site

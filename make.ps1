@@ -8,6 +8,8 @@ lint    checks the code: Ruff on ci/ and tests/, Stylelint, ESLint and Prettier 
 build   builds the site into _site/ (python ci/build.py)
 test    runs the pipeline's checks on _site/, in its order: static tests, W3C validator, browser, accessibility
 serve   serves _site/ at http://localhost:8000/
+import  brings the notes marked publish: true from Obsidian and opens the pull request (python ci/obsidian.py);
+        once, before it: git config obsidian.folder "<the path of the publishing folder>"
 
 .PARAMETER Python
 The Python to use; by default $env:PYTHON, or python. For example: -Python .venv\Scripts\python
@@ -25,7 +27,7 @@ For example: -Java 'C:\Program Files\Java\jdk-26.0.2.1\bin\java.exe'
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('setup', 'lint', 'build', 'test', 'serve')]
+    [ValidateSet('setup', 'lint', 'build', 'test', 'serve', 'import')]
     [string] $Target = 'build',
     [string] $Python = $(if ($env:PYTHON) { $env:PYTHON } else { 'python' }),
     [string] $Java = $(if ($env:JAVA) { $env:JAVA } else { 'java' })
@@ -82,13 +84,16 @@ try {
         }
         'test' {
             Assert-JavaVersion
-            Invoke-Tool $Python -m pytest tests/test_content.py tests/test_static.py tests/test_forged.py
+            Invoke-Tool $Python -m pytest tests/test_content.py tests/test_static.py tests/test_forged.py tests/test_obsidian.py
             Invoke-Tool $Java -jar $Vnu --errors-only --format gnu --skip-non-html $Site
             Invoke-Tool $Python -m pytest tests/test_browser.py
             Invoke-Tool $Python -m pytest tests/test_a11y.py
         }
         'serve' {
             Invoke-Tool $Python -m http.server 8000 -d $Site
+        }
+        'import' {
+            Invoke-Tool $Python ci/obsidian.py
         }
     }
 }
