@@ -34,7 +34,7 @@ Stages A to D come from the project review of 2026-12-01, which recommended refo
 
 With no stage, from the triage of 2026-12-16: one pull request each, in any order and one at a time, since they change the same test files. Each new refusal has its test and its row there, and each pull request that changes the tests reruns `python ci/defects.py` and puts its output in the description.
 
-- **Tests.** Rows and cases that are missing, and cases that are weak:
+- **Tests.** Rows and cases that are missing, and cases that are weak. Done on 2026-12-16, in pull request #83: rows 269 to 279, with the case "no header" proven by row 113, which was there; the summary with a straight apostrophe is in a forged article, since no published one has any; and what was found outside it is in [Capture](#capture):
   - a row in `ci/defects.py` for two refusals added in stage C, both in `ci/header.py`: a header that is not a table of fields, and the items of `tags` checked one by one;
   - a row for the HTML of an article, which comes out escaped (`'html': False`, in `ci/parser.py`): an escape and not a refusal, with a test and no row;
   - the case "no header" of `test_build_refuses_a_bad_article`, which asks the message only for the word "header"; the message of the next refusal has it too, so the case passes with the first refusal taken out;
