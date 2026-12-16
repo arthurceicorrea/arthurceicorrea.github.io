@@ -15,8 +15,10 @@ recipe of the fonts; rows 191 to 204, the labels of the kind and of the category
 rows 205 and 206, what the browser tests excuse when the home page leads away; row 207, the detector of
 phone numbers; rows 208 to 217, what an image's file may carry; rows 218 to 220, the characters of the
 header and of a file's name that are not what they look like; row 221, the encoding of an article; rows 222 and 223, the
-tests and this script themselves; and rows 224 on, the importer, whose row 258 is caught only where the system ignores
-case in the names of files, as Windows does).
+tests and this script themselves; rows 224 to 268, the importer, whose row 258 is caught only where the system ignores
+case in the names of files, as Windows does; and rows 269 on, what the triage that opened stage D found without a row, or
+with a weak test: rows 269 to 271, the header and the HTML of an article; 272 and 273, a tag and the line of an image; 274 and 275,
+the summaries on the lists; and 276 to 279, the addresses that Lighthouse and the monitoring open).
 Each row is one small, deliberate defect: the edits that plant it (a file, a text that must occur in it
 exactly once, and what replaces it; or a file deleted), whether the site must be built before the tests
 run, and the tests that must catch it. For each row, in turn, this script makes a temporary git worktree
@@ -74,6 +76,7 @@ REFUSED_FILE = CONTENT + 'test_build_refuses_an_image_whose_file_cannot_be_publi
 AS_WRITTEN = CONTENT + 'test_text_that_only_looks_like_what_obsidian_renders_is_published_as_written'
 PAGE_RULES = CONTENT + 'test_page_rules_accept_a_body_with_every_component'
 FEED_TEXTS = CONTENT + 'test_feed_carries_a_title_and_a_summary_with_markup_characters_as_written'
+LISTED = CONTENT + 'test_no_page_is_missing_from_a_list_of_addresses'
 LICENCE_TEST = STATIC + 'test_licence_is_the_last_thing_on_each_articles_page_and_on_no_other'
 SKIP_LINK = ('<a class="skip" href="#content">\n{% for e in editions %}\n  <span class="t" lang="{{ e.tag }}">{{ e.ui.skip }}</span>\n'
              '{% endfor %}\n</a>\n')
@@ -941,6 +944,44 @@ DEFECTS = [
     defect('268', 'The importer stopped by a character of a note, with its output in a file on Windows',
            [(IMPORTER, "        stream.reconfigure(encoding='utf-8', errors='backslashreplace')\n", '        pass\n')],
            [IMPORT + 'test_command_runs_on_its_own_with_its_output_in_a_file'], build=False),
+    # refusals of the header, and an escape, that had a test and no row
+    defect('269', 'A header that is not a table of fields, a list or nothing, read as if it were one',
+           [(HEADER, '    if not isinstance(header, dict):\n', '    if False:\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('270', 'The items of tags not checked one by one: a number, false or an empty text among them accepted',
+           [(HEADER, "        checked(tag, 'tags[%d]' % i, where, 'a text')\n", '        pass\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('271', 'The HTML of an article not escaped by the parser, behind the refusal of a tag',
+           [(PARSER, "{'html': False, ", "{'html': True, ")],
+           [CONTENT + 'test_build_escapes_html_written_in_an_article'], build=False),
+    # the tests made stronger with those rows; the case "no header" is proven by row 113
+    defect('272', 'A # right after « or ¿, where Obsidian reads no tag, refused as one',
+           [(OBSIDIAN, "OF_A_TAG = r'[^\\s\\x00!-,", "OF_A_TAG = r'[^\\s\\x00«¿!-,")],
+           [CONTENT + 'test_build_accepts_text_that_only_looks_like_obsidian_syntax'], build=False),
+    defect('273', 'The message about an alternative text with the wrong line of the file',
+           [(BODY, 'check_image(token, where, spot(start, block, breaks), images)', 'check_image(token, where, spot(start + 13, block, breaks), images)')],
+           [CONTENT + 'test_message_about_a_mark_says_how_to_write_it_as_text_where_it_is'], build=False),
+    defect('274', 'The tests escaping only the & of a summary: a correct one with an apostrophe fails Validate',
+           [('tests/helpers.py', "(('&', '&amp;'), ('<', '&lt;'), ('>', '&gt;'), (\"'\", '&#39;'), ('\"', '&#34;'))", "(('&', '&amp;'),)")],
+           [FORGED + 'test_list_shows_the_summary_of_each_in_its_language'], build=False),
+    defect('275', 'The summary of an article written into its list without escaping',
+           [('src/articles.html', '<p>{{ p.summary[e.code] }}</p>', '<p>{{ p.summary[e.code] | safe }}</p>')],
+           [FORGED + 'test_list_shows_the_summary_of_each_in_its_language',
+            FORGED + 'test_list_escapes_the_apostrophe_and_the_quotation_mark_of_a_summary'], build=False),
+    # the addresses that Lighthouse and the monitoring open, written by hand
+    defect('276', 'A page that Lighthouse never opens',
+           [('ci/lighthouserc.json', '        "http://127.0.0.1:8080/it/privacy/",\n', '')],
+           [LISTED], build=False),
+    defect('277', 'Lighthouse without an article',
+           [('ci/lighthouserc.json', '/it/articoli/",\n        "http://127.0.0.1:8080/en/articles/built-like-a-production-system/",\n'
+             '        "http://127.0.0.1:8080/en/articles/from-purism-to-prudence/"\n', '/it/articoli/"\n')],
+           [LISTED], build=False),
+    defect('278', 'A page that the monitoring never opens',
+           [('ci/monitor.py', ", 'it/privacy/': 'it',\n", ',\n')],
+           [LISTED], build=False),
+    defect('279', 'The monitoring without the published articles',
+           [('ci/monitor.py', '    PAGES.update({line', '    dict({line')],
+           [LISTED], build=False),
 ]
 
 

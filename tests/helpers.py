@@ -44,7 +44,8 @@ def published():
 
 ARTICLE_PAGES = {address.lstrip('/') + 'index.html': 'en' for address in published()}
 # The site's pages and the edition each one must have: the 404 page holds all four (None).
-# tests/test_static.py checks that every page in sitemap.xml is here: a new page without tests fails.
+# tests/test_static.py checks that every page in sitemap.xml is here: a new page without tests fails. And
+# tests/test_content.py, that every page here is in the lists of Lighthouse and of the monitoring.
 PAGES = {'index.html': 'en', **{name: tag for name, (code, tag) in LANGUAGE_PAGES.items()},
          **{name: tag for name, (code, tag) in GRATIARUM_PAGES.items()},
          **{name: tag for name, (code, tag) in PRIVACY_PAGES.items()},
@@ -249,6 +250,20 @@ def expected_alternates(path=''):
     found = {tag: base() + code + '/' + paths[code] for code, tag in CODES.items()}
     found['x-default'] = base() + ('en/' + paths['en'] if paths['en'] else '')
     return found
+
+
+def escaped(text):
+    """A text as a page has it: the five characters that HTML keeps for itself, as Jinja writes them. Written here again, and
+    not taken from Jinja, so the tests do not agree with the build by construction."""
+    for character, written in (('&', '&amp;'), ('<', '&lt;'), ('>', '&gt;'), ("'", '&#39;'), ('"', '&#34;')):
+        text = text.replace(character, written)
+    return text
+
+
+def list_shows(text, slug, summary):
+    """Whether a page's text has, in its <main>, an article as a list shows it: its title, in English, and this summary."""
+    main = text.split('<main', 1)[1]
+    return '<h2 lang="en"><a href="/en/articles/%s/" hreflang="en">' % slug in main and '<p>%s</p>' % escaped(summary) in main
 
 
 def list_labels(text):

@@ -37,13 +37,16 @@ also published on LinkedIn carries the line "Originally published on LinkedIn". 
 quotation opening the text becomes the epigraph, with its source, and that the reading time is the
 number of words divided by 230, rounded up. And that each planted defect of ci/defects.py can still be planted:
 its texts occur exactly once in their files, and the tests that must catch it exist. And that each font
-file has its row, with its SHA-256, in the recipe of the fonts (ci/fonts.py).
+file has its row, with its SHA-256, in the recipe of the fonts (ci/fonts.py). And that no page of PAGES, in tests/helpers.py,
+is missing from the addresses that Lighthouse (ci/lighthouserc.json) and the monitoring (ci/monitor.py) open.
 
 Usage: python -m pytest tests/test_content.py
 """
+import ast
 import copy
 import datetime
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -51,6 +54,7 @@ import subprocess
 import sys
 import tomllib
 import xml.etree.ElementTree as ET
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -518,7 +522,7 @@ def test_build_refuses_two_articles_with_one_slug(tmp_path):
 REFUSED = {
     # the file and the header as a whole
     'not a markdown file': ('notes.txt', GOOD_HEADER + 'Text.\n', '.md'),
-    'no header': ('an-article.md', 'Text.\n', 'header'),
+    'no header': ('an-article.md', 'Text.\n', 'the file must start with the header'),
     'the TOML header of before ADR 17': ('an-article.md', '+++\ntitle = "A title"\ndate = 2026-08-24\n+++\nText.\n', 'between two --- lines'),
     'header never closed': ('an-article.md', GOOD_HEADER[:-4] + 'Text.\n', 'closes the header'),
     'invalid YAML': ('an-article.md', header('kind: article', 'kind: [article') + 'Text.\n', 'not valid YAML'),
@@ -1015,7 +1019,8 @@ TEXT_NOT_SYNTAX = [
     'Use === instead of ==.', 'if (a === b && c === d)', 'a ==b and c == d', 'A #*word* with asterisks, which are no character of a tag',
     'Fixed in issue #62.', '(see #62) and #63, #64!', 'a ==== b', 'See [[an-article|issue #62]] here.', 'Version #1.2 of it',
     'See https://en.wikipedia.org/wiki/Prudence_(virtue)#History for more.', 'An address with a query: https://example.org/a?b=#part there.',
-    '-#tag', '_#tag', '/#tag', 'é#tag', '»#tag', '¡#tag',  # the build takes each of these for a character of a word, and Obsidian reads no tag: checked there
+    # the build takes the character before each of these # for one of a word, and Obsidian reads no tag: checked there
+    '-#tag', '_#tag', '/#tag', 'é#tag', '»#tag', '¡#tag', '«#tag»', '¿#tag?',
 ]
 
 
@@ -1039,14 +1044,16 @@ def refusal(tmp_path, text, *files):
 
 def test_message_about_a_mark_says_how_to_write_it_as_text_where_it_is(tmp_path):
     """In the body, a mark that is the text takes a backslash or goes in code. The title and an alternative text have no
-    code, and in a title between double quotes YAML keeps a backslash for itself: each message says what works there."""
+    code, and in a title between double quotes YAML keeps a backslash for itself: each message says what works there. The
+    line is the mark's, in the file: the body starts on line 14."""
     assert refusal(tmp_path, GOOD_HEADER + 'A #tag here.\n').endswith(
         'a tag goes in the header, under tags; or, if the characters are the text, write \\# or put them in code')
     in_title = refusal(tmp_path, header('title: A title', 'title: "A #tag title"') + 'Text.\n')
     assert in_title.endswith('if the characters are the text, write \\#, or \\\\# in a title between double quotes') and 'in code' not in in_title, in_title
     for written in ('title: "A \\\\#tag title"', "title: 'A \\#tag title'", 'title: A \\#tag title'):  # what the message says to write is accepted
         assert load_one(tmp_path, header('title: A title', written) + 'Text.\n')[0].title == 'A #tag title', written
-    in_alt = refusal(tmp_path, GOOD_HEADER + '![A ==big== chart](figure-one.png)\n', 'figure-one.png')
+    in_alt = refusal(tmp_path, '![A ==big== chart](figure-one.png)\n', 'figure-one.png')  # with files, refusal() writes the header
+    assert 'image figure-one.png (line 14 of the file): in its alternative text, a highlight: ==big==;' in in_alt, in_alt
     assert in_alt.endswith('if the characters are the text, write \\=\\=') and 'in code' not in in_alt and 'emphasis' not in in_alt, in_alt
 
 
@@ -1877,6 +1884,51 @@ def test_every_test_file_is_in_the_test_command(name):
         commands = [line for line in f if '-m pytest' in line]
     named = sorted(test for line in commands for test in re.findall(r'tests/test_\w+\.py', line))
     assert named == files, '%s: its test command runs %s; the test files in tests/ are %s' % (name, named, files)
+
+
+# ---------- every page is in the lists of addresses written by hand ----------
+
+def opened_by_lighthouse():
+    with open(os.path.join(helpers.REPO, 'ci', 'lighthouserc.json'), encoding='utf-8') as f:
+        return {urlsplit(url).path.lstrip('/') for url in json.load(f)['ci']['collect']['url']}
+
+
+def opened_by_the_monitoring():
+    """The addresses in PAGES, in ci/monitor.py. The script checks the live site as soon as it is imported, so it is not: of its
+    statements, only those that make the list are run, the dictionary and the with that adds tests/published.txt to it."""
+    name = os.path.join(helpers.REPO, 'ci', 'monitor.py')
+    with open(name, encoding='utf-8') as f:
+        statements = ast.parse(f.read()).body
+    making = [s for s in statements if isinstance(s, (ast.Assign, ast.With)) and any(isinstance(n, ast.Name) and n.id == 'PAGES' for n in ast.walk(s))]
+    found = {'os': os, '__file__': name}  # nothing else: a statement that opened an address would have nothing to open it with
+    exec(compile(ast.Module(making, type_ignores=[]), name, 'exec'), found)  # noqa: S102 -- two statements of the repository's own script
+    return set(found['PAGES'])
+
+
+# Each list written by hand, and the pages it may leave out, with the reason. A new page goes in the lists, or here.
+LISTS = {
+    'ci/lighthouserc.json': (opened_by_lighthouse, {
+        '404.html': 'it asks not to be indexed, which lowers its SEO score; tests/test_a11y.py opens it with axe',
+    }),
+    'ci/monitor.py': (opened_by_the_monitoring, {
+        '404.html': 'it is checked in the answer to an address that does not exist, and not at its own',
+    }),
+}
+
+
+@pytest.mark.parametrize('name', list(LISTS))
+def test_no_page_is_missing_from_a_list_of_addresses(name):
+    """The lists are compared with PAGES, in tests/helpers.py. One article is enough for Lighthouse, since every article has the
+    same template: a new one, which the importer adds to tests/published.txt and to no list, does not fail here."""
+    opened, left_out = LISTS[name]
+    listed = opened()
+    expected = {page.removesuffix('index.html') for page in helpers.PAGES if page not in left_out}
+    articles_expected = {page.removesuffix('index.html') for page in helpers.ARTICLE_PAGES}
+    if name == 'ci/lighthouserc.json':
+        assert listed & articles_expected, '%s: it opens no article; one of %s is enough' % (name, sorted(articles_expected))
+        expected -= articles_expected
+    missing = sorted('/' + address for address in expected - listed)
+    assert not missing, '%s: pages of PAGES, in tests/helpers.py, that it does not open: %s; add them there, or to LISTS with the reason' % (name, missing)
 
 
 # ---------- the recipe of the fonts (ci/fonts.py) ----------

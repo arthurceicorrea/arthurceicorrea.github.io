@@ -34,7 +34,7 @@ make import  # bring the marked notes from Obsidian and open the pull request (s
 - Run `make build` before `make test`: the tests check the site already built in `_site/`.
 - To fix the formatting that `make lint` reports, run `ci/node_modules/.bin/prettier --write "src/css/**/*.css" "src/js/**/*.js"`.
 - Lighthouse runs only in the pipeline.
-- To compare two builds pixel by pixel, for example `main` and a branch, run `python ci/compare_screens.py OLD_SITE NEW_SITE CAPTURES`: it captures every page at 390 and 1440 px and fails if any capture differs.
+- To compare two builds pixel by pixel, for example `main` and a branch, run `python ci/compare_screens.py OLD_SITE NEW_SITE CAPTURES`: it captures the home page, the page of each language and the 404 page at 390 and 1440 px, and fails if any capture differs.
 - If your system has `python3` but no `python`, add `PYTHON=python3` to any command, for example `make build PYTHON=python3`.
 - The W3C validator needs Java 17 or later. If `java` on the `PATH` is older, give the path to a newer one: `make test JAVA=/path/to/java`.
 
