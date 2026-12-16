@@ -30,7 +30,7 @@ writes it:
 
 The header is read with PyYAML's safe loader, and the type of each field is checked, since YAML
 reads some values differently from what was meant: an unquoted no is false, 2026 is a number, a
-day in quotes is a text. A value of another type, an empty field, a YAML tag (!!str) and a field
+day in quotes is a text. A day that does not exist (2026-02-30), a value of another type, an empty field, a YAML tag (!!str) and a field
 written twice are refused, never repaired (ADR 16).
 
 A text between double quotes takes escapes, and YAML reads "\\x1b", "\\e" and "\\0" as control
@@ -46,12 +46,20 @@ text in quotes and drops the rest of the line, so title: The #1 mistake is read 
 title: C# and me is read whole. A comment that shares its line with anything else is refused, and
 the message says to put the text in quotes.
 
+A text without quotes may go on over the next lines, indented deeper than its field, and YAML drops
+one of those lines too if it starts with a #: title: The and, under it, "  #1 mistake" is read as
+The. Nothing tells that line from a comment indented as much, so both are refused, after a text or
+between a field and the text that starts under it. A comment on a line of its own is level with the
+name of the field, or with the - of the item of a list, as in the header above: YAML reads no line of
+a text there. One indented deeper is accepted where it cuts no text: under a text in quotes, a day or
+true, and above the first language of summary or the first item of tags.
+
 The file is in UTF-8, as Obsidian writes it: text_of() turns its bytes into text, and refuses any other
 encoding, with the line. ci/obsidian.py, which reads the same notes before they get here, calls it too.
 
 The build stops, with a message that names the file and the field, or the line of the file, if:
-the file is not in UTF-8; the header is missing or is not valid YAML; a comment shares its line with anything else; a
-required field is missing; a field is empty or of another type, or a text with a control
+the file is not in UTF-8; the header is missing or is not valid YAML; a comment shares its line with anything else, or is
+indented where a text may go on; a day does not exist; a required field is missing; a field is empty or of another type, or a text with a control
 character or half of one; one of those three is typed in it; the slug does not follow its rule; the
 kind is neither article nor research; the category is not in the language files; publish is not true; the date is in the future; or there is
 an unknown field.
@@ -152,14 +160,54 @@ def twice(node, where, seen):
             twice(item, where, seen)
 
 
+def existing(root, where):
+    """Refuses a value that YAML takes for a day and that is none, such as 2026-02-30, with the field it is in:
+    PyYAML stops there with a ValueError, which names neither the file nor the field."""
+    loader = yaml.SafeLoader('')
+    for key, value in root.value if isinstance(root, yaml.MappingNode) else []:
+        try:
+            loader.construct_object(value, deep=True)
+        except ValueError as error:
+            raise ArticleError('%s: %s has a value that does not exist (line %d of the file): %s; write a day of the calendar, without quotes, as in '
+                               '2026-08-24, or, if it is a text, put it in quotes' % (where, key.value, key.start_mark.line + 2, error)) from None
+
+
+def may_go_on(token):
+    """Whether a line under this value could be more of it: a text without quotes, or one over lines, after
+    | or >. YAML reads no text in true, in a number or in a day, so nothing is cut under one."""
+    if not isinstance(token, yaml.ScalarToken):
+        return False
+    return token.style in ('|', '>') or (token.plain and yaml.SafeLoader('').resolve(yaml.ScalarNode, token.value, (True, False)).endswith(':str'))
+
+
+def beside_texts(tokens):
+    """Where a line that starts with a # may be one that YAML dropped from a text: (from, to, column), for
+    what is between a text that may go on and what follows it, and between a field, or the - of an item,
+    and such a text when it starts on a line below. A line of the text is indented deeper than that
+    column, the one of the field or of the -; between brackets, where YAML counts no indentation, any
+    line may be one."""
+    found, column, brackets, last = [], 0, 0, None
+    for token in tokens:
+        if may_go_on(last) or (may_go_on(token) and token.plain and isinstance(last, (yaml.ValueToken, yaml.BlockEntryToken))):
+            found.append((last.end_mark.index, token.start_mark.index, -1 if brackets else column))
+        if isinstance(token, (yaml.KeyToken, yaml.BlockEntryToken)):
+            column = token.start_mark.column
+        brackets += isinstance(token, (yaml.FlowSequenceStartToken, yaml.FlowMappingStartToken))
+        brackets -= isinstance(token, (yaml.FlowSequenceEndToken, yaml.FlowMappingEndToken))
+        last = token
+    return found
+
+
 def comment(text, where):
     """Refuses a comment that shares its line with anything else: YAML drops it without a word, and a
     text with a space and a # in it is cut there. YAML gives no token for a comment, so one is found
     by what is left over: a # outside every text YAML read, the names of the fields and their values.
     A text over lines, after | or >, is counted from its second line, since the first may end in a
-    comment. A comment on a line of its own is allowed."""
-    texts = []
-    for token in yaml.scan(text, Loader=yaml.SafeLoader):
+    comment. A comment on a line of its own is allowed, but where it may be a line of a text
+    (beside_texts): there, YAML drops either without a word."""
+    texts, tokens = [], list(yaml.scan(text, Loader=yaml.SafeLoader))
+    beside = beside_texts(tokens)
+    for token in tokens:
         if isinstance(token, yaml.ScalarToken):
             start = token.start_mark.index
             if token.style in ('|', '>'):
@@ -172,12 +220,17 @@ def comment(text, where):
             raise ArticleError('%s: a comment on the same line as something else, in the header (line %d of the file): %s; YAML drops it, '
                                'so a text with a space and a # in it is cut there: put the text in quotes, as in title: "The #1 mistake", '
                                'or the comment on a line of its own' % (where, text.count('\n', 0, at) + 2, text[at:].split('\n')[0].rstrip()))
+        if not text[line:at].strip() and any(start <= at < end and at - line > column for start, end, column in beside):
+            raise ArticleError('%s: a line that starts with a #, where a text without quotes may go on, in the header (line %d of the file): %s; YAML '
+                               'drops it, so a text over lines is cut there: put the text in quotes, as in title: "The #1 mistake"; or, if it is a '
+                               'comment, write it above the field or the item, level with its name or its -'
+                               % (where, text.count('\n', 0, at) + 2, text[at:].split('\n')[0].rstrip()))
 
 
 def read_header(text, where):
     """The header as YAML reads it, with the safe loader: a table of fields. A line break that does not
-    look like one, a comment that shares its line, a YAML tag and a field written twice, which the
-    loader would take in silence, are refused. The header's first line is the file's second."""
+    look like one, a comment that shares its line or may be a line of a text, a YAML tag and a field written
+    twice, which the loader would take in silence, are refused; and so is a day that does not exist, at which it stops. The header's first line is the file's second."""
     found = BREAKS.search(text)
     if found:
         raise ArticleError('%s: a character that is not shown, U+%04X, in the header (line %d of the file); YAML ends a line there, or reads it as '
@@ -188,7 +241,9 @@ def read_header(text, where):
             if getattr(event, 'tag', None):
                 raise ArticleError('%s: YAML tag %s in the header (line %d of the file); the header takes no tags, only values'
                                    % (where, event.tag, event.start_mark.line + 2))
-        twice(yaml.compose(text, Loader=yaml.SafeLoader), where, set())
+        root = yaml.compose(text, Loader=yaml.SafeLoader)
+        twice(root, where, set())
+        existing(root, where)
         header = yaml.safe_load(text)
     except yaml.YAMLError as error:
         mark = getattr(error, 'problem_mark', None)

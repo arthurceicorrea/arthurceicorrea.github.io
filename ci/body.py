@@ -82,10 +82,11 @@ DASH = '—'
 PAINT = re.compile(r'<span class="[A-Za-z0-9 -]+">|</span>')
 # Markup the parser did not read, which would be published as it is written: what it is, its
 # pattern in a block's plain text, what to do about it in the body, and how its characters are
-# written where they are the text (as in REFUSED, in ci/obsidian_syntax.py).
+# written where they are the text (as in REFUSED, in ci/obsidian_syntax.py): with a backslash before
+# each bracket of a footnote, since in an alternative text a ] would close the text.
 LEFT = (
     ('a footnote that is cited and not defined', re.compile(r'\[\^[^\]\n]*\]'),
-     'define it on a line of its own, as [^1]: the note, with a label without spaces', '\\[^1]'),
+     'define it on a line of its own, as [^1]: the note, with a label without spaces', '\\[^1\\]'),
     ('an inline footnote that is not closed', re.compile(r'\^\['), 'close it, as in ^[the note]', '\\^['),
     ('a link or an image that could not be read', re.compile(r'\]\('),
      'look at its address (a space in it?) and at its text (a footnote, a marked passage or another link inside it?)', ']\\('),

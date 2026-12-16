@@ -15,8 +15,9 @@ rule, the kind is one of the two, the category is one of those written here, and
 the date is not in the future. And it checks that the build (ci/articles.py, with ci/header.py,
 ci/parser.py, ci/body.py, ci/images.py and ci/obsidian_syntax.py) refuses, with a message that names the file and
 the field, or the line of the file, each problem it must refuse: what YAML reads differently from
-what was meant (an unquoted no, a day in quotes, a tag, a table), a field written twice, a comment
-that shares its line, where YAML cuts a text at a space and a #, a control character, or half of a
+what was meant (an unquoted no, a day in quotes, a tag, a table), a day that does not exist, a field written twice, a comment
+that shares its line, where YAML cuts a text at a space and a #, a line that starts with a # where a text may
+go on, which YAML drops (and the comments on a line of their own that must pass, COMMENTS), a control character, or half of a
 character, written as an escape, a line break for YAML that is none in the file, two articles with one
 slug (ADR 17), more than two articles marked for the CV, a symbolic link among the articles, and a file
 name with an accent as a character of its own; in the body, a
@@ -38,7 +39,7 @@ quotation opening the text becomes the epigraph, with its source, and that the r
 number of words divided by 230, rounded up. And that each planted defect of ci/defects.py can still be planted:
 its texts occur exactly once in their files, and the tests that must catch it exist. And that each font
 file has its row, with its SHA-256, in the recipe of the fonts (ci/fonts.py). And that no page of PAGES, in tests/helpers.py,
-is missing from the addresses that Lighthouse (ci/lighthouserc.json) and the monitoring (ci/monitor.py) open.
+is missing from the addresses that Lighthouse (ci/lighthouserc.json), the monitoring (ci/monitor.py) and axe (tests/test_a11y.py) open.
 
 Usage: python -m pytest tests/test_content.py
 """
@@ -60,6 +61,7 @@ import pytest
 
 import helpers
 import pictures
+import test_a11y
 from conftest import FORGED
 
 sys.path.insert(0, os.path.join(helpers.REPO, 'ci'))
@@ -461,13 +463,52 @@ def test_build_reads_an_escape_that_is_no_control_character(tmp_path, written, t
 
 
 def test_build_accepts_a_comment_on_a_line_of_its_own_and_an_address_with_a_hash(tmp_path):
-    """A comment alone on its line cuts nothing, wherever it is: at the top, between two fields, indented in a table, last."""
+    """At the top, between two fields, in a table, under the last field. Where it is refused, since a text may go on there, is in REFUSED."""
     text = also('# updated: 2026-09-01\nlinkedin: https://www.linkedin.com/pulse/a-text#part').replace('---\ntitle', '---\n# at the top\ntitle')
     text = text.replace('summary:\n', 'summary:\n  # in the four languages\n').replace('publish: true\n', 'publish: true\n  # cv: true\n# the end\n')
     assert text.count('\n#') == 3 and text.count('\n  #') == 2, 'the header should have five comments: %s' % text
     found = load_one(tmp_path, text + 'Text.\n')[0]
     assert (found.title, found.summary, found.updated, found.cv, found.linkedin) == \
         ('A title', {'en': 'Summary.', 'pt': 'Resumo.', 'es': 'Resumen.', 'it': 'Riassunto.'}, None, False, 'https://www.linkedin.com/pulse/a-text#part')
+
+
+# A comment on a line of its own, which cuts no text: what is replaced in the header, and the same with the comment.
+COMMENTS = {
+    'between two fields': ('title: A title', 'title: A title\n# a comment'),
+    'between two languages of the summary': ('  pt: Resumo.', '  # in Portuguese\n  pt: Resumo.\n  # in Spanish'),
+    'between two languages of the summary, at the start of the line': ('  pt: Resumo.', '  pt: Resumo.\n# in Spanish'),
+    'above the first language of the summary': ('summary:', 'summary:\n    # in the four languages'),
+    'under the last language of the summary': ('  it: Riassunto.', '  it: Riassunto.\n  # fr: none'),
+    'before each item of a list': ('tags: [one, two]', 'tags:\n  # the first\n  - one\n  # the second\n  - two'),
+    'before an item of a list that is not indented': ('tags: [one, two]', 'tags:\n- one\n# the second\n- two'),
+    'before an item between brackets': ('tags: [one, two]', 'tags: [\n  # the first\n  one,\n  # the second\n  two]'),
+    'indented under a text in quotes': ('title: A title', 'title: "A title"\n  # a comment'),
+    'between a field and a text in quotes': ('title: A title', "title:\n  # a comment\n  'A title'"),
+    'indented under a day': ('date: 2026-08-24', 'date: 2026-08-24\n  # the day'),
+    'between a field and a day': ('date: 2026-08-24', 'date:\n  # the day\n  2026-08-24'),
+    'indented under true': ('publish: true', 'publish: true\n  # cv: true'),
+}
+
+
+@pytest.mark.parametrize('where', list(COMMENTS))
+def test_build_accepts_a_comment_on_a_line_of_its_own_where_no_text_goes_on(tmp_path, where):
+    """The header is read as it is without the comment."""
+    old, new = COMMENTS[where]
+    text = also('tags: [one, two]')
+    assert text.count(old) == 1 and '#' in new, where
+    found = load_one(tmp_path, text.replace(old, new) + 'Text.\n')[0]
+    assert (found.title, found.date, found.tags, found.summary, found.cv) == \
+        ('A title', datetime.date(2026, 8, 24), ['one', 'two'], {'en': 'Summary.', 'pt': 'Resumo.', 'es': 'Resumen.', 'it': 'Riassunto.'}, False)
+
+
+def test_message_about_a_line_that_yaml_drops_says_what_to_write(tmp_path):
+    """The text in quotes, over the same lines, is read whole; and the comment above its field, or its item, level with it, is accepted."""
+    assert refusal(tmp_path, header('title: A title', 'title: The\n  #1 mistake') + 'Text.\n').endswith(
+        'put the text in quotes, as in title: "The #1 mistake"; or, if it is a comment, write it above the field or the item, level with its name or its -')
+    assert load_one(tmp_path, header('title: A title', 'title: "The\n  #1 mistake"') + 'Text.\n')[0].title == 'The #1 mistake'
+    assert load_one(tmp_path, header('title: A title', '# a comment\ntitle: A title') + 'Text.\n')[0].title == 'A title'
+    assert load_one(tmp_path, header('pt: Resumo.', 'pt: "Resumo\n    #2."') + 'Text.\n')[0].summary['pt'] == 'Resumo #2.'
+    assert load_one(tmp_path, also('tags:\n  # the first\n  - "one\n    #two"\n  - three') + 'Text.\n')[0].tags == ['one #two', 'three']
 
 
 def test_address_comes_from_the_slug_field_not_the_file_name(tmp_path):
@@ -559,6 +600,40 @@ REFUSED = {
                                                    'in the header (line 2 of the file): # over lines; YAML drops it'),
     'the second line of a text cut at a space and a #': ('an-article.md', header('title: A title', 'title: The\n  first #1 mistake') + 'Text.\n',
                                                          'in the header (line 3 of the file): #1 mistake; YAML drops it'),
+    # a line that starts with a #, where a text without quotes may go on: YAML drops it, and nothing tells it from a comment indented as much
+    'a title whose second line starts with a #': (
+        'an-article.md', header('title: A title', 'title: The\n  #1 mistake') + 'Text.\n',
+        'where a text without quotes may go on, in the header (line 3 of the file): #1 mistake; YAML drops it'),
+    'a title whose second line, indented by one space, starts with a #': (
+        'an-article.md', header('title: A title', 'title: The\n #1 mistake') + 'Text.\n', 'may go on, in the header (line 3 of the file): #1 mistake; YAML drops it'),
+    'a title whose third line starts with a #': (
+        'an-article.md', header('title: A title', 'title: The\n  first\n  #1 mistake') + 'Text.\n', 'may go on, in the header (line 4 of the file): #1 mistake; YAML drops it'),
+    'a title with a # after a blank line': (
+        'an-article.md', header('title: A title', 'title: The\n\n  #1 mistake') + 'Text.\n', 'may go on, in the header (line 4 of the file): #1 mistake; YAML drops it'),
+    'a title that goes on after the line that starts with a #': (
+        'an-article.md', header('title: A title', 'title: The\n  #1 mistake\n  of mine') + 'Text.\n', 'may go on, in the header (line 3 of the file): #1 mistake; YAML drops it'),
+    'a comment indented under a title, which looks the same': (
+        'an-article.md', header('title: A title', 'title: A title\n  # a comment') + 'Text.\n', 'may go on, in the header (line 3 of the file): # a comment; YAML drops it'),
+    'a title after a >, and a # indented less than its text': (
+        'an-article.md', header('title: A title', 'title: >-\n    The\n  #1 mistake') + 'Text.\n', 'may go on, in the header (line 4 of the file): #1 mistake; YAML drops it'),
+    'a title under its field whose first line starts with a #': (
+        'an-article.md', header('title: A title', 'title:\n  #1 mistake\n  of mine') + 'Text.\n', 'may go on, in the header (line 3 of the file): #1 mistake; YAML drops it'),
+    'a summary whose second line starts with a #': (
+        'an-article.md', header('pt: Resumo.', 'pt: Resumo\n    #2.') + 'Text.\n', 'may go on, in the header (line 10 of the file): #2.; YAML drops it'),
+    'the last summary, whose second line starts with a #': (
+        'an-article.md', header('it: Riassunto.', 'it: Riassunto\n    #2.') + 'Text.\n', 'may go on, in the header (line 12 of the file): #2.; YAML drops it'),
+    'a summary under its language whose first line starts with a #': (
+        'an-article.md', header('pt: Resumo.', 'pt:\n    #2 resumo\n    do texto') + 'Text.\n', 'may go on, in the header (line 10 of the file): #2 resumo; YAML drops it'),
+    'a tag whose second line starts with a #': (
+        'an-article.md', also('tags:\n  - one\n    #two\n  - three') + 'Text.\n', 'may go on, in the header (line 7 of the file): #two; YAML drops it'),
+    'a tag whose second line starts with a #, in a list that is not indented': (
+        'an-article.md', also('tags:\n- one\n  #two\n- three') + 'Text.\n', 'may go on, in the header (line 7 of the file): #two; YAML drops it'),
+    'a tag under its - whose first line starts with a #': (
+        'an-article.md', also('tags:\n  -\n    #one\n    two') + 'Text.\n', 'may go on, in the header (line 7 of the file): #one; YAML drops it'),
+    'a tag between brackets whose second line starts with a #': (
+        'an-article.md', also('tags: [one\n#two\n  , three]') + 'Text.\n', 'may go on, in the header (line 6 of the file): #two; YAML drops it'),
+    'a comment after the last tag between brackets, which looks the same': (
+        'an-article.md', also('tags: [one, two\n  # the last\n  ]') + 'Text.\n', 'may go on, in the header (line 6 of the file): # the last; YAML drops it'),
     # a control character written as an escape, which YAML reads between double quotes: the body may not have one either
     'a control character written as an escape in the title': ('an-article.md', header('title: A title', 'title: "a\\x1bb"') + 'Text.\n',
                                                               'title has a control character, U+001B, written as an escape'),
@@ -595,6 +670,10 @@ REFUSED = {
     'a slug read as a number': ('an-article.md', header(slug='2026') + 'Text.\n', 'slug should be a text, and YAML read it as a number: 2026'),
     'date as text': ('an-article.md', header('date: 2026-08-24', 'date: "2026-08-24"'), 'date should be a day, and YAML read it as a text'),
     'a date with a time': ('an-article.md', header('date: 2026-08-24', 'date: 2026-08-24 10:00:00') + 'Text.\n', 'date should be a day, and YAML read it as a date with a time: 2026-08-24 10:00:00'),
+    'a day that does not exist': ('an-article.md', header('date: 2026-08-24', 'date: 2026-02-30') + 'Text.\n', 'date has a value that does not exist (line 4 of the file): '),
+    'a day of revision that does not exist': ('an-article.md', also('updated: 2026-09-31') + 'Text.\n', 'updated has a value that does not exist (line 5 of the file): '),
+    'a day that does not exist, where a text goes': (
+        'an-article.md', header('pt: Resumo.', 'pt: 2026-02-30') + 'Text.\n', 'summary has a value that does not exist (line 7 of the file): '),
     'a summary read as false': ('an-article.md', header('pt: Resumo.', 'pt: off') + 'Text.\n', 'summary.pt should be a text'),
     'summary not a table': ('an-article.md', GOOD_HEADER.split('summary:')[0] + 'summary: Summary.\npublish: true\n---\nText.\n',
                             'summary should be a table'),
@@ -1115,7 +1194,8 @@ def test_passage_in_brackets_before_a_footnote_is_no_reference_link(tmp_path):
     assert str(found.text).startswith('<p>He wrote [sic]<sup class="footnote-ref">'), found.text
 
 
-# Each mark of those, where it is refused; how its message says to write it; the text written so; and the text it publishes.
+# Each mark of those, and the two others that have brackets, where it is refused; how its message says to write it; and the text written so,
+# which publishes the mark. In an alternative text, a ] without a backslash would close the text.
 WRITTEN_AS_TEXT = {
     'two tildes': ('~~a~~', '\\~\\~', '\\~\\~a\\~\\~'),
     'a formula': ('$a$', '\\$', '\\$a\\$'),
@@ -1123,6 +1203,9 @@ WRITTEN_AS_TEXT = {
     'a table': ('|-|-|', '\\| for each bar', '\\|-\\|-\\|'),
     'a reference link': ('[a][b]', '\\[ and \\]', '\\[a\\]\\[b\\]'),
     'a definition': ('[a]: b', '\\[ and \\]', '\\[a\\]: b'),
+    'a footnote cited and not defined': ('A chart[^1]', '\\[^1\\]', 'A chart\\[^1\\]'),
+    'a link between notes that could not be read': ('[[a [b] c]]', '\\[ and \\]', '\\[\\[a \\[b\\] c\\]\\]'),
+    'a link between notes with one bracket too few': ('[[a] b]', '\\[ and \\]', '\\[\\[a\\] b\\]'),
 }
 
 
@@ -1905,6 +1988,12 @@ def opened_by_the_monitoring():
     return set(found['PAGES'])
 
 
+def opened_by_axe():
+    """The addresses in PAGES, in tests/test_a11y.py. The home page is there as ?lang=en: with another language, in ?lang= or in
+    the visitor's browser, it leads away to that language's page."""
+    return {'' if address == '?lang=en' else address for address in test_a11y.PAGES}
+
+
 # Each list written by hand, and the pages it may leave out, with the reason. A new page goes in the lists, or here.
 LISTS = {
     'ci/lighthouserc.json': (opened_by_lighthouse, {
@@ -1913,6 +2002,10 @@ LISTS = {
     'ci/monitor.py': (opened_by_the_monitoring, {
         '404.html': 'it is checked in the answer to an address that does not exist, and not at its own',
     }),
+    'tests/test_a11y.py': (opened_by_axe, dict.fromkeys(
+        ['en/articles/index.html', 'es/articulos/index.html', 'it/articoli/index.html'],
+        'the four lists of the articles have one template, and pt/artigos/ stands for them',
+    )),
 }
 
 
