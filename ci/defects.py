@@ -706,7 +706,7 @@ DEFECTS = [
            [('src/articles.html', '{{ e.kinds[p.kind] }}; {{ e.categories[p.category] }}', '{{ all_editions[1].kinds[p.kind] }}; {{ all_editions[1].categories[p.category] }}')],
            [FORGED + 'test_list_shows_the_kind_and_the_category_of_each_in_its_language'], build=False),
     defect('196', 'Labels that do not wrap: a list scrolls sideways on a phone',
-           [(STYLES, '    color: var(--muted);\n    font-style: italic;\n  }\n\n  .facts {', '    color: var(--muted);\n    font-style: italic;\n    white-space: nowrap;\n  }\n\n  .facts {')],
+           [(STYLES, '  .list .meta {\n    text-wrap: wrap;\n', '  .list .meta {\n    text-wrap: nowrap;\n')],
            [BROWSER + 'test_labels_cause_no_horizontal_scroll'], build=False),
     defect('197', 'The labels set as inscriptions, in spaced capitals of Cinzel',
            [(STYLES, '    color: var(--muted);\n    font-style: italic;\n  }\n\n  .facts {',
