@@ -428,13 +428,15 @@ def feed_body_problems(text, site, path):
     return body_link_problems(tags) + body_resource_problems(tags, '/' + path) + body_markup_problems(tags)
 
 
-def article_headers():
-    """The header of each article in src/articles/, by slug (the slug field, not the file's name), read
+ARTICLES = os.path.join(REPO, 'src', 'articles')
+
+
+def article_headers(folder=ARTICLES):
+    """The header of each article in src/articles/, or in another folder like it, by slug (the slug field, not the file's name), read
     here again, and not by the build: the YAML between the first two --- lines. A file whose header
     cannot be read, or has no slug, comes under the file's name, with what was read. The folder also
     holds the articles' images: only the .md files are read."""
     import yaml
-    folder = os.path.join(REPO, 'src', 'articles')
     found = {}
     for name in sorted(n for n in os.listdir(folder) if n.endswith('.md')):
         with open(os.path.join(folder, name), encoding='utf-8') as f:

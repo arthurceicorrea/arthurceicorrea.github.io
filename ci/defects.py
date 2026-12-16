@@ -13,8 +13,10 @@ what Obsidian was checked to render; 152 and 153 planted two refusals that the s
 rows 163 on are the size of an image, read from its file, and the look of the body; rows 188 to 190, the
 recipe of the fonts; rows 191 to 204, the labels of the kind and of the category, and the licence;
 rows 205 and 206, what the browser tests excuse when the home page leads away; row 207, the detector of
-phone numbers; rows 208 to 217, what an image's file may carry; and rows 218 to 220, the characters of the
-header and of a file's name that are not what they look like).
+phone numbers; rows 208 to 217, what an image's file may carry; rows 218 to 220, the characters of the
+header and of a file's name that are not what they look like; row 221, the encoding of an article; rows 222 and 223, the
+tests and this script themselves; and rows 224 on, the importer, whose row 258 is caught only where the system ignores
+case in the names of files, as Windows does).
 Each row is one small, deliberate defect: the edits that plant it (a file, a text that must occur in it
 exactly once, and what replaces it; or a file deleted), whether the site must be built before the tests
 run, and the tests that must catch it. For each row, in turn, this script makes a temporary git worktree
@@ -51,6 +53,7 @@ CONTENT = 'tests/test_content.py::'
 BROWSER = 'tests/test_browser.py::'
 A11Y = 'tests/test_a11y.py::'
 FORGED = 'tests/test_forged.py::'
+IMPORT = 'tests/test_obsidian.py::'
 PORTFOLIO_PROJECTS = STATIC + 'test_portfolio_shows_every_project_with_every_field'
 PHONE_TEST = STATIC + 'test_no_phone_number_in_published_file'
 ARTICLE = 'src/articles/built-like-a-production-system.md'
@@ -62,6 +65,7 @@ PARSER = 'ci/parser.py'
 OBSIDIAN = 'ci/obsidian_syntax.py'
 IMAGES = 'ci/images.py'
 DETECTOR = 'ci/personal_data.py'
+IMPORTER = 'ci/obsidian.py'
 STYLES = 'src/css/components.css'
 REFUSED_ARTICLE = CONTENT + 'test_build_refuses_a_bad_article'
 REFUSED_IMAGE = CONTENT + 'test_build_refuses_a_bad_image'
@@ -787,6 +791,156 @@ DEFECTS = [
     defect('220', 'A file name with an accent as a character of its own, which no link finds',
            [(ARTICLES, '        if name != composed:\n', '        if False:\n')],
            [CONTENT + 'test_build_refuses_a_file_name_with_an_accent_as_a_character_of_its_own'], build=False),
+    defect('221', 'An article in another encoding published with its accents changed',
+           [(HEADER, "data.decode('utf-8')", "data.decode('utf-8', 'replace')")],
+           [CONTENT + 'test_build_refuses_an_article_that_is_not_in_utf_8'], build=False),
+    defect('222', 'An image in src/articles/ counted as an article: the first note with one fails Validate',
+           [('tests/test_content.py', "sorted(name for name in os.listdir(folder) if name.endswith('.md'))\n    headers", 'sorted(os.listdir(folder))\n    headers')],
+           [CONTENT + 'test_every_article_file_has_a_header_with_its_slug'], build=False),
+    defect('223', "This script stopped by a character of a row's title, with its output in a file on Windows",
+           [('ci/defects.py', "        stream.reconfigure(encoding='utf-8', errors='backslashreplace')\n", '        pass\n')],
+           [CONTENT + 'test_planted_defects_are_reported_with_their_output_in_a_file'], build=False),
+    # the importer (ADR 17): what is read
+    defect('224', 'A note without publish: true imported',
+           [(IMPORTER, "                if marked(text_of(data, name).lstrip('\\ufeff'), name):\n", '                if True:\n')],
+           [IMPORT + 'test_note_without_publish_true_stays_out', IMPORT + 'test_nothing_of_a_private_note_leaves_the_machine'], build=False),
+    defect('225', 'A box that is not ticked, which Obsidian writes as an empty field, stopping the import',
+           [(IMPORTER, " for value in values(text, 'publish', where) if value not in (None, '')])", " for value in values(text, 'publish', where)])")],
+           [IMPORT + 'test_note_without_publish_true_stays_out'], build=False),
+    defect('226', 'publish: "true", a text, taken for a mark',
+           [(IMPORTER, "any([checked(value, 'publish', where, 'true or false') for", 'any([value for')],
+           [IMPORT + 'test_value_that_is_neither_true_nor_false_stops_the_import'], build=False),
+    defect('227', 'A note whose header YAML cannot read left out without a word',
+           [(IMPORTER, "        mark = getattr(error, 'problem_mark', None)\n", "        return []\n        mark = getattr(error, 'problem_mark', None)\n")],
+           [IMPORT + 'test_note_that_nothing_tells_whether_to_publish_stops_the_import'], build=False),
+    defect('228', 'A symbolic link in the publishing folder followed to a private note',
+           [(IMPORTER, '    return os.path.islink(path) or os.path.isjunction(path)\n', '    return os.path.isjunction(path)\n')],
+           [IMPORT + 'test_link_in_the_folder_is_refused_and_not_followed'], build=False),
+    defect('229', 'A junction in the publishing folder accepted',
+           [(IMPORTER, '    return os.path.islink(path) or os.path.isjunction(path)\n', '    return os.path.islink(path)\n')],
+           [IMPORT + 'test_link_in_the_folder_is_refused_and_not_followed'], build=False),
+    defect('230', 'A file that is still in the cloud read as if it were here',
+           [(IMPORTER, '    if attributes(path) & NOT_HERE:\n', '    if False:\n')],
+           [IMPORT + 'test_file_that_is_still_in_the_cloud_is_refused'], build=False),
+    defect('231', 'A file that another program holds stopping the import without its name',
+           [(IMPORTER, '    except PermissionError as error:\n', '    except ZeroDivisionError as error:\n')],
+           [IMPORT + 'test_file_that_another_program_holds_is_refused'], build=False),
+    defect('232', 'Half of a sync imported: the folder changed while it was read',
+           [(IMPORTER, '    if before is None or after != before:\n', '    if False:\n')],
+           [IMPORT + 'test_folder_that_changes_while_it_is_read_is_refused'], build=False),
+    defect('233', 'An image outside the publishing folder reported as a sync',
+           [(IMPORTER, '                if not before.get(name):', '                if False:')],
+           [IMPORT + 'test_image_that_is_not_in_the_folder_is_refused'], build=False),
+    # what is written in src/articles/
+    defect('234', 'A note written with other line breaks than its file',
+           [(IMPORTER, '            f.write(one.data)\n', '            f.write(one.text.encode())\n')],
+           [IMPORT + 'test_new_note_is_written_as_it_is_with_its_image_and_its_address'], build=False),
+    defect('235', 'A renamed note beside the file it had: two articles with one slug',
+           [(IMPORTER, '            os.remove(os.path.join(folder, old.name))', '            pass')],
+           [IMPORT + 'test_renamed_note_takes_the_place_of_the_file_with_its_slug'], build=False),
+    defect('236', 'An image that no article shows any more left behind: the build would refuse every revision that drops one',
+           [(IMPORTER, '        if IMAGE.fullmatch(name) and name not in shown:\n', '        if False:\n')],
+           [IMPORT + 'test_image_that_no_article_shows_any_more_is_removed'], build=False),
+    defect('237', 'The image of another article replaced by one with the same name',
+           [(IMPORTER, '        if shown and os.path.isfile(path)', '        if False and os.path.isfile(path)')],
+           [IMPORT + 'test_image_that_another_article_shows_is_not_replaced'], build=False),
+    defect('238', 'A published address that disappears, because the slug changed in the note',
+           [(IMPORTER, '        if taken and one.slug:\n', '        if False:\n')],
+           [IMPORT + 'test_published_address_does_not_disappear'], build=False),
+    defect('239', 'A new article without its line in tests/published.txt, which fails Validate',
+           [(IMPORTER, '    if new:\n', '    if False:\n')],
+           [IMPORT + 'test_new_note_is_written_as_it_is_with_its_image_and_its_address'], build=False),
+    # what stops the import before anything is shown
+    defect('240', 'A phone number in the name of a file not looked for',
+           [(IMPORTER, ' for name in [one.name for one in vault.notes] + list(vault.images)]', ' for name in []]')],
+           [IMPORT + 'test_phone_number_is_found_in_the_name_the_note_and_the_page'], build=False),
+    defect('241', 'A phone number in a part of a note that no page shows not looked for',
+           [(IMPORTER, '    texts += [(one.name, one.text) for one in vault.notes]\n', '')],
+           [IMPORT + 'test_phone_number_is_found_in_the_name_the_note_and_the_page', IMPORT + 'test_phone_number_stops_the_import'], build=False),
+    defect('242', 'A phone number that only the page has whole not looked for',
+           [(IMPORTER, "            if name.endswith(('.html', '.xml')):\n", '            if False:\n')],
+           [IMPORT + 'test_phone_number_is_found_in_the_name_the_note_and_the_page'], build=False),
+    defect('243', 'A fix made in the repository undone by the import without a word',
+           [(IMPORTER, ' if not is_import(history[i].subject)]', ' if False]')],
+           [IMPORT + 'test_change_that_only_the_repository_has_is_found',
+            IMPORT + 'test_fix_that_only_the_repository_has_stops_the_import_until_it_is_in_the_note'], build=False),
+    defect('244', 'A text that goes back to an earlier one refused, as if an import were a change made in the repository',
+           [(IMPORTER, ' if not is_import(history[i].subject)]', ']')],
+           [IMPORT + 'test_change_that_only_the_repository_has_is_found'], build=False),
+    defect('245', 'The import started without gh signed in, and stopped half done',
+           [(IMPORTER, "    if not shutil.which('gh') or gh(root, 'auth', 'status').returncode:\n", '    if False:\n')],
+           [IMPORT + 'test_gh_is_checked_before_anything_is_read'], build=False),
+    defect('246', "A commit with an address that is not GitHub's noreply one",
+           [(IMPORTER, '        if NOREPLY not in identity:\n', '        if False:\n')],
+           [IMPORT + 'test_commit_with_an_address_of_its_own_is_refused'], build=False),
+    defect('247', 'A folder that was never set reported as one that moved',
+           [(IMPORTER, '    if done.returncode or not folder:\n', '    if False:\n')],
+           [IMPORT + 'test_folder_that_is_not_the_publishing_folder_is_refused'], build=False),
+    defect('248', 'A publishing folder that is not there stopping the import with a traceback',
+           [(IMPORTER, '    if not os.path.isdir(folder):\n', '    if False:\n')],
+           [IMPORT + 'test_folder_that_is_not_the_publishing_folder_is_refused'], build=False),
+    defect('249', 'The whole vault taken for the publishing folder',
+           [(IMPORTER, "    if os.path.lexists(os.path.join(folder, '.obsidian')):\n", '    if False:\n')],
+           [IMPORT + 'test_folder_that_is_not_the_publishing_folder_is_refused'], build=False),
+    defect('250', 'A commit made by hand in the branch of the imports undone by the next one',
+           [(IMPORTER, '        if not is_import(subject):\n', '        if False:\n')],
+           [IMPORT + 'test_commit_that_the_importer_did_not_make_stops_the_next_import'], build=False),
+    defect('251', 'A note that the build refuses pushed all the same',
+           [(IMPORTER, '        build(folder)\n', '')],
+           [IMPORT + 'test_what_the_build_refuses_stops_the_import'], build=False),
+    defect('252', 'The notes checked by the build of the working folder, and not by the one of main',
+           [(IMPORTER, "os.path.join('ci', 'build.py'), '--no-cv']",
+             "os.path.join(ROOT, 'ci', 'build.py'), '--no-cv', '--articles', os.path.join(folder, ARTICLES), '--out', os.path.join(folder, '_site')]")],
+           [IMPORT + 'test_build_that_runs_is_mains'], build=False),
+    # what is shown, what is asked and what is sent
+    defect('253', 'The push made without asking',
+           [(IMPORTER, '    if not agreed():\n', '    if False:\n')],
+           [IMPORT + 'test_no_is_an_answer', IMPORT + 'test_command_runs_on_its_own_with_its_output_in_a_file'], build=False),
+    defect('254', 'Any answer that starts with y taken for a yes',
+           [(IMPORTER, ".strip() == 'yes'\n", ".strip().lower().startswith('y')\n")],
+           [IMPORT + 'test_only_yes_is_a_yes'], build=False),
+    defect('255', 'A yes that nobody typed accepted, from a script or a file',
+           [(IMPORTER, '    if not sys.stdin or not sys.stdin.isatty():\n', '    if not sys.stdin:\n')],
+           [IMPORT + 'test_without_a_keyboard_the_answer_is_no'], build=False),
+    defect('256', 'The question asked without showing the text',
+           [(IMPORTER, "    print('\\nThe difference from main:\\n\\n%s' % git(root, 'diff', '-M', base, tree))\n", '')],
+           [IMPORT + 'test_everything_is_shown_before_the_answer'], build=False),
+    defect('257', 'The question asked without the list of the files',
+           [(IMPORTER, "    print('The files, compared with main:\\n%s' % (listed(whole) or '  none'))\n", '')],
+           [IMPORT + 'test_everything_is_shown_before_the_answer'], build=False),
+    defect('258', 'A note renamed only in its capitals left in git under its old name',
+           [(IMPORTER, "        git(folder, 'rm', '-r', '--cached', '--quiet', ARTICLES)\n", '')],
+           [IMPORT + 'test_published_article_renamed_only_in_its_capitals_is_renamed_in_git'], build=False),
+    defect('259', 'The worktree of the import left behind',
+           [(IMPORTER, "        call(['git', 'worktree', 'remove', '--force', folder], root)\n", '')],
+           [IMPORT + 'test_no_is_an_answer'], build=False),
+    defect('260', 'A note taken back left in the pull request: the import made over the branch, and not over main',
+           [(IMPORTER, "'--quiet', folder, base)\n", "'--quiet', folder, base if call(['git', 'rev-parse', '--verify', '--quiet', TIP], root).returncode else TIP)\n")],
+           [IMPORT + 'test_another_import_is_one_more_commit_and_a_note_taken_back_leaves'], build=False),
+    defect('261', 'Another import forced over the one before it',
+           [(IMPORTER, '    parents = [tip or base]\n', '    parents = [base]\n'), (IMPORTER, "'%s:refs/heads/%s' % (commit", "'+%s:refs/heads/%s' % (commit")],
+           [IMPORT + 'test_another_import_is_one_more_commit_and_a_note_taken_back_leaves'], build=False),
+    defect('262', 'What main has and the branch does not shown as a change of the pull request',
+           [(IMPORTER, '        parents.append(base)\n', '        pass\n')],
+           [IMPORT + 'test_import_after_main_moved_on_brings_main_with_it'], build=False),
+    defect('263', 'The pull request of a fork, whose branch has the same name, taken for the one of the import',
+           [(IMPORTER, " if not pull['isCrossRepository']), None)", '), None)')],
+           [IMPORT + 'test_import_that_stopped_before_the_pull_request_is_finished_by_the_next'], build=False),
+    defect('264', 'A branch that was pushed left without its pull request',
+           [(IMPORTER, '        if tip and whole and not pull:', '        if False:')],
+           [IMPORT + 'test_import_that_stopped_before_the_pull_request_is_finished_by_the_next'], build=False),
+    defect('265', 'The pull request opened as ready, and not as a draft',
+           [(IMPORTER, "'create', '--draft', ", "'create', ")],
+           [IMPORT + 'test_import_opens_a_draft_with_main_and_the_notes'], build=False),
+    defect('266', 'The name of a note that stays out in the terminal',
+           [(IMPORTER, '                    found.out += 1\n', '                    found.out += 1\n                    print(name)\n')],
+           [IMPORT + 'test_nothing_of_a_private_note_leaves_the_machine'], build=False),
+    defect('267', 'The path of the publishing folder in the pull request',
+           [(IMPORTER, 'data=BODY.encode())', 'data=(BODY + publishing_folder(root)).encode())')],
+           [IMPORT + 'test_nothing_of_a_private_note_leaves_the_machine'], build=False),
+    defect('268', 'The importer stopped by a character of a note, with its output in a file on Windows',
+           [(IMPORTER, "        stream.reconfigure(encoding='utf-8', errors='backslashreplace')\n", '        pass\n')],
+           [IMPORT + 'test_command_runs_on_its_own_with_its_output_in_a_file'], build=False),
 ]
 
 
@@ -819,7 +973,7 @@ def plant(row, folder):
 
 def run(command, folder):
     return subprocess.run(command, cwd=folder, capture_output=True, text=True, encoding='utf-8', errors='replace',  # noqa: S603 -- fixed commands
-                          stdin=subprocess.DEVNULL)
+                          stdin=subprocess.DEVNULL, env={**os.environ, 'PYTHONUTF8': '1'})
 
 
 def worktree():
@@ -852,6 +1006,8 @@ def check(row, folder, build, tests):
 
 
 def main(argv):
+    for stream in (sys.stdout, sys.stderr):  # on Windows, a file takes the system's encoding, which lacks characters a row's title may have
+        stream.reconfigure(encoding='utf-8', errors='backslashreplace')
     rows = [row for row in DEFECTS if not argv or row.number in argv]
     if run(['git', 'status', '--porcelain'], ROOT).stdout.strip():
         print('Note: the working folder has changes that are not committed; the defects are planted on HEAD without them.\n')

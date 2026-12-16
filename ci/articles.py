@@ -34,7 +34,7 @@ from xml.sax.saxutils import escape, quoteattr
 from markupsafe import Markup
 
 from body import IMAGE, check_body, check_characters, epigraph, reading_minutes, title_of, words
-from header import ArticleError, check_header, read_header, split
+from header import ArticleError, check_header, read_header, split, text_of
 from parser import addresses, markdown
 
 CV_MAX = 2  # articles in the CV, at most
@@ -84,8 +84,8 @@ def load(folder, today, categories, base, back):
             raise ArticleError('%s: the name of the file has characters that look like one and are not (%s, where %s is expected), as some systems '
                                'write an accent; a link that names the note would not find it: rename the note, typing that letter again'
                                % (where, ' '.join('U+%04X' % ord(c) for c in name[at:at + 2]), 'U+%04X' % ord(composed[at])))
-        with open(os.path.join(folder, name), encoding='utf-8') as f:
-            text = f.read()
+        with open(os.path.join(folder, name), 'rb') as f:
+            text = text_of(f.read(), where)
         header_text, body, first = split(text, where)
         header = check_header(read_header(header_text, where), where, today, categories)
         slug = header.slug

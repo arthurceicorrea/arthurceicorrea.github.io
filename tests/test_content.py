@@ -47,6 +47,7 @@ import hashlib
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tomllib
 import xml.etree.ElementTree as ET
@@ -55,6 +56,7 @@ import pytest
 
 import helpers
 import pictures
+from conftest import FORGED
 
 sys.path.insert(0, os.path.join(helpers.REPO, 'ci'))
 import articles
@@ -324,12 +326,14 @@ DECIDED = {
 }
 
 
-def test_every_article_file_has_a_header_with_its_slug():
-    """helpers.article_headers() names an article by its slug; a file it could not read comes under the file's name."""
-    names = sorted(os.listdir(ARTICLES))
-    headers = helpers.article_headers()
+@pytest.mark.parametrize('folder', [ARTICLES, FORGED], ids=['src/articles', 'tests/forged/articles'])
+def test_every_article_file_has_a_header_with_its_slug(folder):
+    """helpers.article_headers() names an article by its slug; a file it could not read comes under the file's name. An image
+    beside the articles is none: the forged ones have some, whatever src/articles/ has today."""
+    names = sorted(name for name in os.listdir(folder) if name.endswith('.md'))
+    headers = helpers.article_headers(folder)
     assert len(headers) == len(names) and not set(headers) & set(names), \
-        'src/articles/: %d files and the headers %s; each file needs a YAML header with a slug of its own' % (len(names), sorted(headers))
+        '%s: %d articles and the headers %s; each needs a YAML header with a slug of its own' % (folder, len(names), sorted(headers))
 
 
 @pytest.mark.parametrize('slug', list(helpers.article_headers()))
@@ -477,6 +481,29 @@ def test_build_refuses_a_file_name_with_an_accent_as_a_character_of_its_own(tmp_
         load_one(tmp_path, GOOD_HEADER + 'Text.\n', apart)
     assert str(error.value).startswith('src/articles/%s: the name of the file has characters that look like one and are not '
                                        '(U+0065 U+0301, where U+00E9 is expected)' % apart), error.value
+
+
+@pytest.mark.parametrize('data, message', [
+    (GOOD_HEADER.replace('A title', 'Caf\xe9').encode('cp1252') + b'Text.\n', '(line 2 of the file, byte E9)'),
+    (GOOD_HEADER.encode() + 'One.\n\nCaf\xe9.\n'.encode('cp1252'), '(line 16 of the file, byte E9)'),
+    ((GOOD_HEADER + 'Text.\n').encode('utf-16'), '(line 1 of the file, byte FF)'),
+], ids=['the title in the encoding of Windows', 'the body in it', 'UTF-16'])
+def test_build_refuses_an_article_that_is_not_in_utf_8(tmp_path, data, message):
+    """With the file and the line, and not with a traceback. The importer reads the notes through the same function."""
+    (tmp_path / 'an-article.md').write_bytes(data)
+    with pytest.raises(articles.ArticleError) as error:
+        articles.load(str(tmp_path), TODAY, CATEGORIES, SITE, BACK)
+    assert str(error.value).startswith('src/articles/an-article.md: the file is not in UTF-8, in which Obsidian writes a note ' + message), error.value
+
+
+def test_build_reads_the_line_breaks_of_windows_as_any_other(tmp_path):
+    """The importer writes a note as it is, and git changes its line breaks only in the commit."""
+    text = GOOD_HEADER + 'One.\n\n```\na\nb\n```\n'
+    pages = []
+    for data in (text.encode(), text.replace('\n', '\r\n').encode(), text.replace('\n', '\r').encode()):
+        (tmp_path / 'an-article.md').write_bytes(data)
+        pages.append(str(articles.load(str(tmp_path), TODAY, CATEGORIES, SITE, BACK)[0].html))
+    assert pages[0] == pages[1] == pages[2] and '\r' not in pages[0], pages
 
 
 def test_build_refuses_two_articles_with_one_slug(tmp_path):
@@ -1829,7 +1856,6 @@ def test_detector_leaves_other_numbers_alone(text):
 def test_published_list_only_grows():
     """Every address in tests/published.txt on main is still in it: a published article is never removed, even with
     its line. The pipeline fetches main for this; on a machine, git fetch origin main brings it up to date."""
-    import subprocess
     try:
         on_main = subprocess.run(['git', 'show', 'origin/main:tests/published.txt'], cwd=helpers.REPO,  # noqa: S607 -- git, with fixed arguments
                                  stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding='utf-8', check=True).stdout
@@ -1893,3 +1919,18 @@ def test_planted_defect_can_still_be_planted(row):
         elif function and not re.search(r'^def %s\(' % re.escape(function), open(os.path.join(helpers.REPO, name), encoding='utf-8').read(), flags=re.M):
             problems.append('%s has no test %s' % (name, function))
     assert not problems, 'ci/defects.py, defect %s (%s): %s' % (row.number, row.title, '; '.join(problems))
+
+
+def test_planted_defects_are_reported_with_their_output_in_a_file(tmp_path):
+    """On Windows, a file takes the system's encoding, which lacks characters that a row's title has: here it is given one that
+    lacks them on every system. Every row is reported, with nothing planted and no test run: those are replaced."""
+    script = ('import sys; sys.path.insert(0, %r); import defects\n'
+              'defects.worktree, defects.remove, defects.plant = (lambda: "x"), (lambda folder: None), (lambda row, folder: None)\n'
+              'defects.check = lambda row, *given: ("failed", "a test") if row else ("passed", "all")\n'
+              'sys.exit(defects.main([]))' % os.path.join(helpers.REPO, 'ci'))
+    with open(tmp_path / 'output.txt', 'wb') as f:
+        done = subprocess.run([sys.executable, '-c', script], stdout=f, stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, cwd=helpers.REPO,  # noqa: S603 -- the script above
+                              env={**os.environ, 'PYTHONUTF8': '0', 'PYTHONIOENCODING': 'cp1252'})
+    said = (tmp_path / 'output.txt').read_text(encoding='utf-8')
+    assert done.returncode == 0 and '%d of %d defects caught.' % ((len(defects.DEFECTS),) * 2) in said, done.stderr.decode('utf-8', 'replace')
+    assert all(row.title in said for row in defects.DEFECTS)

@@ -10,7 +10,7 @@ VNU := ci/node_modules/vnu-jar/build/dist/vnu.jar
 BIN := ci/node_modules/.bin
 
 .DEFAULT_GOAL := build
-.PHONY: setup build lint test serve
+.PHONY: setup build lint test serve import
 
 # Installs the test and code-checking tools, in the exact versions of ci/requirements.txt
 # and ci/package-lock.json (npm ci installs exactly what is in the lockfile).
@@ -34,10 +34,15 @@ lint:
 # Validates the built site, in the pipeline's order: complete texts and static validation (pytest),
 # the W3C validator, the browser test (pytest) and accessibility (pytest). The tests are in tests/.
 test:
-	$(PYTHON) -m pytest tests/test_content.py tests/test_static.py tests/test_forged.py
+	$(PYTHON) -m pytest tests/test_content.py tests/test_static.py tests/test_forged.py tests/test_obsidian.py
 	$(JAVA) -jar $(VNU) --errors-only --format gnu --skip-non-html $(SITE)
 	$(PYTHON) -m pytest tests/test_browser.py
 	$(PYTHON) -m pytest tests/test_a11y.py
+
+# Brings the notes marked publish: true from Obsidian and, after a yes typed at the keyboard, opens the pull request.
+# It needs gh signed in and the publishing folder set, once: git config obsidian.folder "<the path of the folder>"
+import:
+	$(PYTHON) ci/obsidian.py
 
 # Serves the built site at http://localhost:8000/
 serve:
