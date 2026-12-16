@@ -1,7 +1,7 @@
 # 17. Articles and research written in Obsidian
 
 - Status: accepted
-- Date: 2026-12-11, revised 2026-12-15
+- Date: 2026-12-11, revised 2026-12-15 and 2026-12-16
 - Supersedes, in part: [ADR 11](0011-articles-in-markdown-in-english-built-by-the-same-script.md) (the TOML header, the file name as the address, and images refused)
 - Related: [ADR 12](0012-proportionality-nothing-heavier-without-a-concrete-trigger.md), [ADR 15](0015-english-throughout-the-repository.md), [ADR 16](0016-content-that-comes-from-outside.md)
 
@@ -34,13 +34,13 @@ Stage C of the [roadmap](../ROADMAP.md) has the owner publish from Obsidian with
 
 The subject, the length and the number of references do not decide. If the text still stands with the investigation taken out, it is an article.
 
-**The slug is a field, no longer the file name.** The file in the vault keeps its title as its name. The slug must be unique across the collection, articles and research alike, which share one address space, `/en/articles/<slug>/`; the build refuses two notes with the same slug ([ADR 16](0016-content-that-comes-from-outside.md)). A published slug still never changes, and `tests/published.txt` only grows. The two current articles keep their addresses: their slug is their current file name.
+**The slug is a field, no longer the file name.** The file in the vault keeps its title as its name. The name is written with each accent and its letter as one character (Unicode NFC): some systems write them as two, which look the same on the screen, and a link that names the note would not find the file; the build refuses such a name (revised on 2026-12-16). The slug must be unique across the collection, articles and research alike, which share one address space, `/en/articles/<slug>/`; the build refuses two notes with the same slug ([ADR 16](0016-content-that-comes-from-outside.md)). A published slug still never changes, and `tests/published.txt` only grows. The two current articles keep their addresses: their slug is their current file name.
 
 **The body is CommonMark, as before, with what research needs**, each piece from a pinned plugin or library, rendered by the build, with no JavaScript on the page:
 
 - footnotes, from the footnote plugin of mdit-py-plugins, already pinned;
 - code highlighted at build time, with classes styled in the site's CSS (no `style=` attribute, [ADR 2](0002-content-security-policy-in-a-meta-tag-with-self.md));
-- images, served by the site itself, with alternative text required; the build refuses an image without it, or one that is not in the repository ([ADR 4](0004-no-third-party-resources-and-no-analytics.md)). The build reads the image's width and height from the file, so that the text does not move while the image loads, and refuses a file whose size cannot be trusted: a damaged one, one whose content is not what its name says, and one stored turned, which the browser would turn back (revised on 2026-12-15);
+- images, served by the site itself, with alternative text required; the build refuses an image without it, or one that is not in the repository ([ADR 4](0004-no-third-party-resources-and-no-analytics.md)). The build reads the image's width and height from the file, so that the text does not move while the image loads, and refuses a file whose size cannot be trusted: a damaged one, one whose content is not what its name says, and one stored turned, which the browser would turn back (revised on 2026-12-15). It also refuses an image that carries anything not needed to show it (revised on 2026-12-16): its metadata (EXIF, XMP, texts, a date, a thumbnail), which can say where, when and with what it was made and would be published unseen; a block the build does not know; and bytes after the end of the image. What is accepted is a list, in `ci/images.py`: the image itself, its transparency, its colours, the colour profile among them, and its density. And it refuses an animated PNG or WebP, which would play with no way to stop it (WCAG 2.2.2);
 - links between notes, `[[note]]` and `[[note|text]]`, converted into links to the article with that note's slug. A link to a note that is not published is refused, since it would lead nowhere.
 
 **The rest of Obsidian's syntax is refused, with the file and the line**: embeds, callouts, highlights, comments, block references and tags written in the body. Refusing is safer than passing it through as text: a comment (`%%…%%`) is usually something its author meant to keep private.
@@ -62,7 +62,7 @@ The subject, the length and the number of references do not decide. If the text 
 ## Consequences
 
 - Writing is done in Obsidian; the repository receives files only from the importer, and a note stays private until its header says `publish: true`.
-- One package is added in stage C (PyYAML), and possibly one for highlighting, both pinned. The image processing that ADR 11 named as a reason to revisit the choice of a generator does not happen: images are copied as they are; the build checks their name, their alternative text and that the file is a whole PNG, JPEG or WebP, and reads its size, and it neither decodes nor changes them.
+- One package is added in stage C (PyYAML), and possibly one for highlighting, both pinned. The image processing that ADR 11 named as a reason to revisit the choice of a generator does not happen: images are copied as they are; the build checks their name, their alternative text and that the file is a whole, still PNG, JPEG or WebP with nothing in it but the image, and reads its size, and it neither decodes nor changes them: metadata is refused, and not taken out.
 - The two current articles are migrated to the YAML header in stage C, without changing address; the tests in `tests/published.txt` prove it.
 - A note that uses Obsidian syntax the site does not render is refused, and the owner rewrites that passage; the list of what is refused is in the importer and in the build, with a test for each.
 - Revisit this record when a text is to be translated (ADR 11's condition still holds), or when research needs a page of its own.

@@ -12,7 +12,9 @@ rows 143 to 151 are what Obsidian renders and the site does not, refused, and ro
 what Obsidian was checked to render; 152 and 153 planted two refusals that the same check took out;
 rows 163 on are the size of an image, read from its file, and the look of the body; rows 188 to 190, the
 recipe of the fonts; rows 191 to 204, the labels of the kind and of the category, and the licence;
-rows 205 and 206, what the browser tests excuse when the home page leads away).
+rows 205 and 206, what the browser tests excuse when the home page leads away; row 207, the detector of
+phone numbers; rows 208 to 217, what an image's file may carry; and rows 218 to 220, the characters of the
+header and of a file's name that are not what they look like).
 Each row is one small, deliberate defect: the edits that plant it (a file, a text that must occur in it
 exactly once, and what replaces it; or a file deleted), whether the site must be built before the tests
 run, and the tests that must catch it. For each row, in turn, this script makes a temporary git worktree
@@ -59,10 +61,12 @@ BODY = 'ci/body.py'
 PARSER = 'ci/parser.py'
 OBSIDIAN = 'ci/obsidian_syntax.py'
 IMAGES = 'ci/images.py'
+DETECTOR = 'ci/personal_data.py'
 STYLES = 'src/css/components.css'
 REFUSED_ARTICLE = CONTENT + 'test_build_refuses_a_bad_article'
 REFUSED_IMAGE = CONTENT + 'test_build_refuses_a_bad_image'
-REFUSED_FILE = CONTENT + 'test_build_refuses_an_image_whose_size_cannot_be_trusted'
+ACCEPTED_FILE = CONTENT + 'test_image_carries_the_width_and_the_height_of_its_file'
+REFUSED_FILE = CONTENT + 'test_build_refuses_an_image_whose_file_cannot_be_published'
 AS_WRITTEN = CONTENT + 'test_text_that_only_looks_like_what_obsidian_renders_is_published_as_written'
 PAGE_RULES = CONTENT + 'test_page_rules_accept_a_body_with_every_component'
 FEED_TEXTS = CONTENT + 'test_feed_carries_a_title_and_a_summary_with_markup_characters_as_written'
@@ -607,10 +611,10 @@ DEFECTS = [
            [(IMAGES, "        if struct.unpack_from('>I', data, at + 8 + length)[0] != zlib.crc32(name + content):\n", '        if False:\n')],
            [REFUSED_FILE], build=False),
     defect('164', 'A JPEG cut short accepted',
-           [(IMAGES, "    if data.find(b'\\xff\\xd9', at) < 0:\n", '    if False:\n')],
+           [(IMAGES, "                raise damaged('the JPEG has no end')\n", '                break\n')],
            [REFUSED_FILE], build=False),
     defect('165', 'A WebP with no image in it accepted',
-           [(IMAGES, "    if not pixels:\n        raise damaged('the WebP has no image in it')\n    return (*found, exif)\n", '    return (*(found or (1, 1)), exif)\n')],
+           [(IMAGES, "    if not pixels:\n        raise damaged('the WebP has no image in it')\n    return read(found, ", '    return read(found or (1, 1), ')],
            [REFUSED_FILE], build=False),
     defect('166', 'An image with no width or no height accepted',
            [(IMAGES, '    if not width or not height:\n', '    if False:\n')],
@@ -626,7 +630,7 @@ DEFECTS = [
            [PAGE_RULES]),
     defect('170', 'The width and the height of an image changed for one another',
            [(PARSER, ", *tokens[idx].meta['size'])", ", *reversed(tokens[idx].meta['size']))")],
-           [CONTENT + 'test_image_carries_the_width_and_the_height_of_its_file'], build=False),
+           [ACCEPTED_FILE], build=False),
     defect('171', 'An image alone in its paragraph taken for the first text, which loses its drop cap',
            [(PARSER, "state.tokens[i + 1].tag = 'figure'", "state.tokens[i + 1].tag = 'p'")],
            [CONTENT + 'test_paragraph_of_images_alone_is_a_figure'], build=False),
@@ -740,6 +744,49 @@ DEFECTS = [
     defect('206', 'A download cancelled by a home page that leads nowhere, excused',
            [('tests/test_browser.py', '        errors.extend(left_home)  #', '        pass  #')],
            [BROWSER + 'test_download_the_home_page_cancels_without_leading_away_is_an_error']),
+    defect('207', 'A detector of phone numbers that finds none',
+           [(DETECTOR, '8 <= digits <= 15', 'False')],
+           [CONTENT + 'test_detector_finds_the_phone_number'], build=False),
+    # what an image's file may carry: the image, and nothing that is published unseen
+    defect('208', 'An image published with its metadata: the place, the device, the date',
+           [(IMAGES, '    if image.extra:\n', '    if False:\n')],
+           [REFUSED_FILE], build=False),
+    defect('209', 'A PNG with a block nobody knows accepted: only the known metadata refused',
+           [(IMAGES, '        if name not in PNG_SHOWN:\n', '        if name in PNG_EXTRA:\n')],
+           [REFUSED_FILE], build=False),
+    defect('210', 'A JPEG with a block nobody knows accepted: only the known metadata refused',
+           [(IMAGES, ".get(marker, 'the block FF %02X' % marker)", '.get(marker)')],
+           [REFUSED_FILE], build=False),
+    defect('211', 'A WebP with a block nobody knows accepted: only the known metadata refused',
+           [(IMAGES, '        if name not in WEBP_SHOWN:\n', '        if name in WEBP_EXTRA:\n')],
+           [REFUSED_FILE], build=False),
+    defect('212', 'A video after the end of an image published with it',
+           [(IMAGES, ' if after > 0 else []', ' if False else []')],
+           [REFUSED_FILE], build=False),
+    defect('213', 'A comment after the first part of a progressive JPEG published: only the blocks before the image read',
+           [(IMAGES, '            at = following.start()\n', "            at = data.rindex(b'\\xff\\xd9')\n")],
+           [REFUSED_FILE], build=False),
+    defect('214', 'A thumbnail of a JPEG, which may show what was cropped, published',
+           [(IMAGES, " if content[:5] == b'JFIF\\0' and content[12:] == b'\\0\\0' else 'a thumbnail'\n", '\n')],
+           [REFUSED_FILE], build=False),
+    defect('215', 'A colour profile taken for metadata, so that the image is published in other colours',
+           [(IMAGES, "    if marker == 0xE2 and content.startswith(b'ICC_PROFILE\\0'):\n", '    if False:\n')],
+           [ACCEPTED_FILE], build=False),
+    defect('216', 'An animated PNG accepted, which plays with no way to stop it',
+           [(IMAGES, "        animated = animated or name == b'acTL'\n", ''), (IMAGES, "b'bKGD', b'pHYs'}", "b'bKGD', b'pHYs', b'acTL', b'fcTL', b'fdAT'}")],
+           [REFUSED_FILE], build=False),
+    defect('217', 'An animated WebP accepted, which plays with no way to stop it',
+           [(IMAGES, "        animated = animated or name in (b'ANIM', b'ANMF')\n", ''), (IMAGES, "b'ALPH', b'ICCP'}", "b'ALPH', b'ICCP', b'ANIM', b'ANMF'}")],
+           [REFUSED_FILE], build=False),
+    defect('218', 'Half of a character in the title, with which the build stops without saying where',
+           [(HEADER, '    if half:\n', '    if False:\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('219', 'A line break for YAML that is none in the file accepted: one line read as two fields',
+           [(HEADER, '    found = BREAKS.search(text)\n', '    found = None\n')],
+           [REFUSED_ARTICLE], build=False),
+    defect('220', 'A file name with an accent as a character of its own, which no link finds',
+           [(ARTICLES, '        if name != composed:\n', '        if False:\n')],
+           [CONTENT + 'test_build_refuses_a_file_name_with_an_accent_as_a_character_of_its_own'], build=False),
 ]
 
 

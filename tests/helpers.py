@@ -7,11 +7,15 @@ import functools
 import json
 import os
 import re
+import sys
 from html.parser import HTMLParser
 
 import pytest
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.append(os.path.join(REPO, 'ci'))
+# the personal-data detector (ADR 16), one for the tests and the importer; its samples are in tests/test_content.py
+from personal_data import phones  # noqa: E402, F401 -- ci/ is on the path above; the tests call helpers.phones
 ROOT = os.path.join(REPO, '_site')  # replaced by tests/conftest.py according to --site
 
 CODES = {'pt': 'pt-BR', 'en': 'en', 'es': 'es', 'it': 'it'}
@@ -79,28 +83,6 @@ LICENCE = ('This text, by Arthur Cei Corrêa, is licensed under Creative Commons
 # on the page, a link to the licence; in the feed, plain text with its address
 LICENCE_ON_THE_PAGE = LICENCE % ('<a href="%s" target="_blank" rel="noopener noreferrer">CC BY 4.0<span class="vh"> (opens in a new tab)</span></a>' % LICENCE_URL)
 LICENCE_IN_THE_FEED = LICENCE % ('CC BY 4.0, ' + LICENCE_URL)
-# Phone numbers (ADR 16): the shapes a number takes, each a candidate; phones() keeps those with as many
-# digits as a phone number has. Separators are spaces, dots or hyphens, also several in a row.
-SEP = r'[\s.\-]'
-PHONE = re.compile('|'.join([
-    r'(?i)\btel:',                                                        # a tel: link, whatever follows
-    r'\+\s?\d[\d\s().\-]{6,}\d',                                          # international: +55 11 91234 5678, +1 (415) 555-0100
-    r'\(\d{2}\)%s*\d{4,5}%s?\d{4}\b' % (SEP, SEP),                         # Brazil, area code in parentheses: (11) 3123-4567
-    r'\b\d{2}%s\d{4,5}%s\d{4}\b' % (SEP, SEP),                              # Brazil, area code without them: 11 91234-5678
-    r'\b9%s?\d{4}%s?\d{4}\b' % (SEP, SEP),                                   # Brazil, a mobile without the area code: 91234-5678
-]))
-
-
-def phones(text):
-    """The phone numbers in a text: each shape PHONE knows, with 8 to 15 digits (a tel: link always counts)."""
-    found = []
-    for match in PHONE.finditer(text):
-        digits = len(re.sub(r'\D', '', match.group(0)))
-        if match.group(0).lower().startswith('tel:') or 8 <= digits <= 15:
-            found.append(match.group(0))
-    return found
-
-
 # Security policy of every page: styles and scripts only from the site's own files.
 # Written here again, and not imported from the build, so the test does not agree with the build by construction.
 POLICY = ("default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self' data:; "

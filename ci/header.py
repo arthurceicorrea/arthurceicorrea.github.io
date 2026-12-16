@@ -35,6 +35,11 @@ written twice are refused, never repaired (ADR 16).
 
 A text between double quotes takes escapes, and YAML reads "\\x1b", "\\e" and "\\0" as control
 characters, which the body may not have either (CONTROL): a text of the header with one is refused.
+So is one with "\\ud800", which is half of a character (SURROGATE): no page can be written with it.
+
+YAML also ends a line at three characters that do not end one in the file, U+0085, U+2028 and U+2029
+(BREAKS), which come with text pasted from elsewhere: a title would lose what comes after one, or
+become two fields. They are refused wherever they are typed in the header, with the line of the file.
 
 A comment goes on a line of its own, as in the header above. YAML starts one at a # outside a
 text in quotes and drops the rest of the line, so title: The #1 mistake is read as The, while
@@ -44,8 +49,8 @@ the message says to put the text in quotes.
 The build stops, with a message that names the file and the field, or the line of the file, if:
 the header is missing or is not valid YAML; a comment shares its line with anything else; a
 required field is missing; a field is empty or of another type, or a text with a control
-character; the slug does not follow its rule; the kind is neither article nor research; the
-category is not in the language files; publish is not true; the date is in the future; or there is
+character or half of one; one of those three is typed in it; the slug does not follow its rule; the
+kind is neither article nor research; the category is not in the language files; publish is not true; the date is in the future; or there is
 an unknown field.
 
 ArticleError is defined here, in the module the others import, so that the header, the body
@@ -87,6 +92,13 @@ HOW = {'a text': 'put it in quotes (without them, YAML reads no, yes, on and off
 # header, one written as an escape in a text between double quotes ("\x1b", "\e", "\0"), which YAML
 # reads as the character.
 CONTROL = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ufffe\uffff]')
+# Half of a character: what UTF-16 writes in two halves, and what "\ud800" between double quotes puts in a
+# text of the header. YAML does not join the two, so "\ud83d\ude00" is two halves, and not an emoji. No
+# file in UTF-8 can have one, so it cannot be typed, and the page cannot be written with it.
+SURROGATE = re.compile(r'[\ud800-\udfff]')
+# The line breaks of YAML that the file does not count as lines: next line, line separator and
+# paragraph separator. Typed in the header, and not written as an escape.
+BREAKS = re.compile(r'[\x85\u2028\u2029]')
 # linkedin field: only LinkedIn articles (the prefix is also in ALLOWED_EXTERNAL, in tests/helpers.py)
 LINKEDIN = 'https://www.linkedin.com/pulse/'
 
@@ -149,9 +161,13 @@ def comment(text, where):
 
 
 def read_header(text, where):
-    """The header as YAML reads it, with the safe loader: a table of fields. A comment that shares
-    its line, a YAML tag and a field written twice, which the loader would take in silence, are
-    refused. The header's first line is the file's second."""
+    """The header as YAML reads it, with the safe loader: a table of fields. A line break that does not
+    look like one, a comment that shares its line, a YAML tag and a field written twice, which the
+    loader would take in silence, are refused. The header's first line is the file's second."""
+    found = BREAKS.search(text)
+    if found:
+        raise ArticleError('%s: a character that is not shown, U+%04X, in the header (line %d of the file); YAML ends a line there, or reads it as '
+                           'a space, so a text would be cut or changed: delete it' % (where, ord(found.group(0)), text.count('\n', 0, found.start()) + 2))
     try:
         comment(text, where)
         for event in yaml.parse(text, Loader=yaml.SafeLoader):
@@ -185,13 +201,17 @@ def read_as(value):
 
 def checked(value, label, where, expected, required=True):
     """A value of the type it must have (a name in TYPES). Refuses a text with a control character,
-    which an escape between double quotes puts there, before anything trims it; an empty value; and
+    or half of one, which an escape between double quotes puts there, before anything trims it; an empty value; and
     one that YAML read as another type: an unquoted no is false, 2026 is a number, a day in quotes
     is a text."""
     found = CONTROL.search(value) if isinstance(value, str) else None
     if found:
         raise ArticleError('%s: %s has a control character, U+%04X, written as an escape in a text between double quotes; it is not shown, '
                            'and it would break the feed: delete it' % (where, label, ord(found.group(0))))
+    half = SURROGATE.search(value) if isinstance(value, str) else None
+    if half:
+        raise ArticleError('%s: %s has half of a character, U+%04X, written as an escape in a text between double quotes; no page can be written '
+                           'with it: write the character itself' % (where, label, ord(half.group(0))))
     if value is None or (isinstance(value, str) and not value.strip()):
         raise ArticleError('%s: %s is empty; write its value%s' % (where, label, '' if required else ' or delete the line'))
     if type(value) is not TYPES[expected]:

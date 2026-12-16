@@ -45,7 +45,7 @@ The build is split into modules, one per responsibility (ADR 18): ci/content.py 
 parity, the addresses, the anchors and the labels of the kinds and of the categories), ci/articles.py (the collection of articles,
 their images and the feed), ci/header.py (the header of an article), ci/parser.py (the Markdown of
 its body, read and written in HTML), ci/body.py (the checks of the body, the title, the epigraph and
-the reading time), ci/images.py (the size of an image, and whether its file can be trusted),
+the reading time), ci/images.py (the size of an image, and whether its file may be published),
 ci/obsidian_syntax.py (the link between notes and the list of Obsidian's syntax
 that is refused), and this script, which still holds the rest and calls them in order. A part leaves
 this script when a stage changes it.
