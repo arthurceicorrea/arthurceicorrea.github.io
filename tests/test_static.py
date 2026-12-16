@@ -48,6 +48,7 @@ import os
 import re
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -1293,7 +1294,7 @@ def test_licence_is_the_last_thing_on_each_articles_page_and_on_no_other(name):
     no other page has it, nor a link to the licence in its frame."""
     p = page(name)
     written = re.findall(r'<p class="licence">(.*?)</p>', p.body, flags=re.S)
-    linked = [url for tag, a, line, url in p.links() if 'creativecommons.org' in url]
+    linked = [url for tag, a, line, url in p.links() if urlsplit(url).hostname in ('creativecommons.org', 'www.creativecommons.org')]
     if name not in ARTICLE_PAGES:
         assert not written and not linked, '%s: the licence is of the articles, and this page is not one: %s %s' % (name, written, linked)
         return
