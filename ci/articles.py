@@ -20,12 +20,15 @@ slug; if more than two articles have cv: true; if the folder has no article, sin
 shows the newest one; or if the folder holds anything that is neither an article nor an image (a
 folder included, whatever its name), or an image that no article shows; or if it holds a symbolic
 link, whatever it is named and wherever it points, since the build would follow it and publish a
-file that is not in the folder. What the header and the body refuse is in their modules.
+file that is not in the folder; or if the name of a note has a letter and its accent as two
+characters, which look like one, since a link that names the note would not find it. What the header
+and the body refuse is in their modules.
 """
 import datetime
 import os
 import shutil
 import types
+import unicodedata
 from xml.sax.saxutils import escape, quoteattr
 
 from markupsafe import Markup
@@ -75,6 +78,12 @@ def load(folder, today, categories, base, back):
                                'letters, digits and hyphens that end in .png, .jpg, .jpeg or .webp; and no folder' % where)
         if name in images:
             continue
+        composed = unicodedata.normalize('NFC', name)
+        if name != composed:
+            at = next(i for i, letter in enumerate(name) if composed[i:i + 1] != letter)
+            raise ArticleError('%s: the name of the file has characters that look like one and are not (%s, where %s is expected), as some systems '
+                               'write an accent; a link that names the note would not find it: rename the note, typing that letter again'
+                               % (where, ' '.join('U+%04X' % ord(c) for c in name[at:at + 2]), 'U+%04X' % ord(composed[at])))
         with open(os.path.join(folder, name), encoding='utf-8') as f:
             text = f.read()
         header_text, body, first = split(text, where)

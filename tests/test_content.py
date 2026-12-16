@@ -442,6 +442,7 @@ def test_build_reads_a_hash_in_the_header_where_yaml_reads_one(tmp_path, written
 @pytest.mark.parametrize('written, title', [
     ('title: "caf\\xe9 \\x41"', 'caf\xe9 A'), ('title: "a \\"b\\" c"', 'a "b" c'),  # an escape for a letter, and for the quotes
     ('title: "a\\tb"', 'a\tb'), ('title: "a\\_b"', 'a\xa0b'),  # for a tab, which the body may have, and for a no-break space
+    ('title: "\\U0001f600"', '\U0001f600'),  # for an emoji, whole
     ("title: 'a\\x1bb'", 'a\\x1bb'), ('title: a\\x1bb', 'a\\x1bb'),  # outside double quotes YAML reads no escape: the characters as written
 ])
 def test_build_reads_an_escape_that_is_no_control_character(tmp_path, written, title):
@@ -463,6 +464,17 @@ def test_address_comes_from_the_slug_field_not_the_file_name(tmp_path):
     """The file keeps the name it has in the vault, the note's title (ADR 17)."""
     found = load_one(tmp_path, GOOD_HEADER + 'Text.\n', 'A Note, With Its Title.md')
     assert [(a.slug, a.path) for a in found] == [('an-article', 'en/articles/an-article/')]
+
+
+def test_build_refuses_a_file_name_with_an_accent_as_a_character_of_its_own(tmp_path):
+    """As some systems write one: it looks the same, and a link that names the note, typed with é, would not find the file."""
+    composed, apart = 'Caf\u00e9.md', 'Cafe\u0301.md'
+    assert load_one(tmp_path, GOOD_HEADER + 'See [[Caf\u00e9]].\n', composed)
+    (tmp_path / composed).unlink()
+    with pytest.raises(articles.ArticleError) as error:
+        load_one(tmp_path, GOOD_HEADER + 'Text.\n', apart)
+    assert str(error.value).startswith('src/articles/%s: the name of the file has characters that look like one and are not '
+                                       '(U+0065 U+0301, where U+00E9 is expected)' % apart), error.value
 
 
 def test_build_refuses_two_articles_with_one_slug(tmp_path):
@@ -526,6 +538,19 @@ REFUSED = {
     'an escape in a tag': ('an-article.md', also('tags: [pipeline, "a\\x7fb"]') + 'Text.\n', 'tags[2] has a control character, U+007F, written as an escape'),
     'an escape in the linkedin address': ('an-article.md', also('linkedin: "https://www.linkedin.com/pulse/a-text\\x9f"') + 'Text.\n',
                                           'linkedin has a control character, U+009F, written as an escape'),
+    # half of a character, which the page could not be written with
+    'an escape for half of a character in the title': ('an-article.md', header('title: A title', 'title: "a\\ud800b"') + 'Text.\n',
+                                                       'title has half of a character, U+D800, written as an escape'),
+    'an emoji written as two halves in a summary': ('an-article.md', header('pt: Resumo.', 'pt: "\\ud83d\\ude00"') + 'Text.\n',
+                                                    'summary.pt has half of a character, U+D83D, written as an escape'),
+    'an escape for half of a character in a tag': ('an-article.md', also('tags: ["a\\udfff"]') + 'Text.\n', 'tags[1] has half of a character, U+DFFF, written as an escape'),
+    # a line break for YAML that is none in the file, typed as it is: a text would be changed, or two fields made of one line
+    'the next line character in a title in quotes': ('an-article.md', header('title: A title', 'title: "A\x85title"') + 'Text.\n',
+                                                     'a character that is not shown, U+0085, in the header (line 2 of the file)'),
+    'a line separator that makes two fields of one line': (
+        'an-article.md', header('title: A title\n', 'title: A title\u2028') + 'Text.\n', 'a character that is not shown, U+2028, in the header (line 2 of the file)'),
+    'a paragraph separator in a summary': ('an-article.md', header('it: Riassunto.', 'it: Rias\u2029sunto.') + 'Text.\n',
+                                           'a character that is not shown, U+2029, in the header (line 11 of the file)'),
     'an escape in the slug': ('an-article.md', header(slug='"an\\x08article"') + 'Text.\n', 'slug has a control character, U+0008, written as an escape'),
     'the escape \\e in the kind': ('an-article.md', header('kind: article', 'kind: "article\\e"') + 'Text.\n', 'kind has a control character, U+001B, written as an escape'),
     # what YAML reads differently from what was meant
@@ -1254,16 +1279,22 @@ def test_text_may_have_a_footnote_and_code_anywhere_but_at_its_opening(tmp_path)
         assert with_image(tmp_path, text + '\n\n![A](figure-one.png)\n\n[^1]: `code` in a note.\n')
 
 
+ADOBE = b'Adobe\0d\0\0\0\0\x01'  # the block that says how a JPEG's colours are written
+NEXT_PART = pictures.jpeg_block(0xC4, b'\x11\xff\xd9\x22') + pictures.jpeg_block(0xDA, b'\x01\x01\0\0\x3f\0') + b'\x12\xff\xd0\x34'
 SIZES = {
-    'a PNG': ('figure.png', pictures.png(300, 200)), 'a PNG with other metadata': ('figure.png', pictures.png(300, 200, pictures.exif(1))),
+    'a PNG': ('figure.png', pictures.png(300, 200)),
+    'a PNG with its density, its colours and a colour profile': ('figure.png', pictures.png(300, 200, blocks=b''.join(
+        pictures.png_block(name, bytes(9)) for name in (b'gAMA', b'cHRM', b'iCCP', b'cICP', b'sBIT', b'pHYs', b'bKGD', b'tRNS')))),
     'a JPEG': ('figure.jpg', pictures.jpeg(300, 200)), 'a JPEG named .jpeg': ('figure.jpeg', pictures.jpeg(300, 200)),
-    'a progressive JPEG': ('figure.jpg', pictures.jpeg(300, 200, marker=0xC2)), 'a JPEG with other metadata': ('figure.jpg', pictures.jpeg(300, 200, pictures.exif(1))),
-    'a JPEG with an orientation that means nothing': ('figure.jpg', pictures.jpeg(300, 200, pictures.exif(0))),
-    # a thumbnail inside the metadata has a size and an end of its own, and neither is the image's
-    'a JPEG with a thumbnail': ('figure.jpg', pictures.jpeg(300, 200, pictures.exif(1) + pictures.jpeg(16, 12))),
+    # in parts, with tables between them, where the bytes FF D9 are a table's and do not end the image
+    'a progressive JPEG': ('figure.jpg', pictures.jpeg(300, 200, marker=0xC2)[:-2] + NEXT_PART + b'\xff\xd9'),
+    'a JPEG with a colour profile': ('figure.jpg', pictures.jpeg(300, 200, blocks=pictures.jpeg_block(0xE2, b'ICC_PROFILE\0\x01\x01' + bytes(128)))),
+    'a JPEG with the colours of Adobe': ('figure.jpg', pictures.jpeg(300, 200, blocks=pictures.jpeg_block(0xEE, ADOBE))),
+    'a JPEG with the colours of Adobe, as Photoshop writes them': ('figure.jpg', pictures.jpeg(300, 200, blocks=pictures.jpeg_block(0xEE, ADOBE + bytes(20)))),
     'a JPEG with filling between its blocks': ('figure.jpg', pictures.jpeg(300, 200).replace(b'\xff\xc0', b'\xff\xff\xff\xc0', 1)),
     'a lossy WebP': ('figure.webp', pictures.webp(300, 200)), 'a lossless WebP': ('figure.webp', pictures.webp(300, 200, 'VP8L')),
-    'a WebP with more than the image': ('figure.webp', pictures.webp(300, 200, 'VP8X', pictures.exif(1))),
+    'a WebP with transparency and a colour profile': ('figure.webp', pictures.webp(
+        300, 200, 'VP8X', blocks=pictures.webp_block(b'ICCP', bytes(128)) + pictures.webp_block(b'ALPH', bytes(9)))),
 }
 
 
@@ -1278,6 +1309,7 @@ def test_image_carries_the_width_and_the_height_of_its_file(tmp_path, case):
 
 
 DAMAGED, TURNED = 'the file is damaged', 'it is stored turned, with an orientation in its metadata (EXIF %d)'
+ANIMATED, CARRIES = 'it is animated, and would play on its own, with no way to stop it', 'it carries more than the image: %s; nobody sees it on the page'
 # The file, and what the message must say of it. Every text has the image on line 15 of the file.
 FILES_REFUSED = {
     'a JPEG named as a PNG': ('figure.png', pictures.jpeg(40, 30), 'its name says it is a PNG, and its content is a JPEG'),
@@ -1313,11 +1345,36 @@ FILES_REFUSED = {
     'a JPEG stored mirrored, with the other order of bytes': ('figure.jpg', pictures.jpeg(40, 30, pictures.exif(2, '>')), TURNED % 2),
     'a WebP stored turned': ('figure.webp', pictures.webp(40, 30, 'VP8X', pictures.exif(3)), TURNED % 3),
     'a JPEG with metadata that cannot be read': ('figure.jpg', pictures.jpeg(40, 30, b'XX' + bytes(12)), 'its EXIF metadata cannot be read'),
+    'a progressive JPEG cut short in its second part': ('figure.jpg', pictures.jpeg(40, 30, marker=0xC2)[:-2] + NEXT_PART, 'the JPEG has no end'),
+    # an image that plays on its own (WCAG 2.2.2)
+    'an animated PNG': ('figure.png', pictures.png(40, 30, blocks=pictures.png_block(b'acTL', bytes(8)) + pictures.png_block(b'fcTL', bytes(26))), ANIMATED),
+    'an animated WebP': ('figure.webp', pictures.webp(40, 30, 'VP8X', blocks=pictures.webp_block(b'ANIM', bytes(6)) + pictures.webp_block(b'ANMF', bytes(24))), ANIMATED),
+    # what would be published with the file, unseen: it may say where, when and with what the image was made
+    'a PNG with EXIF': ('figure.png', pictures.png(40, 30, pictures.exif(1)), CARRIES % 'EXIF'),
+    'a PNG with texts and a date': ('figure.png', pictures.png(40, 30, blocks=pictures.png_block(b'tEXt', b'Author\0Someone') + pictures.png_block(
+        b'iTXt', b'XML:com.adobe.xmp\0\0\0\0\0<x/>') + pictures.png_block(b'zTXt', b'Comment\0\0x') + pictures.png_block(b'tIME', bytes(7))), CARRIES % 'a text, a date'),
+    'a PNG with a block nobody knows': ('figure.png', pictures.png(40, 30, blocks=pictures.png_block(b'caBX', b'jumb')), CARRIES % 'the block caBX'),
+    'a JPEG with EXIF': ('figure.jpg', pictures.jpeg(40, 30, pictures.exif(1)), CARRIES % 'EXIF'),
+    'a JPEG with an orientation that means nothing': ('figure.jpg', pictures.jpeg(40, 30, pictures.exif(0)), CARRIES % 'EXIF'),
+    'a JPEG with XMP, IPTC and a comment': ('figure.jpg', pictures.jpeg(40, 30, blocks=pictures.jpeg_block(0xE1, b'http://ns.adobe.com/xap/1.0/\0<x/>') + pictures.jpeg_block(
+        0xED, b'Photoshop 3.0\0') + pictures.jpeg_block(0xFE, b'made by someone')), CARRIES % 'XMP, IPTC, a comment'),
+    'a JPEG with a thumbnail outside its EXIF': (
+        'figure.jpg', pictures.jpeg(40, 30).replace(b'\x01\0\x01\0\0\xff', b'\x01\0\x01\x01\x01\xff', 1), CARRIES % 'a thumbnail'),
+    'a JPEG with a block nobody knows': ('figure.jpg', pictures.jpeg(40, 30, blocks=pictures.jpeg_block(0xE2, b'MPF\0' + bytes(8))), CARRIES % 'the block FF E2'),
+    'a JPEG with a comment after the first part of the image': (
+        'figure.jpg', pictures.jpeg(40, 30, marker=0xC2)[:-2] + pictures.jpeg_block(0xFE, b'made by someone') + NEXT_PART + b'\xff\xd9', CARRIES % 'a comment'),
+    'a WebP with EXIF': ('figure.webp', pictures.webp(40, 30, 'VP8X', pictures.exif(1)), CARRIES % 'EXIF'),
+    'a WebP with XMP': ('figure.webp', pictures.webp(40, 30, 'VP8X', blocks=pictures.webp_block(b'XMP ', b'<x/>')), CARRIES % 'XMP'),
+    'a WebP with a block nobody knows': ('figure.webp', pictures.webp(40, 30, 'VP8X', blocks=pictures.webp_block(b'C2PA', b'jumb')), CARRIES % 'the block C2PA'),
+    # after its end, where a phone keeps a video and a program may have left what was cropped
+    'a PNG with another image after its end': ('figure.png', pictures.png(40, 30) + bytes(70), CARRIES % '70 bytes after the end of the image'),
+    'a JPEG with a video after its end': ('figure.jpg', pictures.jpeg(40, 30) + b'\0\0\0\x18ftypmp42', CARRIES % '12 bytes after the end of the image'),
+    'a WebP with something after its end': ('figure.webp', pictures.webp(40, 30) + b'x', CARRIES % '1 bytes after the end of the image'),
 }
 
 
 @pytest.mark.parametrize('case', list(FILES_REFUSED))
-def test_build_refuses_an_image_whose_size_cannot_be_trusted(tmp_path, case):
+def test_build_refuses_an_image_whose_file_cannot_be_published(tmp_path, case):
     """The message names the article's file, the image, the line and what is wrong with the image's file (ci/images.py)."""
     name, content, message = FILES_REFUSED[case]
     (tmp_path / name).write_bytes(content)
