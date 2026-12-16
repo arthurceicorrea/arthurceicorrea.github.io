@@ -2,7 +2,7 @@
 
 A phone number never goes in this site (CLAUDE.md), and a text that comes from outside may carry one. The
 tests run the detector on every file of the built site, the CVs included (tests/test_static.py), and
-the importer of stage C (docs/ROADMAP.md) is to run it on what it copies, before anything leaves the machine.
+the importer (ci/obsidian.py) runs it on what it copies, before anything leaves the machine.
 
 It knows the formats in use in Brazil, the international format and tel: links. It is a net, not
 proof: it catches the formats it knows, and it may take another number for a phone number. The fix is

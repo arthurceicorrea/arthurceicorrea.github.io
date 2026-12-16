@@ -338,7 +338,7 @@ def said(done):
 
 
 def git(root, *args, data=b'', raw=False):
-    done = call(['git', '-c', 'core.quotepath=false', *args], root, data)
+    done = call(['git', '-c', 'core.quotepath=false', '-c', 'color.ui=never', *args], root, data)
     if done.returncode:
         raise Refused('git %s stopped: %s' % (args[0], said(done)))
     return done.stdout if raw else done.stdout.decode('utf-8', 'replace')
