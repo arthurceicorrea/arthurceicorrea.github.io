@@ -1,7 +1,8 @@
 """Obsidian's own syntax in a note: the link between notes, which becomes a link, and the rest, which is refused.
 
-Used by ci/parser.py and ci/body.py. The importer (ADR 17) is to use this same module, so that what
-it refuses and what the build refuses are one list, kept here as code.
+Used by ci/parser.py and ci/body.py. The importer, ci/obsidian.py (ADR 17), does not import it: it runs
+the build of main on the notes, which does, so that the syntax that stops an import and the syntax that
+the build refuses are one list, kept here as code.
 
 The articles are written in Obsidian, whose Markdown has marks that CommonMark does not have. One
 is converted: a link between notes, [[note]] or [[note|text]], becomes a link to the article whose
