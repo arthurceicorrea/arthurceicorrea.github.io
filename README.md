@@ -79,6 +79,7 @@ ci/                     build and pipeline tools
   images.py             reads the width and the height of an article's image from its file, and refuses a damaged one (used by body.py)
   obsidian_syntax.py    Obsidian's own syntax: the link between notes, and the list of what is refused (used by parser.py and body.py)
   obsidian.py           the importer: brings the marked notes from Obsidian and opens the pull request (make import)
+  personal_data.py      the detector of phone numbers (used by obsidian.py and the tests)
   monitor.py            checks the live site (after each deploy and weekly)
   compare_screens.py    compares two builds pixel by pixel
   defects.py            plants each defect of its table alone, to see the tests catch it (run by hand; tests/test_content.py checks that each can still be planted)
