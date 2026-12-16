@@ -16,12 +16,14 @@ the date is not in the future. And it checks that the build (ci/articles.py, wit
 ci/parser.py, ci/body.py, ci/images.py and ci/obsidian_syntax.py) refuses, with a message that names the file and
 the field, or the line of the file, each problem it must refuse: what YAML reads differently from
 what was meant (an unquoted no, a day in quotes, a tag, a table), a field written twice, a comment
-that shares its line, where YAML cuts a text at a space and a #, a control character written as
-an escape, two articles with one slug (ADR 17), more than two articles marked for the CV, and a
-symbolic link among the articles; in the body, a
+that shares its line, where YAML cuts a text at a space and a #, a control character, or half of a
+character, written as an escape, a line break for YAML that is none in the file, two articles with one
+slug (ADR 17), more than two articles marked for the CV, a symbolic link among the articles, and a file
+name with an accent as a character of its own; in the body, a
 footnote that would be dropped or changed, a block of code in a language Pygments does not know, an
 image without alternative text, or that is not a file beside the note, or whose file is damaged, is
-not what its name says or is stored turned (FILES_REFUSED), a text that opens with what cannot be a
+not what its name says, is animated, is stored turned or carries more than the image, its metadata
+among it (FILES_REFUSED), a text that opens with what cannot be a
 drop cap, a link to a note that is not published, and the rest of Obsidian's syntax (REFUSED,
 IMAGES_REFUSED), with a table of texts that look like that syntax and must pass (TEXT_NOT_SYNTAX), and
 one of the characters after which a # is no tag for Obsidian, each tried both ways: the # after it

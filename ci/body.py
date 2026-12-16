@@ -26,7 +26,8 @@ must be the code as written.
 The build stops, with a message that names the file and the line of the file, if the body has a
 level-1 heading (the title comes from the header), a link that is not https, an image that is not
 a file beside the note, or without alternative text, or with a title or with markup in that text,
-or whose file is damaged, is not what its name says or is stored turned,
+or whose file is damaged, is not what its name says, is animated, is stored turned or carries more
+than the image (metadata among it),
 a passage or a link between notes followed by braces that are not exactly {lang=…}, or a block of
 code in a language Pygments does not know, or with more than the language after its ```. And if
 it has what would be published differently from what was written, or not at all (ADR 16): a
