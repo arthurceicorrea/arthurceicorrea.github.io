@@ -12,6 +12,8 @@ Serves the site's folder locally and checks:
 - the language switcher, which leads from one page to another;
 - the choice of language by country (simulated time zone): the home page leads to the language's
   page, and the 404 page shows the edition;
+- the home page that leads away before it has all arrived, served slowly: what is cancelled then is no
+  error, and what is cancelled without leading away is one;
 - the back-to-top button, the current section in the table of contents, copying the e-mail and the
   project details;
 - the Gratiarum actio page (/pt/gratiarum-actio/ and the other three), on a phone and on a wide
@@ -58,13 +60,17 @@ by one, what was read from it. The scenario appears in brackets in the test's na
 
 Usage: make build && python -m pytest tests/test_browser.py
 """
+import contextlib
+import os
+import time
 import unicodedata
 from urllib.parse import urlparse
 
 import pytest
 
+import helpers
 import pictures
-from conftest import build_site, serving
+from conftest import Quiet, build_site, serving
 from helpers import ARTICLE_LISTS, CODES, GRATIARUM, PRIVACY, published
 
 STATE = """() => ({
@@ -101,16 +107,21 @@ def open_page(browser, site_url, path, errors=None, **options):
     options.setdefault('locale', 'en-US')
     ctx = browser.new_context(**options)
     page = ctx.new_page()
-    # Downloads the home page started and cancelled when it took the visitor to the page in their language
-    # (net::ERR_ABORTED) are not errors: the next page downloads what it needs. Any other failure is.
+    # What is cancelled (net::ERR_ABORTED) when the home page takes the visitor to the page in their language is
+    # not an error: the downloads it started, since the next page downloads what it needs, and the home page
+    # itself, when it leads away before it has all arrived. Any other failure is.
     left_home = []
+
+    def cancelled_by_the_home_page(r):
+        home = urlparse(started.get(r, '')).path == '/' or (r.is_navigation_request() and urlparse(r.url).path == '/')
+        return r.failure == 'net::ERR_ABORTED' and home
+
     if errors is not None:
         started = {}
         page.on('request', lambda r: started.__setitem__(r, page.main_frame.url))
         page.on('console', lambda m: errors.append(m.text) if m.type in ('error', 'warning') else None)
         page.on('pageerror', lambda e: errors.append(str(e)))
-        page.on('requestfailed', lambda r: (left_home if r.failure == 'net::ERR_ABORTED' and urlparse(started.get(r, '')).path == '/'
-                                            else errors).append('failed: ' + r.url))
+        page.on('requestfailed', lambda r: (left_home if cancelled_by_the_home_page(r) else errors).append('failed: ' + r.url))
     page.goto(site_url + path)
     page.wait_for_load_state('networkidle')
     if errors is not None and urlparse(page.url).path == '/':
@@ -865,6 +876,74 @@ def test_article_trail_home_leads_to_the_visitors_home_page(once, browser, site_
 def test_console_has_no_errors_along_the_articles(once, browser, site_url):
     steps, errors = once(article_tour, browser, site_url)
     assert not errors, 'console errors along the way through the articles: %s' % errors[:3]
+
+
+# ---------- the home page that leads away before it has all arrived ----------
+
+# A download that the home page starts and cancels, without leading away.
+CANCEL = b"""var c = new AbortController();
+fetch("/slow", { signal: c.signal }).catch(function () {});
+setTimeout(function () { c.abort(); }, 200);"""
+
+
+class SlowHome(Quiet):
+    """Serves the site, and the home page in two parts: the head, with the script that chooses the language, and,
+    seconds later, the rest. With ?cancel, it comes whole, with the script CANCEL."""
+
+    def do_GET(self):
+        address = urlparse(self.path)
+        if address.path == '/cancel.js':
+            self.answer(CANCEL, b'', 'text/javascript')
+        elif address.path == '/slow':
+            self.answer(b'-', b'-', 'text/plain')
+        elif address.path == '/':
+            with open(os.path.join(self.directory, 'index.html'), 'rb') as f:
+                head, rest = f.read().split(b'</head>', 1)
+            if 'cancel' in address.query:
+                head, rest = head + b'<script src="/cancel.js"></script></head>' + rest, b''
+            else:
+                head += b'</head>'
+            self.answer(head, rest, 'text/html; charset=utf-8')
+        else:
+            super().do_GET()
+
+    def answer(self, first, rest, kind):
+        self.send_response(200)
+        self.send_header('Content-Type', kind)
+        self.send_header('Content-Length', str(len(first + rest)))
+        self.end_headers()
+        self.wfile.write(first)
+        if rest:
+            self.wfile.flush()
+            time.sleep(5)
+            with contextlib.suppress(OSError):  # the browser no longer wants the rest
+                self.wfile.write(rest)
+
+
+@pytest.fixture(scope='module')
+def slow_url():
+    helpers.require_site()
+    with serving(helpers.ROOT, SlowHome) as address:
+        yield address
+
+
+def test_home_page_that_leads_away_before_it_has_all_arrived_is_no_error(browser, slow_url):
+    """Through the trail of an article, and opened directly: the rest of the home page is cancelled, as it should
+    be, and the visitor is in the page in their language."""
+    steps, errors = article_tour(browser, slow_url)
+    assert steps['trail_home']['path'] == '/pt/' and not errors, 'through the trail: at %s, with %s' % (steps['trail_home']['path'], errors)
+    ctx, page = open_page(browser, slow_url, '', errors, locale='pt-BR')
+    path = urlparse(page.url).path
+    ctx.close()
+    assert path == '/pt/' and not errors, 'opened directly: at %s, with %s' % (path, errors)
+
+
+def test_download_the_home_page_cancels_without_leading_away_is_an_error(browser, slow_url):
+    errors = []
+    ctx, page = open_page(browser, slow_url, '?lang=en&cancel', errors)
+    path = urlparse(page.url).path
+    ctx.close()
+    assert path == '/' and errors == ['failed: %sslow' % slow_url], 'at %s, with %s' % (path, errors)
 
 
 # The old anchor of the articles section (singular, until stage 13): the link leads to the top, without error.

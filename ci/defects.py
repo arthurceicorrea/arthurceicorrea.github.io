@@ -11,7 +11,8 @@ collection; rows 141 and 142 keep the # that Obsidian reads as no tag to the cha
 rows 143 to 151 are what Obsidian renders and the site does not, refused, and rows 154 to 162 keep that to
 what Obsidian was checked to render; 152 and 153 planted two refusals that the same check took out;
 rows 163 on are the size of an image, read from its file, and the look of the body; rows 188 to 190, the
-recipe of the fonts; rows 191 to 204, the labels of the kind and of the category, and the licence).
+recipe of the fonts; rows 191 to 204, the labels of the kind and of the category, and the licence;
+rows 205 and 206, what the browser tests excuse when the home page leads away).
 Each row is one small, deliberate defect: the edits that plant it (a file, a text that must occur in it
 exactly once, and what replaces it; or a file deleted), whether the site must be built before the tests
 run, and the tests that must catch it. For each row, in turn, this script makes a temporary git worktree
@@ -733,6 +734,12 @@ DEFECTS = [
     defect('204', 'A date beside the labels split between two lines on a phone',
            [(STYLES, '  .list .meta time {\n    white-space: nowrap;\n', '  .list .meta time {\n    white-space: normal;\n')],
            [BROWSER + 'test_no_date_beside_a_label_is_split_between_two_lines'], build=False),
+    defect('205', 'The home page cancelled by its own redirect taken for an error: the tests would fail at random',
+           [('tests/test_browser.py', " or (r.is_navigation_request() and urlparse(r.url).path == '/')\n", '\n')],
+           [BROWSER + 'test_home_page_that_leads_away_before_it_has_all_arrived_is_no_error']),
+    defect('206', 'A download cancelled by a home page that leads nowhere, excused',
+           [('tests/test_browser.py', '        errors.extend(left_home)  #', '        pass  #')],
+           [BROWSER + 'test_download_the_home_page_cancels_without_leading_away_is_an_error']),
 ]
 
 
