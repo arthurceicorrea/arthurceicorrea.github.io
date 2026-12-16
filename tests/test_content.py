@@ -319,7 +319,7 @@ ARTICLES = os.path.join(helpers.REPO, 'src', 'articles')
 # the slug rule, written here again: lowercase letters without accents and digits, a hyphen between the words
 SLUG = re.compile(r'[a-z0-9]+(-[a-z0-9]+)*')
 KINDS = ('article', 'research')
-# What was decided for the two articles published before the fields existed (docs/ROADMAP.md, stage C).
+# What was decided for the two articles published before the fields existed (ADR 17).
 DECIDED = {
     'built-like-a-production-system': ('article', 'devops'),
     'from-purism-to-prudence': ('article', 'philosophy-of-technology'),
@@ -1051,7 +1051,7 @@ def test_message_about_a_mark_says_how_to_write_it_as_text_where_it_is(tmp_path)
 
 
 # What looks like a mark that Obsidian renders and the site does not, and is text: how the build publishes it. What Obsidian
-# might have read as a mark was checked there on 2026-12-15 (docs/ROADMAP.md, stage C), and it reads text.
+# might have read as a mark was checked there on 2026-12-15 (ADR 17, "What was checked in Obsidian"), and it reads text.
 PUBLISHED_AS_WRITTEN = {
     # the mark itself, not quite
     'about ~5 and ~6': '<p>about ~5 and ~6</p>', 'cd ~/a and ~/b': '<p>cd ~/a and ~/b</p>', '~~~\na\n~~~': '<pre tabindex="0"><code>a\n</code></pre>',
@@ -1145,7 +1145,7 @@ def test_message_about_a_task_says_how_to_write_it_as_text(tmp_path):
     assert said.endswith('the site has no task lists: write a plain list; or, if the characters are the text, write \\[ or put them in code'), said
 
 
-# The characters right after which a # starts no tag for Obsidian, each checked there on 2026-12-14 (docs/ROADMAP.md, stage C),
+# The characters right after which a # starts no tag for Obsidian, each checked there on 2026-12-14 (ADR 17, "What was checked in Obsidian"),
 # written here again, and not read from ci/obsidian_syntax.py (NO_TAG_AFTER): a passage with a # after the character, and
 # how the build publishes it.
 NO_TAG_AFTER = {
