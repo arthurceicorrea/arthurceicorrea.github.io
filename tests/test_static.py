@@ -1588,10 +1588,7 @@ def test_list_trail_in_its_language_with_the_current_page(name):
 def test_list_shows_each_article_with_the_summary_of_its_language(name, slug):
     code = LIST_PAGES[name][0]
     header = helpers.article_headers()[slug]
-    main = page(name).body.split('<main', 1)[1]
-    link = '<h2 lang="en"><a href="/en/articles/%s/" hreflang="en">' % slug
-    summary = '<p>%s</p>' % header['summary'][code].replace('&', '&amp;')
-    assert link in main and summary in main, '%s: the article %s is missing, with the title in English (lang="en") and the summary in %s' % (name, slug, code)
+    assert helpers.list_shows(page(name).body, slug, header['summary'][code]), '%s: the article %s is missing, with the title in English (lang="en") and the summary in %s' % (name, slug, code)
 
 
 @on_list_pages

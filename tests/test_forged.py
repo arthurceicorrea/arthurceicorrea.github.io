@@ -5,11 +5,14 @@ This file builds, with the real build (ci/build.py, without the CVs), a site wit
 tests/forged/articles/ into a temporary folder (forged_site, in tests/conftest.py): five articles and a
 research note. It checks: the home page and the four portfolio pages show exactly the three newest,
 newest first, the newest featured and the other two on a line each; the four lists show them all, newest
-first, each with its kind and its category in the language of the list; and the feed has them all. The dates, written here again, are chosen so that the order of the
+first, each with its kind, its category and its summary in the language of the list; and the feed has them all. The dates, written here again, are chosen so that the order of the
 slugs is not the order of the dates.
 
 The published texts are all of the kind "article", so here is where a research note is seen under its own name:
 "Research" above its title, and its label on each list.
+
+The published summaries have none of the characters that HTML keeps for itself, so the oldest article's have them here, a
+straight apostrophe in "dell'importatore" among them: the lists escape each one.
 
 The research note has the name a note has in the vault, its title, and a slug that differs from it
 (ADR 17). It links an article by the name of the article's file, and the article links it back: each
@@ -50,6 +53,9 @@ KIND_AND_CATEGORY = {
     'delta-is-the-second-newest': ('article', 'philosophy-of-technology'), 'alpha-is-the-second-oldest': ('article', 'devops'),
     'foxtrot-has-every-component': ('article', 'devops'), 'charlie-is-the-oldest': ('article', 'devops'),
 }
+# The summary of the oldest, in Italian, as its list has it: the file has dell'importatore, "riassunto", & and <.
+OLDEST_SUMMARY = ('Un articolo falso, solo per i test dell&#39;importatore: non viene mai pubblicato, '
+                  'e il suo &#34;riassunto&#34; ha un &amp; e un &lt;.')
 HOME = 3  # articles on the home page: the newest featured and two on a line each
 SECTION = {'pt': 'artigos', 'en': 'articles', 'es': 'articulos', 'it': 'articoli'}  # the articles section's anchor
 PORTFOLIO = {'index.html': 'en', **{'%s/index.html' % code: code for code in CODES}}
@@ -118,6 +124,20 @@ def test_list_shows_the_kind_and_the_category_of_each_in_its_language(forged_sit
     shown = helpers.list_labels(read(forged_site, name))
     expected = {slug: helpers.labels(*both, code) for slug, both in KIND_AND_CATEGORY.items()}
     assert shown == expected, '%s: before each date, the labels %s; expected %s' % (name, shown, expected)
+
+
+@pytest.mark.parametrize('code', list(CODES))
+@pytest.mark.parametrize('slug', NEWEST_FIRST)
+def test_list_shows_the_summary_of_each_in_its_language(forged_site, slug, code):
+    """The check of the real site's lists (tests/test_static.py), on summaries that have what a page escapes."""
+    name = '%s/%sindex.html' % (code, ARTICLE_LISTS[code])
+    summary = helpers.article_headers(FORGED)[slug]['summary'][code]
+    assert helpers.list_shows(read(forged_site, name), slug, summary), '%s: the article %s should be there with the summary %s' % (name, slug, helpers.escaped(summary))
+
+
+def test_list_escapes_the_apostrophe_and_the_quotation_mark_of_a_summary(forged_site):
+    name = 'it/%sindex.html' % ARTICLE_LISTS['it']
+    assert '<p>%s</p>' % OLDEST_SUMMARY in read(forged_site, name), '%s: the summary of %s should be written as %s' % (name, NEWEST_FIRST[-1], OLDEST_SUMMARY)
 
 
 @pytest.mark.parametrize('slug', NEWEST_FIRST)
