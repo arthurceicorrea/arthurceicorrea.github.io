@@ -49,6 +49,16 @@ The subject, the length and the number of references do not decide. If the text 
 
 **A note enters the repository only through the importer**, `ci/obsidian.py`, run on the owner's machine. It reads one publishing folder of the vault and nothing else, ignores every note without `publish: true`, runs the personal-data detector on what it copies, writes the files into `src/articles/` and opens a pull request. The pull request and the **Validate** check stay the only way to the site ([ADR 6](0006-one-pull-request-per-change-with-required-pipeline.md)).
 
+**How the importer does it** (revised on 2026-12-16).
+
+- **The folder.** Its path is in the local configuration of git, `obsidian.folder`, which is never committed; without it the importer stops. The folder is read without its subfolders, and a link in it is refused, not followed. An image comes only from that folder: Obsidian finds one anywhere in the vault, and the importer does not look for it there, since the rest of the vault is private.
+- **All or nothing.** One note that is refused stops the whole import, since notes link to each other. A note without `publish: true` stops nothing, unless its header cannot be read: then nothing tells whether it is to be published.
+- **The rules are the build's.** The files are written into a temporary git worktree of `main`, and `main`'s own build runs there. The importer has no second list of what a note may have, and the owner's working folder is neither read nor changed.
+- **Nothing is sent without a yes.** The repository is public, so the push already publishes the text. Before it, the importer shows the files and the whole difference, and waits for the owner to type `yes` at the keyboard. No option skips this.
+- **One branch, `obsidian-import`,** never forced. While its pull request is open, another import is one more commit on it, whose files are `main`'s and the vault's: a note taken back leaves the pull request too, though not the history of the branch. If the branch has a commit the importer did not make, it stops.
+- **What only the repository has is not undone.** The importer compares the note with each version of the article on `main`. If the closest is not the latest, and a change after it did not come from an import, it stops and shows that change, to be copied into the note. A fix copied only in part may pass; the difference shown before the yes still has it.
+- **Two things beyond the notes and their images.** It adds the address of a new article to `tests/published.txt`, and it removes an image that no article shows any more, which the build would refuse. It never removes an article, and refuses an import in which a published address would disappear.
+
 **What ADR 11 decided and this record does not touch still holds:** Markdown rendered by markdown-it-py with raw HTML escaped, the language of passages as the only markup in the title, articles in English with their summaries in four languages, the article page and the lists, the Atom feed and its `tag:` identifiers.
 
 ## Alternatives considered
@@ -57,6 +67,9 @@ The subject, the length and the number of references do not decide. If the text 
 - **A YAML subset parsed by hand.** No new package, but YAML is larger than it looks (quoting, multi-line text, lists in two styles), and a hand-written parser would fail where Obsidian writes something valid.
 - **`publicar`, the name the roadmap first used.** Notes may already carry it, but every other name in the repository is in English ([ADR 15](0015-english-throughout-the-repository.md)); a note is renamed once.
 - **Separate addresses for research**, such as `/en/research/<slug>/`. A second list, a second address space and its tests, for a distinction the `kind` field already shows on the page. It can come later, with its own record, if research grows apart from articles.
+- **An ignored file in the repository for the folder's path** (2026-12-16). Each worktree would need its own copy, and one mistake in `.gitignore` would publish it; git's local configuration is shared by the worktrees and cannot be committed.
+- **Searching the vault for an image**, as Obsidian does (2026-12-16). The importer would read the folders of the private notes, to save moving one file.
+- **A record of each import**, to know what the repository changed since (2026-12-16). One more file to keep true; the history of `main` already has every version.
 - **Obsidian Publish.** Already weighed in [ADR 12](0012-proportionality-nothing-heavier-without-a-concrete-trigger.md): it would not keep the domain, the visual identity and the security policy together.
 
 ## Consequences
@@ -64,5 +77,6 @@ The subject, the length and the number of references do not decide. If the text 
 - Writing is done in Obsidian; the repository receives files only from the importer, and a note stays private until its header says `publish: true`.
 - One package is added in stage C (PyYAML), and possibly one for highlighting, both pinned. The image processing that ADR 11 named as a reason to revisit the choice of a generator does not happen: images are copied as they are; the build checks their name, their alternative text and that the file is a whole, still PNG, JPEG or WebP with nothing in it but the image, and reads its size, and it neither decodes nor changes them: metadata is refused, and not taken out.
 - The two current articles are migrated to the YAML header in stage C, without changing address; the tests in `tests/published.txt` prove it.
-- A note that uses Obsidian syntax the site does not render is refused, and the owner rewrites that passage; the list of what is refused is in the importer and in the build, with a test for each.
+- A note that uses Obsidian syntax the site does not render is refused, and the owner rewrites that passage; the list of what is refused is in the build, which the importer runs, with a test for each.
+- `gh` must be signed in on the machine that runs the importer, and the commits carry GitHub's noreply address; both are checked before anything is read.
 - Revisit this record when a text is to be translated (ADR 11's condition still holds), or when research needs a page of its own.
