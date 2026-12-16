@@ -46,8 +46,11 @@ text in quotes and drops the rest of the line, so title: The #1 mistake is read 
 title: C# and me is read whole. A comment that shares its line with anything else is refused, and
 the message says to put the text in quotes.
 
+The file is in UTF-8, as Obsidian writes it: text_of() turns its bytes into text, and refuses any other
+encoding, with the line. ci/obsidian.py, which reads the same notes before they get here, calls it too.
+
 The build stops, with a message that names the file and the field, or the line of the file, if:
-the header is missing or is not valid YAML; a comment shares its line with anything else; a
+the file is not in UTF-8; the header is missing or is not valid YAML; a comment shares its line with anything else; a
 required field is missing; a field is empty or of another type, or a text with a control
 character or half of one; one of those three is typed in it; the slug does not follow its rule; the
 kind is neither article nor research; the category is not in the language files; publish is not true; the date is in the future; or there is
@@ -105,6 +108,17 @@ LINKEDIN = 'https://www.linkedin.com/pulse/'
 
 class ArticleError(Exception):
     """An article with a problem; the message names the file and the field."""
+
+
+def text_of(data, where):
+    """The text of a note, from the bytes of its file, with each line break as one character, as Python
+    reads a text file. Refuses what is not UTF-8: read as if it were, its accents would be other letters."""
+    try:
+        text = data.decode('utf-8')
+    except UnicodeDecodeError as error:
+        raise ArticleError('%s: the file is not in UTF-8, in which Obsidian writes a note (line %d of the file, byte %02X): open it in an editor, '
+                           'look at its accents and save it as UTF-8' % (where, data.count(b'\n', 0, error.start) + 1, data[error.start])) from None
+    return text.replace('\r\n', '\n').replace('\r', '\n')
 
 
 def split(text, where):

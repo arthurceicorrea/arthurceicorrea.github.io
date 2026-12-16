@@ -13,8 +13,9 @@ what Obsidian was checked to render; 152 and 153 planted two refusals that the s
 rows 163 on are the size of an image, read from its file, and the look of the body; rows 188 to 190, the
 recipe of the fonts; rows 191 to 204, the labels of the kind and of the category, and the licence;
 rows 205 and 206, what the browser tests excuse when the home page leads away; row 207, the detector of
-phone numbers; rows 208 to 217, what an image's file may carry; and rows 218 to 220, the characters of the
-header and of a file's name that are not what they look like).
+phone numbers; rows 208 to 217, what an image's file may carry; rows 218 to 220, the characters of the
+header and of a file's name that are not what they look like; row 221, the encoding of an article; and rows 222 and 223, the
+tests and this script themselves).
 Each row is one small, deliberate defect: the edits that plant it (a file, a text that must occur in it
 exactly once, and what replaces it; or a file deleted), whether the site must be built before the tests
 run, and the tests that must catch it. For each row, in turn, this script makes a temporary git worktree
@@ -787,6 +788,15 @@ DEFECTS = [
     defect('220', 'A file name with an accent as a character of its own, which no link finds',
            [(ARTICLES, '        if name != composed:\n', '        if False:\n')],
            [CONTENT + 'test_build_refuses_a_file_name_with_an_accent_as_a_character_of_its_own'], build=False),
+    defect('221', 'An article in another encoding published with its accents changed',
+           [(HEADER, "data.decode('utf-8')", "data.decode('utf-8', 'replace')")],
+           [CONTENT + 'test_build_refuses_an_article_that_is_not_in_utf_8'], build=False),
+    defect('222', 'An image in src/articles/ counted as an article: the first note with one fails Validate',
+           [('tests/test_content.py', "sorted(name for name in os.listdir(folder) if name.endswith('.md'))\n    headers", 'sorted(os.listdir(folder))\n    headers')],
+           [CONTENT + 'test_every_article_file_has_a_header_with_its_slug'], build=False),
+    defect('223', "This script stopped by a character of a row's title, with its output in a file on Windows",
+           [('ci/defects.py', "        stream.reconfigure(encoding='utf-8', errors='backslashreplace')\n", '        pass\n')],
+           [CONTENT + 'test_planted_defects_are_reported_with_their_output_in_a_file'], build=False),
 ]
 
 
@@ -819,7 +829,7 @@ def plant(row, folder):
 
 def run(command, folder):
     return subprocess.run(command, cwd=folder, capture_output=True, text=True, encoding='utf-8', errors='replace',  # noqa: S603 -- fixed commands
-                          stdin=subprocess.DEVNULL)
+                          stdin=subprocess.DEVNULL, env={**os.environ, 'PYTHONUTF8': '1'})
 
 
 def worktree():
@@ -852,6 +862,8 @@ def check(row, folder, build, tests):
 
 
 def main(argv):
+    for stream in (sys.stdout, sys.stderr):  # on Windows, a file takes the system's encoding, which lacks characters a row's title may have
+        stream.reconfigure(encoding='utf-8', errors='backslashreplace')
     rows = [row for row in DEFECTS if not argv or row.number in argv]
     if run(['git', 'status', '--porcelain'], ROOT).stdout.strip():
         print('Note: the working folder has changes that are not committed; the defects are planted on HEAD without them.\n')
