@@ -1189,7 +1189,8 @@ def test_passage_in_brackets_before_a_footnote_is_no_reference_link(tmp_path):
     assert str(found.text).startswith('<p>He wrote [sic]<sup class="footnote-ref">'), found.text
 
 
-# Each mark of those, where it is refused; how its message says to write it; the text written so; and the text it publishes.
+# Each mark of those, and the two others that have brackets, where it is refused; how its message says to write it; and the text written so,
+# which publishes the mark. In an alternative text, a ] without a backslash would close the text.
 WRITTEN_AS_TEXT = {
     'two tildes': ('~~a~~', '\\~\\~', '\\~\\~a\\~\\~'),
     'a formula': ('$a$', '\\$', '\\$a\\$'),
@@ -1197,6 +1198,9 @@ WRITTEN_AS_TEXT = {
     'a table': ('|-|-|', '\\| for each bar', '\\|-\\|-\\|'),
     'a reference link': ('[a][b]', '\\[ and \\]', '\\[a\\]\\[b\\]'),
     'a definition': ('[a]: b', '\\[ and \\]', '\\[a\\]: b'),
+    'a footnote cited and not defined': ('A chart[^1]', '\\[^1\\]', 'A chart\\[^1\\]'),
+    'a link between notes that could not be read': ('[[a [b] c]]', '\\[ and \\]', '\\[\\[a \\[b\\] c\\]\\]'),
+    'a link between notes with one bracket too few': ('[[a] b]', '\\[ and \\]', '\\[\\[a\\] b\\]'),
 }
 
 

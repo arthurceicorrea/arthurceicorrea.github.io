@@ -18,8 +18,8 @@ header and of a file's name that are not what they look like; row 221, the encod
 tests and this script themselves; rows 224 to 268, the importer, whose row 258 is caught only where the system ignores
 case in the names of files, as Windows does; and rows 269 on, what the triage that opened stage D found without a row, or
 with a weak test: rows 269 to 271, the header and the HTML of an article; 272 and 273, a tag and the line of an image; 274 and 275,
-the summaries on the lists; 276 to 279, the addresses that Lighthouse and the monitoring open; and 280 to 283, a line of the header that
-starts with a #, where a text may go on and where none does).
+the summaries on the lists; 276 to 279, the addresses that Lighthouse and the monitoring open; 280 to 283, a line of the header that
+starts with a #, where a text may go on and where none does; and 284 and 285, what a message says to write in an alternative text).
 Each row is one small, deliberate defect: the edits that plant it (a file, a text that must occur in it
 exactly once, and what replaces it; or a file deleted), whether the site must be built before the tests
 run, and the tests that must catch it. For each row, in turn, this script makes a temporary git worktree
@@ -78,6 +78,7 @@ AS_WRITTEN = CONTENT + 'test_text_that_only_looks_like_what_obsidian_renders_is_
 PAGE_RULES = CONTENT + 'test_page_rules_accept_a_body_with_every_component'
 FEED_TEXTS = CONTENT + 'test_feed_carries_a_title_and_a_summary_with_markup_characters_as_written'
 COMMENT_ACCEPTED = CONTENT + 'test_build_accepts_a_comment_on_a_line_of_its_own_where_no_text_goes_on'
+SAID = CONTENT + 'test_what_a_message_says_to_write_is_published_where_it_is_said'
 LISTED = CONTENT + 'test_no_page_is_missing_from_a_list_of_addresses'
 LICENCE_TEST = STATIC + 'test_licence_is_the_last_thing_on_each_articles_page_and_on_no_other'
 SKIP_LINK = ('<a class="skip" href="#content">\n{% for e in editions %}\n  <span class="t" lang="{{ e.tag }}">{{ e.ui.skip }}</span>\n'
@@ -997,6 +998,13 @@ DEFECTS = [
     defect('283', 'A comment indented under a day or under true, where no text can be cut, refused',
            [(HEADER, "yaml.SafeLoader('').resolve(yaml.ScalarNode, token.value, (True, False)).endswith(':str')", 'True')],
            [COMMENT_ACCEPTED], build=False),
+    # what a message says to write, which the build refused where the text is an image's
+    defect('284', 'The message about a footnote cited and not defined asking for one backslash: in an alternative text, the ] closes the text',
+           [(BODY, "'\\\\[^1\\\\]'", "'\\\\[^1]'")],
+           [SAID], build=False),
+    defect('285', 'The message about a link between notes that could not be read asking for no backslash before its ]',
+           [(OBSIDIAN, "with no bracket inside', BRACKETS)", "with no bracket inside', '\\\\[\\\\[')")],
+           [SAID], build=False),
 ]
 
 

@@ -83,8 +83,8 @@ TABLE = ('a table', re.compile(r'^(?:[^\n]*\n)?[^\S\n]*(?=[^\n]*\|)\|?[^\S\n]*:?
 # space, so that - [T]he author is text; or nothing, since - [ ] with a space after it is a task for
 # Obsidian, and the parser drops the space at the end of a line.
 TASK = ('a task', re.compile(r'\[[^\[\]\n\x00]\](?!\S)'), 'the site has no task lists: write a plain list', '\\[')
-# What to do about a reference link, and how its brackets are written where they are the text: each
-# of them, since in an alternative text a ] would close the text.
+# What to do about a reference link, and how its brackets, and those of a link between notes, are
+# written where they are the text: each of them, since in an alternative text a ] would close the text.
 WITH_ITS_ADDRESS = 'the site has no reference links: write the address where the link is, as in [text](https://example.org/)'
 BRACKETS = '\\[ and \\]'
 # [label]: address, with a title or without, on one line. The parser reads it as a definition only
@@ -108,7 +108,7 @@ REFUSED = (
     ('a tag', re.compile(r'(?<!%s)(?<!%s)(?<!#)#(?=\d*%s)%s+' % (OF_A_TAG, NO_TAG_AFTER, NOT_A_DIGIT, OF_A_TAG)), 'a tag goes in the header, under tags',
      '\\#'),
     ('a link between notes that could not be read', re.compile(r'\[\['),
-     'write it on one line, as [[note]] or [[note|text]], with no bracket inside', '\\[\\['),
+     'write it on one line, as [[note]] or [[note|text]], with no bracket inside', BRACKETS),
     # ~~ anywhere, with a pair or without, since prose has no use for it
     ('a strikethrough', re.compile(r'~~'), 'the site has no strikethrough: delete the passage, or rewrite the sentence', '\\~\\~'),
     # $$ anywhere; or a $ with no space after it, up to the first $ with no space before it and no digit
