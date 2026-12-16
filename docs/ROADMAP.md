@@ -22,6 +22,7 @@ One stage is in progress at a time. The order of the queue is Arthur's, and chan
 
 Ideas not yet triaged, one per line: date, idea, origin.
 
+- 2026-12-16: the list of pages that axe opens (`PAGES`, in `tests/test_a11y.py`) is written by hand too, and nothing compares it with `PAGES`, in `tests/helpers.py`, as `test_no_page_is_missing_from_a_list_of_addresses` now does for Lighthouse and the monitoring. Proposed outcome: one more list in that test, with its exceptions (the home page, opened with `?lang=`, and one article list for the four). From the small pull request "Tests".
 
 ## Queue
 
