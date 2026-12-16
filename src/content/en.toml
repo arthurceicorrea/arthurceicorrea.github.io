@@ -300,17 +300,29 @@ updated = "updated {date}"
 linkedin = "Originally published on {linkedin} on {date}."
 # Name, read by screen readers, of the links at the end of each article's page to the lists in the other languages.
 others = "Summaries in other languages"
-# Frontispiece of each article's page: the word above the title, in Cinzel, and the reading time,
-# under the date ({minutes}: computed by the build from the number of words, in ci/body.py).
-kicker = "Article"
+# On each article's page, after the date: the reading time ({minutes}: computed by the build from the
+# number of words, in ci/body.py). The word above the title is the kind's label, in [kinds].
 reading = "{minutes} min read"
 # Name, read by screen readers, of the arrow that leads from a footnote back to where the text cites
 # it ({n}: the note's number, as the text shows it; 1:1 where a note is cited a second time).
 note_back = "Back to reference {n}"
+# The licence of the text, at the end of each article's page and, in the feed, in each entry's <rights>. {licence}
+# is the licence's short name (ci/articles.py): a link to it on the page; in the feed, followed by its
+# address. It promises no more than the License section of README.md: the text, and neither the images nor
+# what is quoted from others.
+licence = "This text, by Arthur Cei Corrêa, is licensed under Creative Commons Attribution 4.0 International ({licence}). Passages quoted from others keep their own terms, and any images are all rights reserved."
+
+[kinds]
+# The two kinds of text (ADR 17, which says what separates them): the key is what an article writes in the
+# kind field of its header, and the value, the kind's label in this language. The label is shown on
+# each article's page, above the title, and on the English list.
+article = "Article"
+research = "Research"
 
 [categories]
 # The categories of the articles and research (ADR 17): the key is what an article writes in the category
 # field of its header, and the value, the category's label in this language. The same keys in all four
-# languages; a category is added when a text needs it. The labels are not shown on any page yet.
+# languages; a category is added when a text needs it. The label is shown on
+# each article's page, before the date, and on the English list.
 devops = "DevOps"
 philosophy-of-technology = "Philosophy of technology"

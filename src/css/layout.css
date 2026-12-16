@@ -333,7 +333,8 @@
     }
 
     .sec .body,
-    .sec .others {
+    .sec .others,
+    .sec .licence {
       grid-column: 2;
     }
   }

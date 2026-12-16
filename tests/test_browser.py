@@ -48,7 +48,10 @@ Serves the site's folder locally and checks:
   keep their place while they load; a long line of code that scrolls inside its block with the arrow
   keys; a visible outline on the blocks of code and on the links of the footnotes; the drop cap on the
   first letter of the text, whatever the text opens with; every character outside code in the site's
-  own fonts, and no Cinzel but the drop cap; and in print, the light palette and no line cut.
+  own fonts, and no Cinzel but the drop cap; and in print, the light palette and no line cut;
+- the labels, on the forged research note and the four forged lists, on a phone and on a wide screen: no
+  horizontal scroll, whatever the language, no error in the console, the fonts, and which is an
+  inscription (the kind above the title, in Cinzel) and which is not (the others, in EB Garamond).
 
 Each scenario (page, width, time zone, browser language) is opened only once; the tests check, one
 by one, what was read from it. The scenario appears in brackets in the test's name.
@@ -1028,6 +1031,62 @@ def test_every_focused_element_has_a_visible_outline(once, browser, site_url, pa
     without = ['%s %r: outline %s %spx' % (f['tag'], f['text'] or f['href'], f['outline'], f['width'])
                for f in focused if f['outline'] == 'none' or f['width'] < 2]
     assert focused and not without, '/%s: elements focused by Tab without an outline of at least 2px: %s' % (path, without or 'none focused')
+
+
+# ---------- the labels: the kind and the category, on the forged research note and the forged lists ----------
+
+NOTE = 'en/articles/echo-is-a-research-note/'
+on_labelled_pages = pytest.mark.parametrize('path, width', [pytest.param(p, w, id='/%s-%dpx' % (p.rstrip('/'), w))
+                                                            for p in [NOTE] + ['%s/%s' % (c, ARTICLE_LISTS[c]) for c in CODES] for w in WIDTHS])
+LABELS = """() => [...document.querySelectorAll('.kicker, .entry .meta, .hero .meta, .licence')].map(e => {
+  const s = getComputedStyle(e);
+  return [e.className, s.fontFamily.split(',')[0].replaceAll('"', ''), s.textTransform, s.letterSpacing === 'normal'];
+})"""
+
+
+# the dates beside the labels, and the link to the licence, that start on one line and end on another
+SPLIT = """() => [...document.querySelectorAll('.entry .meta time, .hero .meta time, .licence a')].filter(e => {
+  const r = document.createRange();
+  r.selectNodeContents(e.firstChild);
+  return new Set([...r.getClientRects()].map(b => Math.round(b.top))).size !== 1;
+}).map(e => e.textContent)"""
+
+
+def labelled(browser, forged_url, path, width):
+    errors = []
+    ctx, page = open_page(browser, forged_url, path, errors, viewport={'width': width, 'height': WIDTHS[width]})
+    page.evaluate('document.fonts.ready')
+    state = dict(page.evaluate(STATE), labels=page.evaluate(LABELS), split=page.evaluate(SPLIT))
+    ctx.close()
+    return state, errors
+
+
+@on_labelled_pages
+def test_labels_cause_no_horizontal_scroll(once, browser, forged_url, path, width):
+    s, errors = once(labelled, browser, forged_url, path, width)
+    assert s['overflow'] <= 0, '/%s at %d px: the page scrolls %d px horizontally' % (path, width, s['overflow'])
+
+
+@on_labelled_pages
+def test_labelled_page_has_its_fonts_and_no_errors_or_csp_blocks(once, browser, forged_url, path, width):
+    s, errors = once(labelled, browser, forged_url, path, width)
+    assert not errors and s['fonts'] and all(f == 'loaded' for f in s['fonts']), '/%s: errors %s; fonts %s' % (path, errors[:3], s['fonts'])
+
+
+@on_labelled_pages
+def test_no_date_beside_a_label_is_split_between_two_lines(once, browser, forged_url, path, width):
+    s, errors = once(labelled, browser, forged_url, path, width)
+    assert s['split'] == [], '/%s at %d px: split between two lines: %s' % (path, width, s['split'])
+
+
+@on_labelled_pages
+def test_only_the_kind_above_the_title_is_an_inscription(once, browser, forged_url, path, width):
+    """ADR 9: the kind above the title is in Cinzel, like a section title; every other label, in EB Garamond, in
+    sentence case and not spaced out."""
+    s, errors = once(labelled, browser, forged_url, path, width)
+    expected = [['kicker', 'Cinzel', 'uppercase', False], ['meta', 'EB Garamond', 'none', True], ['licence', 'EB Garamond', 'none', True]]
+    expected = expected if path == NOTE else [['meta', 'EB Garamond', 'none', True]] * 6
+    assert s['labels'] == expected, '/%s: the labels are set as %s; expected %s' % (path, s['labels'], expected)
 
 
 # ---------- the body of an article: figures, footnotes and code, on the forged article with every component ----------

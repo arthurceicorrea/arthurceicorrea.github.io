@@ -11,7 +11,7 @@ writes it:
     # publication date, without quotes
     date: 2026-08-24
     # updated: 2026-…             (optional: date of the last revision)
-    # article or research
+    # article or research (what separates them: ADR 17)
     kind: article
     # one of the keys of [categories] in src/content/<language>.toml
     category: devops

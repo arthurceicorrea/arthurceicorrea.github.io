@@ -27,6 +27,13 @@ Stage C of the [roadmap](../ROADMAP.md) has the owner publish from Obsidian with
 | `publish` | yes | `true` for the note to be imported; any note without it stays out |
 | `cv`, `linkedin` | no | as before |
 
+**What separates an article from research** (revised on 2026-12-15).
+
+- An **article** tells of a work or argues a thesis. It may cite references, and they support what its author says.
+- **Research** starts from a question and shows the investigation that answers it: the question, how the answer was looked for (what was read, measured or tried), what was found and what is left open, so that a reader can check it or do it again.
+
+The subject, the length and the number of references do not decide. If the text still stands with the investigation taken out, it is an article.
+
 **The slug is a field, no longer the file name.** The file in the vault keeps its title as its name. The slug must be unique across the collection, articles and research alike, which share one address space, `/en/articles/<slug>/`; the build refuses two notes with the same slug ([ADR 16](0016-content-that-comes-from-outside.md)). A published slug still never changes, and `tests/published.txt` only grows. The two current articles keep their addresses: their slug is their current file name.
 
 **The body is CommonMark, as before, with what research needs**, each piece from a pinned plugin or library, rendered by the build, with no JavaScript on the page:

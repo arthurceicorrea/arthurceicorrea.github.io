@@ -9,7 +9,8 @@ of a fade the text is still semi-transparent, and the contrast measured there is
 visitor reads (the Gratiarum actio page's entrance takes a little over 2 seconds).
 
 The published articles have no figure, footnote or code, so the forged article that has every component
-(tests/forged/articles/, built in a temporary folder) is audited too, also with the colours of print.
+(tests/forged/articles/, built in a temporary folder) is audited too, also with the colours of print. None is
+a research note either: the forged one and one of the forged lists, the Italian, are audited as well.
 
 Usage: make build && python -m pytest tests/test_a11y.py
 (axe.min.js comes from the axe-core npm package, installed by make setup; another path: --axe FILE)
@@ -66,3 +67,13 @@ def test_no_wcag_a_or_aa_violation(browser, site_url, axe, axe_advice, path, wid
 def test_no_wcag_a_or_aa_violation_in_an_article_with_every_component(browser, forged_url, axe, axe_advice, width, media):
     violations = audit(browser, forged_url + COMPLETE, axe, axe_advice, width, media)
     assert not violations, '/%s at %d px (%s): WCAG A/AA violations:\n  %s' % (COMPLETE, width, media, '\n  '.join(violations))
+
+
+NOTE, LIST = 'en/articles/echo-is-a-research-note/', 'it/articoli/'
+
+
+@pytest.mark.parametrize('path, width, media', [pytest.param(p, w, m, id='/%s-%s' % (p.rstrip('/'), 'print' if m == 'print' else '%dpx' % w)) for p, w, m in [
+    (NOTE, 360, 'screen'), (NOTE, 1440, 'screen'), (NOTE, 1440, 'print'), (LIST, 360, 'screen'), (LIST, 1440, 'screen')]])
+def test_no_wcag_a_or_aa_violation_where_the_labels_are(browser, forged_url, axe, axe_advice, path, width, media):
+    violations = audit(browser, forged_url + path, axe, axe_advice, width, media)
+    assert not violations, '/%s at %d px (%s): WCAG A/AA violations:\n  %s' % (path, width, media, '\n  '.join(violations))

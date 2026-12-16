@@ -14,10 +14,13 @@ key, or the address; the build stops with it and publishes nothing. Nothing is r
   (unique_anchors), the anchors the templates write themselves included.
 - The categories of the articles (categories, ADR 17): the keys of [categories], each with its label
   in the language; the same categories in all four languages.
+- The kinds of the articles (kinds, ADR 17): each of the two has its label in [kinds].
 """
 import os
 import re
 import tomllib
+
+from header import KINDS
 
 # The languages, pt.toml first: it is the reference of the parity check.
 CODES = ('pt', 'en', 'es', 'it')
@@ -88,6 +91,7 @@ def check(content):
                            'with a value of the same kind, and no text may be empty):\n  ' + '\n  '.join(problems))
     unique_anchors(content)
     categories(content)
+    kinds(content)
 
 
 def load(folder):
@@ -143,6 +147,17 @@ def unique_anchors(content):
             seen.setdefault(anchor, '[sections.%s]' % name)
     if problems:
         raise ContentError('Two sections with one anchor:\n  ' + '\n  '.join(problems))
+
+
+def kinds(content):
+    """Refuses a kind an article may have (KINDS, in ci/header.py) without its label in pt.toml's [kinds].
+    In the other three languages, the parity check has already refused it: it compares them with pt.toml,
+    so only what pt.toml itself lacks would pass."""
+    table = content[REFERENCE].get('kinds')
+    absent = [name for name in KINDS if not isinstance(table, dict) or not isinstance(table.get(name), str)]
+    if absent:
+        raise ContentError('src/content/%s.toml: [kinds] has no label for %s; each kind an article may have (%s) has its label, '
+                           'a text, in all four languages' % (REFERENCE, ' and '.join(absent), ', '.join(KINDS)))
 
 
 def categories(content):

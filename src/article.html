@@ -15,20 +15,23 @@
   the list it leads to.
 
   Variables, besides those of layout.html: post, the article, with title, date, updated (or None),
-  modified (updated or date), linkedin (or None), summary (by language), path, minutes (the reading
+  modified (updated or date), kind and category (the keys of their labels), linkedin (or None), summary (by language), path, minutes (the reading
   time), epigraph (the epigraph, or None) and text (the rest of the body), already transformed and
   escaped by ci/parser.py, which go in as they are.
 
-  Look (stage 14), with only elements the site already has: the frontispiece ("Article" in Cinzel,
-  the title, the motto's gold rule and, under it, the date and the reading time); the epigraph, when
+  Look (stage 14), with only elements the site already has: the frontispiece (the kind,
+  "Article" or "Research", in Cinzel, the title, the motto's gold rule and, under it, the category, the
+  date and the reading time); the epigraph, when
   the text opens with a quotation, set like the one in Gratiarum actio; the drop cap in gold Cinzel,
   on the text's first letter; the subheadings, which hang in the left margin on a wide screen; and
-  the closing, the gold rule followed by the links to the lists. All of it is CSS
+  the closing, the gold rule followed by the links to the lists and, last, the licence of the text. All of it is CSS
   (src/css/components.css), except the epigraph and the reading time, which ci/body.py prepares.
 
   The interface texts are in src/content/en.toml: in [ui], trail and trail_home (the trail); in
-  [articles], kicker (above the title), reading (the reading time), heading (the trail's second
-  step), updated, linkedin and others (the name of the links at the end); and, in each language,
+  [kinds] and [categories], the labels of the kind and of the category, by the key the article's header
+  has; in [articles], reading (the reading time), heading (the trail's second step), updated, linkedin,
+  others (the name of the links at the end) and licence (the sentence of the licence, whose name and
+  address are the licence variable, from ci/articles.py); and, in each language,
   [articles] summaries, the text of the link to that language's list.
 #}
 {% extends 'layout.html' %}
@@ -37,6 +40,8 @@
 {% set modified = post.modified.isoformat() %}
 {# LinkedIn, when the text also came out there: an external link, like the others in the interface #}
 {% macro linkedin_link(e) %}<a href="{{ post.linkedin }}" target="_blank" rel="noopener noreferrer">LinkedIn<span class="vh"> ({{ e.ui.new_tab }})</span></a>{% endmacro %}
+{# The licence of the text: an external link too, with the same rel as every other #}
+{% macro licence_link(e) %}<a href="{{ licence.url }}" target="_blank" rel="noopener noreferrer">{{ licence.name }}<span class="vh"> ({{ e.ui.new_tab }})</span></a>{% endmacro %}
 {% block work %}
   {
   "@type": "Article",
@@ -81,9 +86,9 @@
 
   <article class="post">
     <header class="hero">
-      <p class="kicker">{{ e.articles.kicker }}</p>
+      <p class="kicker">{{ e.kinds[post.kind] }}</p>
       <h1>{{ post.title_html }}</h1>
-      <p class="meta">{{ time_tag(post.date, e) }}{% if post.updated %}; {{ e.articles.updated | replace('{date}', time_tag(post.updated, e)) }}{% endif %}; {{ e.articles.reading | replace('{minutes}', post.minutes | string) }}</p>
+      <p class="meta">{{ e.categories[post.category] }}; {{ time_tag(post.date, e) }}{% if post.updated %}; {{ e.articles.updated | replace('{date}', time_tag(post.updated, e)) }}{% endif %}; {{ e.articles.reading | replace('{minutes}', post.minutes | string) }}</p>
 {% if post.linkedin %}
       <p class="meta">{{ e.articles.linkedin | replace('{linkedin}', linkedin_link(e)) | replace('{date}', time_tag(post.date, e)) }}</p>
 {% endif %}
@@ -103,6 +108,7 @@
 {% endfor %}
         </ul>
       </nav>
+      <p class="licence">{{ e.articles.licence | replace('{licence}', licence_link(e)) }}</p>
     </div>
   </article>
 </div>

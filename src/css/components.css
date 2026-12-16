@@ -331,6 +331,16 @@
     margin-top: 2.4rem;
   }
 
+  /* where the labels and the date take two lines, on a phone, the labels fill the first and the date goes
+     whole to the second */
+  .list .meta {
+    text-wrap: wrap;
+  }
+
+  .list .meta time {
+    white-space: nowrap;
+  }
+
   /* ---- Articles section on the home page: the ones before the featured article on a line each, with the
      date in italics, and the link to the list ---- */
   .sec .earlier {
@@ -349,10 +359,11 @@
     margin-top: 1.6rem;
   }
 
-  /* ---- Article: the site's look, with only the elements it already has. The frontispiece: "Article"
-     in Cinzel, like the section titles; the title in book type, on the right; the motto's gold rule;
-     and the date with the reading time. The body in a reading column (about 65 to 70 characters
-     per line), subheadings in EB Garamond, like the title (ADR 9) ---- */
+  /* ---- Article: the site's look, with only the elements it already has. The frontispiece: the
+     kind, "Article" or "Research", in Cinzel, like the section titles; the title in book type, on the
+     right; the motto's gold rule; and the category with the date and the reading time. The body in a
+     reading column (about 65 to 70 characters per line), subheadings in EB Garamond, like the title
+     (ADR 9) ---- */
   .post .kicker {
     margin: 0 -0.16em 1rem 0;
     color: var(--gold-text);
@@ -373,6 +384,11 @@
 
   .post .hero .meta {
     margin-top: 1rem;
+    text-wrap: balance;
+  }
+
+  .post .hero .meta time {
+    white-space: nowrap;
   }
 
   /* in the right-hand column, as on the other pages, but narrower: about 65 to 70 characters. The type
@@ -675,6 +691,19 @@
     align-items: center;
     min-height: 2.75rem;
     font-style: italic;
+  }
+
+  /* the licence of the text, the page's last line: small and grey, like the footer it comes before */
+  .post .licence {
+    max-width: 32em;
+    margin: 1.5rem 0 0 auto;
+    color: var(--muted);
+    font-size: 0.875em;
+    text-align: right;
+  }
+
+  .post .licence a {
+    white-space: nowrap;
   }
 
   @media (min-width: 36rem) {

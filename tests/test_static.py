@@ -17,9 +17,10 @@ privacy sentence, a link to it in the page's language; and no script of the site
 something in the browser or sends something elsewhere. The articles: the published addresses
 (tests/published.txt) exist; each article's page, in English only, without hreflang, without a
 language switcher, with the trail at the top (Home / Articles), the links at the end to the other
-lists, the reading time and the structured data of the article and of the trail; the four lists,
-with the trail in the list's language, each article, the summary in the list's language and the
-sentence about English; the feed, with whole addresses in the body of each article; the body of the articles (links
+lists, the kind, the category, the reading time, the licence (on no other page) and the structured data of
+the article and of the trail; the four lists, with the trail in the list's language, each article, its kind,
+its category and its summary in the list's language and the sentence about English; the feed, with whole
+addresses in the body of each article and the licence in each entry; the body of the articles (links
 that are https and open in the same tab, or the pair of links of a footnote; nothing loaded but the article's own
 images, with alternative text; a <span> only for the language of a passage or, in a block of code, for highlighting),
 with a table of bodies that break each of those rules, which the rule must report;
@@ -47,6 +48,7 @@ import os
 import re
 import xml.etree.ElementTree as ET
 from html.parser import HTMLParser
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -1279,11 +1281,26 @@ def test_article_reading_time_matches_its_word_count(name):
 
 @on_article_pages
 def test_article_frontispiece(name):
-    """Above the title, "Article"; under it, the date and the reading time."""
-    hero = page(name).body.split('<header class="hero">', 1)[1].split('</header>', 1)[0]
-    assert re.search(r'<p class="kicker">Article</p>\s*<h1>.*?</h1>\s*<p class="meta"><time datetime="[^"]+">[^<]+</time>'
-                     r'.*?; \d+ min read</p>', hero, flags=re.S), \
-        '%s: the frontispiece should have "Article", the title and the date with the reading time' % name
+    """Above the title, the kind; under it, the category, the date and the reading time (ADR 9)."""
+    hero, header = page(name).body.split('<header class="hero">', 1)[1].split('</header>', 1)[0], header_of(name)
+    expected = (helpers.KIND_LABELS[header['kind']]['en'], helpers.CATEGORY_LABELS[header['category']]['en'] + '; ')
+    assert helpers.frontispiece(hero) == expected and re.search(r'<time datetime="[^"]+">[^<]+</time>.*?; \d+ min read</p>', hero, flags=re.S), \
+        '%s: the frontispiece should have %r, the title, and %r with the date and the reading time: %s' % (name, expected[0], expected[1], helpers.frontispiece(hero))
+
+
+@on_every_page
+def test_licence_is_the_last_thing_on_each_articles_page_and_on_no_other(name):
+    """The sentence, with its two exceptions, and its link. It covers the articles only (README.md, License), so
+    no other page has it, nor a link to the licence in its frame."""
+    p = page(name)
+    written = re.findall(r'<p class="licence">(.*?)</p>', p.body, flags=re.S)
+    linked = [url for tag, a, line, url in p.links() if urlsplit(url).hostname in ('creativecommons.org', 'www.creativecommons.org')]
+    if name not in ARTICLE_PAGES:
+        assert not written and not linked, '%s: the licence is of the articles, and this page is not one: %s %s' % (name, written, linked)
+        return
+    assert written == [helpers.LICENCE_ON_THE_PAGE] and linked == [helpers.LICENCE_URL], '%s: the sentence of the licence should be:\n  %s\n  and is %s' % (
+        name, helpers.LICENCE_ON_THE_PAGE, written)
+    assert re.search(r'</nav>\s*<p class="licence">.*?</p>\s*</div>\s*</article>', p.body, flags=re.S), '%s: the licence should come after the links to the lists' % name
 
 
 @on_article_pages
@@ -1578,6 +1595,13 @@ def test_list_shows_each_article_with_the_summary_of_its_language(name, slug):
 
 
 @on_list_pages
+def test_list_shows_the_kind_and_the_category_in_its_language(name):
+    code = LIST_PAGES[name][0]
+    expected = {slug: helpers.labels(h['kind'], h['category'], code) for slug, h in helpers.article_headers().items()}
+    assert helpers.list_labels(page(name).body) == expected, '%s: before each date, the labels %s; expected %s' % (name, helpers.list_labels(page(name).body), expected)
+
+
+@on_list_pages
 def test_list_is_newest_first(name):
     slugs = re.findall(r'<h2 lang="en"><a href="/en/articles/([^/]+)/"', page(name).body)
     headers = helpers.article_headers()
@@ -1670,6 +1694,15 @@ def test_feed_addresses_are_whole_and_those_of_the_site_exist(slug):
     ours = [a[key] for tag, a, line in parser.tags for key in ('href', 'src') if (a.get(key) or '').startswith(helpers.base())]
     missing = [url for url in ours if not os.path.isfile(helpers.local_file(url[len(helpers.base()) - 1:]))]
     assert not problems and not missing, 'feed.xml: the entry for %s: %s; addresses of the site that do not exist: %s' % (slug, problems, missing)
+
+
+def test_each_feed_entry_carries_the_licence():
+    """In <rights>, as plain text, the sentence of the article's page, with the licence's address written out. Each
+    entry has its own, and the feed none: an entry copied out of the feed keeps it (RFC 4287, 4.2.10)."""
+    rights = [[(r.text, r.attrib) for r in e.findall('a:rights', ATOM)] for e in feed().findall('a:entry', ATOM)]
+    assert rights and all(r == [(helpers.LICENCE_IN_THE_FEED, {})] for r in rights), 'feed.xml: each entry should have one <rights>, with:\n  %s\n  and they have %s' % (
+        helpers.LICENCE_IN_THE_FEED, rights)
+    assert feed().find('a:rights', ATOM) is None, 'feed.xml: the licence is of each entry, and not of the whole feed'
 
 
 def test_feed_updated_is_the_newest_change():

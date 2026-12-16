@@ -6,7 +6,8 @@
   as on the other pages.
 
   The four lists have the same articles, from newest to oldest, without pagination: the title in
-  English (lang="en" and hreflang="en" on the link), the date in the language's format and the
+  English (lang="en" and hreflang="en" on the link), the kind and the category, with the labels of the
+  list's language ([kinds] and [categories], in its file), the date in the language's format and the
   summary in the list's language. On the Portuguese, Spanish and Italian lists, a sentence at the top
   says the articles are written in English. At the end, the link to the feed.
 
@@ -15,7 +16,7 @@
   all four.
 
   The list's title, "Articles", is a section title, in Cinzel, like those on the home page
-  (ADR 9); the articles' titles, in EB Garamond.
+  (ADR 9); the articles' titles and the labels, in EB Garamond.
 #}
 {% extends 'layout.html' %}
 {% set og_type = 'website' %}
@@ -55,7 +56,7 @@
 {% for p in posts %}
       <article class="entry">
         <h2 lang="{{ p.lang }}"><a href="/{{ p.path }}" hreflang="{{ p.lang }}">{{ p.title_html }}</a></h2>
-        <p class="meta">{{ time_tag(p.date, e) }}</p>
+        <p class="meta">{{ e.kinds[p.kind] }}; {{ e.categories[p.category] }}; {{ time_tag(p.date, e) }}</p>
         <p>{{ p.summary[e.code] }}</p>
       </article>
 {% endfor %}
