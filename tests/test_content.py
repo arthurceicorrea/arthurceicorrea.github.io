@@ -15,7 +15,7 @@ rule, the kind is one of the two, the category is one of those written here, and
 the date is not in the future. And it checks that the build (ci/articles.py, with ci/header.py,
 ci/parser.py, ci/body.py, ci/images.py and ci/obsidian_syntax.py) refuses, with a message that names the file and
 the field, or the line of the file, each problem it must refuse: what YAML reads differently from
-what was meant (an unquoted no, a day in quotes, a tag, a table), a field written twice, a comment
+what was meant (an unquoted no, a day in quotes, a tag, a table), a day that does not exist, a field written twice, a comment
 that shares its line, where YAML cuts a text at a space and a #, a line that starts with a # where a text may
 go on, which YAML drops (and the comments on a line of their own that must pass, COMMENTS), a control character, or half of a
 character, written as an escape, a line break for YAML that is none in the file, two articles with one
@@ -669,6 +669,10 @@ REFUSED = {
     'a slug read as a number': ('an-article.md', header(slug='2026') + 'Text.\n', 'slug should be a text, and YAML read it as a number: 2026'),
     'date as text': ('an-article.md', header('date: 2026-08-24', 'date: "2026-08-24"'), 'date should be a day, and YAML read it as a text'),
     'a date with a time': ('an-article.md', header('date: 2026-08-24', 'date: 2026-08-24 10:00:00') + 'Text.\n', 'date should be a day, and YAML read it as a date with a time: 2026-08-24 10:00:00'),
+    'a day that does not exist': ('an-article.md', header('date: 2026-08-24', 'date: 2026-02-30') + 'Text.\n', 'date has a value that does not exist (line 4 of the file): '),
+    'a day of revision that does not exist': ('an-article.md', also('updated: 2026-09-31') + 'Text.\n', 'updated has a value that does not exist (line 5 of the file): '),
+    'a day that does not exist, where a text goes': (
+        'an-article.md', header('pt: Resumo.', 'pt: 2026-02-30') + 'Text.\n', 'summary has a value that does not exist (line 7 of the file): '),
     'a summary read as false': ('an-article.md', header('pt: Resumo.', 'pt: off') + 'Text.\n', 'summary.pt should be a text'),
     'summary not a table': ('an-article.md', GOOD_HEADER.split('summary:')[0] + 'summary: Summary.\npublish: true\n---\nText.\n',
                             'summary should be a table'),

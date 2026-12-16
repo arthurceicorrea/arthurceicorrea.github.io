@@ -30,7 +30,7 @@ writes it:
 
 The header is read with PyYAML's safe loader, and the type of each field is checked, since YAML
 reads some values differently from what was meant: an unquoted no is false, 2026 is a number, a
-day in quotes is a text. A value of another type, an empty field, a YAML tag (!!str) and a field
+day in quotes is a text. A day that does not exist (2026-02-30), a value of another type, an empty field, a YAML tag (!!str) and a field
 written twice are refused, never repaired (ADR 16).
 
 A text between double quotes takes escapes, and YAML reads "\\x1b", "\\e" and "\\0" as control
@@ -59,7 +59,7 @@ encoding, with the line. ci/obsidian.py, which reads the same notes before they 
 
 The build stops, with a message that names the file and the field, or the line of the file, if:
 the file is not in UTF-8; the header is missing or is not valid YAML; a comment shares its line with anything else, or is
-indented where a text may go on; a required field is missing; a field is empty or of another type, or a text with a control
+indented where a text may go on; a day does not exist; a required field is missing; a field is empty or of another type, or a text with a control
 character or half of one; one of those three is typed in it; the slug does not follow its rule; the
 kind is neither article nor research; the category is not in the language files; publish is not true; the date is in the future; or there is
 an unknown field.
@@ -160,6 +160,18 @@ def twice(node, where, seen):
             twice(item, where, seen)
 
 
+def existing(root, where):
+    """Refuses a value that YAML takes for a day and that is none, such as 2026-02-30, with the field it is in:
+    PyYAML stops there with a ValueError, which names neither the file nor the field."""
+    loader = yaml.SafeLoader('')
+    for key, value in root.value if isinstance(root, yaml.MappingNode) else []:
+        try:
+            loader.construct_object(value, deep=True)
+        except ValueError as error:
+            raise ArticleError('%s: %s has a value that does not exist (line %d of the file): %s; write a day of the calendar, without quotes, as in '
+                               '2026-08-24, or, if it is a text, put it in quotes' % (where, key.value, key.start_mark.line + 2, error)) from None
+
+
 def may_go_on(token):
     """Whether a line under this value could be more of it: a text without quotes, or one over lines, after
     | or >. YAML reads no text in true, in a number or in a day, so nothing is cut under one."""
@@ -218,7 +230,7 @@ def comment(text, where):
 def read_header(text, where):
     """The header as YAML reads it, with the safe loader: a table of fields. A line break that does not
     look like one, a comment that shares its line or may be a line of a text, a YAML tag and a field written
-    twice, which the loader would take in silence, are refused. The header's first line is the file's second."""
+    twice, which the loader would take in silence, are refused; and so is a day that does not exist, at which it stops. The header's first line is the file's second."""
     found = BREAKS.search(text)
     if found:
         raise ArticleError('%s: a character that is not shown, U+%04X, in the header (line %d of the file); YAML ends a line there, or reads it as '
@@ -229,7 +241,9 @@ def read_header(text, where):
             if getattr(event, 'tag', None):
                 raise ArticleError('%s: YAML tag %s in the header (line %d of the file); the header takes no tags, only values'
                                    % (where, event.tag, event.start_mark.line + 2))
-        twice(yaml.compose(text, Loader=yaml.SafeLoader), where, set())
+        root = yaml.compose(text, Loader=yaml.SafeLoader)
+        twice(root, where, set())
+        existing(root, where)
         header = yaml.safe_load(text)
     except yaml.YAMLError as error:
         mark = getattr(error, 'problem_mark', None)
