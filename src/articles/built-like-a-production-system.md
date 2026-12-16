@@ -2,6 +2,7 @@
 title: "[Sapientis est ordinare]{lang=la}: A Personal Website Built Like a Production System"
 slug: built-like-a-production-system
 date: 2026-11-27
+updated: 2026-12-16
 kind: article
 category: devops
 summary:
@@ -22,7 +23,7 @@ The code behind it was less disciplined than the process around it. All four lan
 
 ## A staged plan
 
-Instead of rewriting everything at once, I wrote a [plan in stages](https://github.com/arthurceicorrea/arthurceicorrea.github.io/blob/main/docs/PLAN.md) (in Portuguese). Each stage states its goal and what changes, and most also list what is out of scope and give a concrete definition of done. Two rules apply throughout:
+Instead of rewriting everything at once, I wrote a [plan in stages](https://github.com/arthurceicorrea/arthurceicorrea.github.io/blob/main/docs/PLAN.md). Each stage states its goal and what changes, and most also list what is out of scope and give a concrete definition of done. Two rules apply throughout:
 
 - **Visitors shouldn’t notice a thing.** Same design, same content, same quality scores, unless a stage sets out to change them.
 - **The existing tests are the safety net.** A test changes only when a stage deliberately changes what it checks, and every such change is explained.
