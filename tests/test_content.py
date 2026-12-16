@@ -39,7 +39,7 @@ quotation opening the text becomes the epigraph, with its source, and that the r
 number of words divided by 230, rounded up. And that each planted defect of ci/defects.py can still be planted:
 its texts occur exactly once in their files, and the tests that must catch it exist. And that each font
 file has its row, with its SHA-256, in the recipe of the fonts (ci/fonts.py). And that no page of PAGES, in tests/helpers.py,
-is missing from the addresses that Lighthouse (ci/lighthouserc.json) and the monitoring (ci/monitor.py) open.
+is missing from the addresses that Lighthouse (ci/lighthouserc.json), the monitoring (ci/monitor.py) and axe (tests/test_a11y.py) open.
 
 Usage: python -m pytest tests/test_content.py
 """
@@ -61,6 +61,7 @@ import pytest
 
 import helpers
 import pictures
+import test_a11y
 from conftest import FORGED
 
 sys.path.insert(0, os.path.join(helpers.REPO, 'ci'))
@@ -1987,6 +1988,12 @@ def opened_by_the_monitoring():
     return set(found['PAGES'])
 
 
+def opened_by_axe():
+    """The addresses in PAGES, in tests/test_a11y.py. The home page is there as ?lang=en: with another language, in ?lang= or in
+    the visitor's browser, it leads away to that language's page."""
+    return {'' if address == '?lang=en' else address for address in test_a11y.PAGES}
+
+
 # Each list written by hand, and the pages it may leave out, with the reason. A new page goes in the lists, or here.
 LISTS = {
     'ci/lighthouserc.json': (opened_by_lighthouse, {
@@ -1995,6 +2002,10 @@ LISTS = {
     'ci/monitor.py': (opened_by_the_monitoring, {
         '404.html': 'it is checked in the answer to an address that does not exist, and not at its own',
     }),
+    'tests/test_a11y.py': (opened_by_axe, dict.fromkeys(
+        ['en/articles/index.html', 'es/articulos/index.html', 'it/articoli/index.html'],
+        'the four lists of the articles have one template, and pt/artigos/ stands for them',
+    )),
 }
 
 

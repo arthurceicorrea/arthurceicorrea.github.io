@@ -19,7 +19,8 @@ tests and this script themselves; rows 224 to 268, the importer, whose row 258 i
 case in the names of files, as Windows does; and rows 269 on, what the triage that opened stage D found without a row, or
 with a weak test: rows 269 to 271, the header and the HTML of an article; 272 and 273, a tag and the line of an image; 274 and 275,
 the summaries on the lists; 276 to 279, the addresses that Lighthouse and the monitoring open; 280 to 283, a line of the header that
-starts with a #, where a text may go on and where none does; 284 and 285, what a message says to write in an alternative text; and 286, a day that does not exist).
+starts with a #, where a text may go on and where none does; 284 and 285, what a message says to write in an alternative text; 286, a day that does not exist; and 287 and
+288, the addresses that axe opens).
 Each row is one small, deliberate defect: the edits that plant it (a file, a text that must occur in it
 exactly once, and what replaces it; or a file deleted), whether the site must be built before the tests
 run, and the tests that must catch it. For each row, in turn, this script makes a temporary git worktree
@@ -1008,6 +1009,13 @@ DEFECTS = [
     defect('286', 'A day that does not exist, with which the build stops without saying where',
            [(HEADER, '        existing(root, where)\n', '')],
            [REFUSED_ARTICLE], build=False),
+    # the addresses that axe opens, written by hand
+    defect('287', 'A page that axe never opens',
+           [('tests/test_a11y.py', "'es/privacidad/', 'it/privacy/',", "'es/privacidad/',")],
+           [LISTED], build=False),
+    defect('288', 'The home page that axe opens only with the languages that lead away from it',
+           [('tests/test_a11y.py', "'?lang=en', ", '')],
+           [LISTED], build=False),
 ]
 
 

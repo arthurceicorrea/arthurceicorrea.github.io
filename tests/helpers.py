@@ -45,7 +45,7 @@ def published():
 ARTICLE_PAGES = {address.lstrip('/') + 'index.html': 'en' for address in published()}
 # The site's pages and the edition each one must have: the 404 page holds all four (None).
 # tests/test_static.py checks that every page in sitemap.xml is here: a new page without tests fails. And
-# tests/test_content.py, that every page here is in the lists of Lighthouse and of the monitoring.
+# tests/test_content.py, that every page here is in the lists of Lighthouse, of the monitoring and of axe.
 PAGES = {'index.html': 'en', **{name: tag for name, (code, tag) in LANGUAGE_PAGES.items()},
          **{name: tag for name, (code, tag) in GRATIARUM_PAGES.items()},
          **{name: tag for name, (code, tag) in PRIVACY_PAGES.items()},
