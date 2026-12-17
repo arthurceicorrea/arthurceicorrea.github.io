@@ -23,6 +23,7 @@ One stage is in progress at a time. The order of the queue is Arthur's, and chan
 Ideas not yet triaged, one per line: date, idea, origin.
 
 - 2026-12-16: an image whose alternative text has an inline footnote and one `]` too few, `![a chart ^[b](figure-one.png)`, is published as text, `![a chart` and the number of the footnote, since the parser reads `^[b]` as the note and no image is left. If the file is beside the note, the build refuses it as an image that no article shows; if it is not, nothing says so. Proposed outcome: on hold, until a note has one. From the small pull request "The header and the messages".
+- 2026-12-17: two ways of writing a Brazilian phone number that the detector does not find, `ci/personal_data.py`: the area code with its zero, `(011) 3123-4567`, and a dash or a hyphen that is not the one of the keyboard, an en dash or a non-breaking hyphen, between the halves. The separators are spaces, dots and `-` only, and an en dash is also what a range of years or pages is written with, so it needs its samples. Proposed outcome: a small pull request. From the small pull request "The phone detector".
 
 ## Queue
 
