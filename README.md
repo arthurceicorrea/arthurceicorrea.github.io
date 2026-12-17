@@ -102,6 +102,7 @@ docs/
   workflows/site.yml    the pipeline: check, audit the dependencies, publish, check the live site
   workflows/monitor.yml the weekly live check
   workflows/infra.yml   the Terraform check on pull requests that touch infra/, and the plan on main
+  workflows/pins.yml    run by hand: whether a GitHub App's token can read the pinned repositories
   dependabot.yml        weekly updates of actions and tools
 Makefile                setup, lint, build, test, serve, import
 make.ps1                the same targets in PowerShell, for Windows without make
