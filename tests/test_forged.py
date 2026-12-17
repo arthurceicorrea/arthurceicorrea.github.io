@@ -24,19 +24,30 @@ not: figures in the three formats, footnotes, highlighted code. Here, that it ha
 image is copied as it is and carries the size written below; tests/test_browser.py and
 tests/test_a11y.py open its page in Chrome.
 
+The projects are forged too (tests/projects.py, ADR 19): six, in the language files after the real ones, and
+a list of the pins with five of them, in another order. The home page and the four portfolio pages show the five
+in the order of the list, each with all its texts in the page's language; the sixth, in the files and not in the
+list, is nowhere in the site; and the CV, whose HTML is written here without printing it, has the first four.
+
 It does not need the built site, nor Chrome.
 
 Usage: python -m pytest tests/test_forged.py
 """
 import os
 import re
+import sys
 import xml.etree.ElementTree as ET
 
 import pytest
 
 import helpers
-from conftest import FORGED
+import projects
+from conftest import FORGED, PINNED
 from helpers import ARTICLE_LISTS, CODES
+
+sys.path.insert(0, os.path.join(helpers.REPO, 'ci'))
+import build
+import pins
 
 # The forged articles and the research note, newest first, written here and not read from their headers.
 NEWEST_FIRST = ['bravo-is-the-newest', 'echo-is-a-research-note', 'delta-is-the-second-newest', 'alpha-is-the-second-oldest',
@@ -229,3 +240,53 @@ def test_each_forged_image_is_copied_as_it_is_and_carries_its_size(forged_site, 
     written = re.findall(r'<img src="[^"]*%s" alt="[^"]+" width="(\d+)" height="(\d+)">' % re.escape(name), page_of(forged_site, COMPLETE))
     expected = tuple(str(n) for n in IMAGES[name])
     assert written and set(written) == {expected}, '%s: width and height %s; the image was drawn with %s' % (name, written, expected)
+
+
+# ---------- the projects (ADR 19) ----------
+
+PROJECTS = {'pt': 'projetos', 'en': 'projects', 'es': 'proyectos', 'it': 'progetti'}  # the projects section's anchor
+CV_PROJECTS = 4  # the CV carries the first four of the list
+
+
+def shown_projects(section, attributes=''):
+    """Each entry of a section: (the project whose title it has, its HTML)."""
+    found = re.findall(r'<article%s>(.*?)</article>' % attributes, section, flags=re.S)
+    return [(next((n for n in projects.NAMES if '<h3>Forged project %s,' % n in article), '?'), article) for article in found]
+
+
+def project_problems(shown, code, fields):
+    """What each project should have and does not: its texts in the language and its repository's address."""
+    return ['%s: %s' % (name, piece) for name, article in shown
+            for piece in [projects.text(name, field, code) for field in fields] + ['href="%s"' % projects.address(name)] if piece not in article]
+
+
+@pytest.mark.parametrize('name, code', list(PORTFOLIO.items()))
+def test_page_shows_the_projects_of_the_list_in_its_order(forged_site, name, code):
+    """Those of the list and no others: the language files have more, in another order."""
+    section = re.search(r'<section class="sec" id="%s">(.*?)</section>' % PROJECTS[code], read(forged_site, name), flags=re.S).group(1)
+    shown = shown_projects(section, ' class="entry"')
+    assert [project for project, _ in shown] == list(PINNED), '%s: the projects shown are %s; expected those of the list, in its order: %s' % (
+        name, [project for project, _ in shown], list(PINNED))
+    problems = project_problems(shown, code, projects.FIELDS)
+    assert not problems, '%s: missing from the projects: %s' % (name, problems)
+
+
+def test_project_outside_the_list_is_nowhere_in_the_site(forged_site):
+    outside = [name for name in projects.NAMES if name not in PINNED]
+    files = [os.path.join(folder, name) for folder, _, names in os.walk(forged_site) for name in names if name.endswith(('.html', '.xml', '.txt'))]
+    found = [name for name in files for project in outside
+             if projects.address(project) in read('', name) or 'Forged project %s,' % project in read('', name)]
+    assert outside and files and not found, 'the projects %s, which are not in the list, are in %s' % (outside, found)
+
+
+@pytest.mark.parametrize('code', list(CODES))
+def test_cv_carries_the_first_four_projects_of_the_list(tmp_path, code):
+    content = build.load_content(projects.content_folder(tmp_path / 'content'))
+    content = pins.arrange(content, pins.load(projects.pins_file(tmp_path / 'pins.toml', PINNED)))
+    build.cv_pages(str(tmp_path), content, [], build.page_table(content, []))
+    section = read(tmp_path, 'cv-%s.html' % code).split('<h2>%s</h2>' % content[code]['sections']['projects']['title'], 1)[1].split('</section>', 1)[0]
+    shown = shown_projects(section)
+    assert [project for project, _ in shown] == list(PINNED[:CV_PROJECTS]), 'the CV in %s has the projects %s; expected the first four of %s' % (
+        code, [project for project, _ in shown], list(PINNED))
+    problems = project_problems(shown, code, ('title', 'meta', 'summary', 'stack', 'role'))
+    assert not problems, 'the CV in %s: missing from the projects: %s' % (code, problems)

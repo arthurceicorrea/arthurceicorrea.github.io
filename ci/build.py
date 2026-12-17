@@ -3,6 +3,9 @@
 - Reads the texts from src/content/<language>.toml (ci/content.py) and stops, with a message, if a
   text is missing, of another kind or empty, or if two pages or two sections would share an address
   or an anchor.
+- Reads which projects show, and in what order, from src/pins.toml (ci/pins.py), and stops, with a
+  message, if one of them has no texts in a language, or if the list has a problem. The page shows
+  them all, and the CV, the first four.
 - Builds each page from a template (Jinja2) that extends src/layout.html, which holds the
   <head>, the language switcher and the footer, shared by all of them. The pages are in a
   single table, PAGES: each entry gives the template and the address of each language, and
@@ -42,7 +45,8 @@
   writes version.txt with the published commit, which the monitoring checks on the live site.
 
 The build is split into modules, one per responsibility (ADR 18): ci/content.py (the texts, their
-parity, the addresses, the anchors and the labels of the kinds and of the categories), ci/articles.py (the collection of articles,
+parity, the addresses, the anchors, the projects and the labels of the kinds and of the categories), ci/pins.py (the list of the
+projects that show, and their texts in its order), ci/articles.py (the collection of articles,
 their images and the feed), ci/header.py (the header of an article), ci/parser.py (the Markdown of
 its body, read and written in HTML), ci/body.py (the checks of the body, the title, the epigraph and
 the reading time), ci/images.py (the size of an image, and whether its file may be published),
@@ -50,9 +54,9 @@ ci/obsidian_syntax.py (the link between notes and the list of Obsidian's syntax
 that is refused), and this script, which still holds the rest and calls them in order. A part leaves
 this script when a stage changes it.
 
-Usage: python ci/build.py [--content FOLDER] [--articles FOLDER] [--out FOLDER] [--no-cv]
-  (from the repository root; creates or recreates the output folder, by default _site/). The folders
-  default to the repository's: src/content/, src/articles/ and _site/. --no-cv skips printing the CVs,
+Usage: python ci/build.py [--content FOLDER] [--pins FILE] [--articles FOLDER] [--out FOLDER] [--no-cv]
+  (from the repository root; creates or recreates the output folder, by default _site/). They default
+  to the repository's: src/content/, src/pins.toml, src/articles/ and _site/. --no-cv skips printing the CVs,
   and with them Chrome; the tests use these to build a site with forged content (ADR 18).
 """
 import argparse
@@ -73,6 +77,7 @@ from markupsafe import Markup
 
 import articles
 import content as texts
+import pins
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, '_site')
@@ -94,6 +99,8 @@ LINKEDIN = 'https://www.linkedin.com/in/arthurceicorrea/'
 GITHUB = 'https://github.com/arthurceicorrea'
 # Articles in the home page's section: the newest featured, and the earlier ones on a line each.
 HOME_ARTICLES = 3
+# Projects in the CV: the first of the list, as many as fit in its two pages (ADR 19).
+CV_PROJECTS = 4
 # Security policy of every page: styles and scripts only from the site's own files.
 POLICY = ("default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self' data:; "
           "connect-src 'self'; base-uri 'none'; form-action 'none'")
@@ -331,12 +338,22 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+def cv_pages(folder, content, posts, table):
+    """Writes the HTML of each CV, cv-<language>.html, in folder: it is printed, and not published."""
+    env = environment()
+    chosen = [p for p in posts if p.cv]  # those marked cv: true, two at most (ci/articles.py)
+    for code in TAGS:
+        e = edition(code, content)
+        render(env, 'cv.html', 'cv-%s.html' % code, folder=folder, e=e, email=EMAIL, linkedin=LINKEDIN,
+               github=GITHUB, site=BASE + code + '/', base=BASE, chosen=chosen, long_date=long_date,
+               articles_url=BASE + table['articles'].paths[code], cv_projects=CV_PROJECTS,
+               adds_nothing=adds_nothing, page_label=page_label(e.resume.page))
+
+
 def cvs(content, posts, table):
     """Writes /cv/arthur-cei-correa-cv-<language>.pdf: builds src/cv.html in a temporary folder,
     with the fonts and the style, serves that folder on a local server and prints it in Chrome."""
     from playwright.sync_api import Error, sync_playwright
-    env = environment()
-    chosen = [p for p in posts if p.cv]  # those marked cv: true, two at most (ci/articles.py)
     target = os.path.join(OUT, 'cv')
     os.makedirs(target, exist_ok=True)
     with tempfile.TemporaryDirectory() as folder:
@@ -345,12 +362,7 @@ def cvs(content, posts, table):
         shutil.copytree(os.path.join(SRC, 'fonts'), os.path.join(folder, 'fonts'), dirs_exist_ok=True)
         with open(os.path.join(folder, 'cv.css'), 'w', encoding='utf-8', newline='\n') as f:
             f.write(stylesheet(*CV_CSS))
-        for code in TAGS:
-            e = edition(code, content)
-            render(env, 'cv.html', 'cv-%s.html' % code, folder=folder, e=e, email=EMAIL, linkedin=LINKEDIN,
-                   github=GITHUB, site=BASE + code + '/', base=BASE, chosen=chosen, long_date=long_date,
-                   articles_url=BASE + table['articles'].paths[code],
-                   adds_nothing=adds_nothing, page_label=page_label(e.resume.page))
+        cv_pages(folder, content, posts, table)
         server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=folder))
         threading.Thread(target=server.serve_forever, daemon=True).start()
         address = 'http://127.0.0.1:%d/' % server.server_address[1]
@@ -376,6 +388,7 @@ def cvs(content, posts, table):
 def arguments(argv=None):
     parser = argparse.ArgumentParser(description='Builds the published folder from the repository.')
     parser.add_argument('--content', default=os.path.join(SRC, 'content'), help='the language files (default: src/content)')
+    parser.add_argument('--pins', default=os.path.join(SRC, 'pins.toml'), help='the projects that show, in order (default: src/pins.toml)')
     parser.add_argument('--articles', default=os.path.join(SRC, 'articles'), help='the articles (default: src/articles)')
     parser.add_argument('--out', default=OUT, help='where the site is written (default: _site)')
     parser.add_argument('--no-cv', dest='cv', action='store_false', help='skip printing the CVs, and Chrome')
@@ -387,7 +400,7 @@ def main(argv=None):
     options = arguments(argv)
     OUT = os.path.abspath(options.out)
     try:
-        content = load_content(options.content)
+        content = pins.arrange(load_content(options.content), pins.load(options.pins))
         # today in São Paulo's time zone: an article dated today in Brazil is not refused as future
         posts = articles.load(options.articles, datetime.datetime.now(articles.ZONE).date(), texts.categories(content), BASE,
                               content[DEFAULT]['articles']['note_back'])

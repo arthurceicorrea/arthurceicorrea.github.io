@@ -1,7 +1,8 @@
 {#
   PDF CV (Jinja2), one per language, built by ci/build.py with the texts in
   src/content/<language>.toml: the same as the page's (summary, projects, article, skills,
-  languages, education and experience) and those in [resume], which only the CV uses. The articles
+  languages, education and experience) and those in [resume], which only the CV uses. Of the
+  projects, only the first ones of src/pins.toml (CV_PROJECTS, in ci/build.py). The articles
   are those marked cv: true in the header (two at most), with the title, the date and the summary
   read from src/articles/; a last line gives the address of the article list in the CV's language.
   This HTML is not published: the build opens it in Chrome (Playwright) and publishes only the PDF,
@@ -58,7 +59,7 @@
 
 <section>
   <h2>{{ e.sections.projects.title }}</h2>
-{% for p in e.projects %}
+{% for p in e.projects[:cv_projects] %}
   <article>
     <h3>{{ p.title }}</h3>
     <p class="meta">{{ p.meta }}</p>
@@ -69,11 +70,7 @@
       <div><dt>{{ e.ui.role }}</dt> <dd>{{ p.role }}</dd></div>
 {% endif %}
       <div><dt>{{ e.ui.stack }}</dt> <dd>{{ p.stack }}</dd></div>
-{% if p.repo is defined %}
       <div><dt>{{ e.ui.repository }}</dt> <dd><a href="{{ p.repo }}">{{ url_label(p.repo) }}</a></dd></div>
-{% else %}
-      <div><dt>{{ e.ui.repository }}</dt> <dd>{{ p.repo_note }}</dd></div>
-{% endif %}
     </dl>
   </article>
 {% endfor %}

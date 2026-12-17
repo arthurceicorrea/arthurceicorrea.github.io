@@ -30,7 +30,7 @@ robots.txt, sitemap.xml, the published version, the bold font (EB Garamond semib
 published file (the whole HTML of the pages, the feed, the contact card and the other text files) or in the CVs (ADR 16), and the generated CVs: all four exist, carry the page's texts in their language
 (summary, education and experience, projects, skills, languages and the essay's summary), fit in
 two pages and number the pages in the CV's language. The portfolio's own content, read here again from
-each language file: every project field, education entry, skill group, language and glance item on its
+each language file: every field of each project of src/pins.toml, in its order, education entry, skill group, language and glance item on its
 language's page, with the exact number of entries; every date written out in the page's language, with
 the months and the order written in this file; and the "Skip to content" link, first on every page with
 content, leading to <main id="content">.
@@ -53,7 +53,7 @@ from urllib.parse import urlsplit
 import pytest
 
 import helpers
-from helpers import (ALLOWED_EXTERNAL, ARTICLE_LISTS, ARTICLE_PAGES, CODES, GRATIARUM, GRATIARUM_PAGES, LANGUAGE_PAGES, LANGS,
+from helpers import (ARTICLE_LISTS, ARTICLE_PAGES, CODES, GRATIARUM, GRATIARUM_PAGES, LANGUAGE_PAGES, LANGS,
                      LIST_PAGES, LOCALES, PAGES, POLICY, PRIVACY, PRIVACY_PAGES, RESOURCE_TAGS, VOID, page)
 
 helpers.require_site()
@@ -241,7 +241,7 @@ def test_local_paths_are_absolute(name):
 
 @pytest.mark.parametrize('name, tag, attrs, line, url', links('external'))
 def test_external_url_is_allowed(name, tag, attrs, line, url):
-    assert url.startswith(ALLOWED_EXTERNAL), \
+    assert helpers.allowed(url), \
         '%s, line %d: an external address not in the ALLOWED_EXTERNAL list (tests/helpers.py): %s' % (name, line, url)
 
 
@@ -322,7 +322,7 @@ def test_structured_data_describes_the_person_and_the_site(name):
 @on_pages_with_data
 def test_listed_profiles_are_allowed(name):
     profiles = page(name).person().get('sameAs', [])
-    assert all(u.startswith(ALLOWED_EXTERNAL) for u in profiles), '%s: a profile not in the allowed list: %s' % (name, profiles)
+    assert all(helpers.allowed(u) for u in profiles), '%s: a profile not in the allowed list: %s' % (name, profiles)
 
 
 @on_pages_with_data
@@ -330,7 +330,7 @@ def test_listed_articles_are_by_the_author(name):
     nodes = page(name).structured_data() or []
     person = page(name).person()
     works = [n for n in nodes if n.get('@type') == 'Article']
-    assert all(w.get('url', '').startswith(ALLOWED_EXTERNAL) and w.get('author', {}).get('@id') == person.get('@id') for w in works), \
+    assert all(helpers.allowed(w.get('url', '')) and w.get('author', {}).get('@id') == person.get('@id') for w in works), \
         '%s: an article without the right author or with an address not allowed: %s' % (name, [w.get('url') for w in works])
 
 
@@ -998,6 +998,21 @@ def test_latin_is_identical_in_the_four_languages(group):
         group, names[0], first, '\n  '.join('%s: %s' % item for item in different.items()))
 
 
+# ---------- the projects that show (ADR 19) ----------
+
+@functools.lru_cache(maxsize=None)
+def pinned():
+    """The addresses in src/pins.toml, in its order, read here again and not by the build."""
+    import tomllib
+    with open(os.path.join(helpers.REPO, 'src', 'pins.toml'), 'rb') as f:
+        return [pin['repository'] for pin in tomllib.load(f)['pins']]
+
+
+def listed_projects(texts):
+    """The projects of the list, in its order, with their texts in a language file: [(address, texts), ...]."""
+    return [(address, texts['projects'][address]) for address in pinned()]
+
+
 # ---------- CVs and contact card ----------
 
 CV_NAMES = ['arthur-cei-correa-cv-%s.pdf' % code for code in CODES]
@@ -1047,6 +1062,9 @@ def squeezed(text):
     return re.sub(r'\s+', '', text)
 
 
+CV_PROJECTS = 4  # the CV carries the first four projects of the list (ADR 19)
+
+
 def site_texts():
     """The page's texts that the CV must also carry, per language: (language, where, text)."""
     import tomllib
@@ -1058,10 +1076,10 @@ def site_texts():
         found += [(code, 'intro.glance[%d]' % i, g['text']) for i, g in enumerate(c['intro']['glance'], 1)]
         for i, e in enumerate(c['education'], 1):
             found += [(code, 'education[%d].%s' % (i, k), e[k]) for k in ('title', 'meta', 'text')]
-        for i, p in enumerate(c['projects'], 1):
+        for i, (address, p) in enumerate(listed_projects(c)[:CV_PROJECTS], 1):
             found += [(code, 'projects[%d].%s' % (i, k), p[k]) for k in ('title', 'meta', 'summary', 'stack')]
             found.append((code, 'projects[%d].role' % i, p['role']))
-            found.append((code, 'projects[%d].repo' % i, p['repo'].split('://', 1)[1] if 'repo' in p else p['repo_note']))
+            found.append((code, 'projects[%d].repo' % i, address.split('://', 1)[1]))
         for i, g in enumerate(c['skills']['groups'], 1):
             found += [(code, 'skills.groups[%d].%s' % (i, k), g[k]) for k in ('name', 'items')]
         found += [(code, 'languages.items[%d]' % i, '%s (%s)' % (lang['name'], lang['level'])) for i, lang in enumerate(c['languages']['items'], 1)]
@@ -1790,7 +1808,7 @@ def test_home_section_says_articles_are_in_english(name):
 
 # ---------- the portfolio on the page (ADR 16) ----------
 # Each language file, read here again and not by the build, must be on the portfolio page of its
-# language entry by entry, field by field and with the exact number of entries. A template that
+# language (of the projects, those of src/pins.toml, in its order) entry by entry, field by field and with the exact number of entries. A template that
 # drops a field or cuts a loop short fails here, not only in the CV.
 
 PORTFOLIO_PAGES = {'index.html': 'en', **{name: code for name, (code, tag) in LANGUAGE_PAGES.items()}}
@@ -1839,17 +1857,17 @@ def link_or_text(dd):
 @on_each_portfolio
 def test_portfolio_shows_every_project_with_every_field(name, code):
     c = language_file(code)
+    listed = listed_projects(c)
     found = entries(portfolio_section(name, code, 'projects'))
-    assert len(found) == len(c['projects']), \
-        '%s: the page shows %d projects; %s.toml has %d' % (name, len(found), code, len(c['projects']))
+    assert len(found) == len(listed), '%s: the page shows %d projects; src/pins.toml has %d' % (name, len(found), len(listed))
     ui = c['ui']
     problems = []
-    for i, (p, entry) in enumerate(zip(c['projects'], found, strict=True), 1):
+    for i, ((address, p), entry) in enumerate(zip(listed, found, strict=True), 1):
         for field, piece in (('title', '<h3>%s</h3>' % p['title']), ('meta', '<p class="meta">%s</p>' % p['meta']),
                              ('summary', '<p>%s</p>' % p['summary'])):
             if piece not in entry:
                 problems.append('projects[%d].%s' % (i, field))
-        expected = [(ui['stack'], p['stack']), (ui['repository'], p.get('repo') or p['repo_note']),
+        expected = [(ui['stack'], p['stack']), (ui['repository'], address),
                     (ui['problem'], p['problem']), (ui['role'], p['role'])]
         shown = [(dt, link_or_text(dd)) for dt, dd in pairs(entry)]
         if shown != expected:

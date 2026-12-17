@@ -9,6 +9,8 @@ key, or the address; the build stops with it and publishes nothing. Nothing is r
   Extra keys in another language are allowed (for example, a note that only one language has).
 - No empty text (empty): a text made only of spaces is refused in every language, pt.toml
   included, except those in EMPTY_ALLOWED, which are empty on purpose.
+- The projects (projects, ADR 19): each has its texts in a table named by its repository's address, the
+  same projects in all four languages, whether they show or not: that is in src/pins.toml (ci/pins.py).
 - The translated addresses ([<table>] path) are lowercase letters without accents, digits and hyphens.
 - One page per address (unique_addresses), and one section per anchor in each language
   (unique_anchors), the anchors the templates write themselves included.
@@ -32,6 +34,11 @@ EMPTY_ALLOWED = {('en', 'articles.written_in')}
 # link's target and the top of the page.
 FIXED_ANCHORS = {'content', 'top'}
 ADDRESS = re.compile(r'[a-z0-9]+(-[a-z0-9]+)*')
+# The address of a repository, as GitHub writes it, and how the messages say it: no slash, .git or anything
+# else after the name, which would be another text for the same repository.
+REPOSITORY = re.compile(r'https://github\.com/[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}/(?!\.{1,2}\Z)[A-Za-z0-9._-]{1,100}(?<!\.git)')
+FORM = 'the address of a repository as GitHub writes it, https://github.com/<owner>/<name>'
+BARE_KEY = re.compile(r'[A-Za-z0-9_-]+')  # a key that TOML takes without quotes
 
 
 class ContentError(Exception):
@@ -53,6 +60,12 @@ def kind(value):
     return 'a date'
 
 
+def inside(path, key):
+    """The path of a key inside another, as the file writes it: an address used as a key goes in quotes."""
+    name = key if BARE_KEY.fullmatch(key) else '"%s"' % key
+    return path + '.' + name if path else name
+
+
 def missing(reference, other, path=''):
     """What is missing from other, compared with reference (pt.toml): keys, list items, and values of
     another kind (a text where pt.toml has a list, for example). Extra keys in other are allowed."""
@@ -61,7 +74,7 @@ def missing(reference, other, path=''):
     if isinstance(reference, dict):
         found = []
         for key, value in reference.items():
-            where = path + '.' + key if path else key
+            where = inside(path, key)
             found += missing(value, other[key], where) if key in other else ['missing %s' % where]
         return found
     if isinstance(reference, list):
@@ -74,7 +87,7 @@ def missing(reference, other, path=''):
 def empty(value, path=''):
     """The keys whose text is empty or only spaces, also inside tables and lists."""
     if isinstance(value, dict):
-        return [found for key, v in value.items() for found in empty(v, path + '.' + key if path else key)]
+        return [found for key, v in value.items() for found in empty(v, inside(path, key))]
     if isinstance(value, list):
         return [found for i, v in enumerate(value) for found in empty(v, '%s[%d]' % (path, i + 1))]
     return [path] if isinstance(value, str) and not value.strip() else []
@@ -89,6 +102,7 @@ def check(content):
     if problems:
         raise ContentError('Texts with a problem (every key in pt.toml must exist in the other languages, '
                            'with a value of the same kind, and no text may be empty):\n  ' + '\n  '.join(problems))
+    projects(content)
     unique_anchors(content)
     categories(content)
     kinds(content)
@@ -158,6 +172,31 @@ def kinds(content):
     if absent:
         raise ContentError('src/content/%s.toml: [kinds] has no label for %s; each kind an article may have (%s) has its label, '
                            'a text, in all four languages' % (REFERENCE, ' and '.join(absent), ', '.join(KINDS)))
+
+
+def projects(content):
+    """Refuses projects that are not tables named by an address (ADR 19), an address that is not in the
+    form GitHub writes, with which no project of src/pins.toml would find its texts, a repository twice
+    in a file, its address differing only in the capitals, which GitHub ignores (TOML itself refuses one
+    written alike), and a project that is not in all four languages: the parity check lets a language
+    have more than pt.toml."""
+    tables = {code: content[code].get('projects') for code in CODES}
+    problems = ['src/content/%s.toml: projects should be tables named by the address of each repository, [projects."https://github.com/<owner>/<name>"]' % code
+                for code, table in tables.items() if not isinstance(table, dict) or not all(isinstance(v, dict) for v in table.values())]
+    if not problems:
+        for code, table in tables.items():
+            seen = {}
+            for address in table:
+                if not REPOSITORY.fullmatch(address):
+                    problems.append('src/content/%s.toml: [projects."%s"] should be named by %s' % (code, address, FORM))
+                first = seen.setdefault(address.casefold(), address)
+                if first != address:
+                    problems.append('src/content/%s.toml: %s and %s are one repository' % (code, first, address))
+            problems += ['src/content/%s.toml has no texts for %s, which %s.toml has' % (other, address, code)
+                         for other in CODES for address in table if address not in tables[other]]
+    if problems:
+        raise ContentError('Projects with a problem (each has its texts in a table named by its repository\'s address, in all four languages):\n  '
+                           + '\n  '.join(problems))
 
 
 def categories(content):

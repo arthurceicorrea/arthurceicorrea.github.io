@@ -7,8 +7,8 @@ Optional variable CHROME_PATH: the path of an installed Chrome; without it, the 
 
 Fixtures (values the tests receive by parameter name):
   site_url     the address of a local server serving the built site; one per run
-  forged_site  the folder of a site built with the forged articles (tests/forged/articles/), in a temporary
-               folder: it never goes in _site/; one per run
+  forged_site  the folder of a site built with the forged articles (tests/forged/articles/) and the forged
+               projects (tests/projects.py), in a temporary folder: it never goes in _site/; one per run
   forged_url   the address of a local server serving it; one per run
   browser      a headless Chrome (Playwright); one per run
   axe          the text of axe.min.js
@@ -24,8 +24,11 @@ import threading
 import pytest
 
 import helpers
+import projects
 
 FORGED = os.path.join(helpers.REPO, 'tests', 'forged', 'articles')
+# The forged list of the pins: not in the order of the language files, and without the project "six".
+PINNED = ('four', 'one', 'five', 'three', 'two')
 AXE_ADVICE = pytest.StashKey[set]()
 
 
@@ -53,9 +56,9 @@ def serving(folder, handler=Quiet):
     server.shutdown()
 
 
-def build_site(articles, out):
-    """Builds a site with the real build and the articles of another folder, without the CVs."""
-    command = [sys.executable, os.path.join(helpers.REPO, 'ci', 'build.py'), '--articles', str(articles), '--out', str(out), '--no-cv']
+def build_site(articles, out, *options):
+    """Builds a site with the real build and the articles of another folder, without the CVs; options, more of the build's."""
+    command = [sys.executable, os.path.join(helpers.REPO, 'ci', 'build.py'), '--articles', str(articles), '--out', str(out), '--no-cv', *options]
     built = subprocess.run(command, cwd=helpers.REPO, capture_output=True, text=True, encoding='utf-8', errors='replace', stdin=subprocess.DEVNULL)  # noqa: S603 -- the build, with fixed arguments
     assert built.returncode == 0, 'the build of %s stopped: %s' % (articles, built.stderr.strip())
     return out
@@ -70,7 +73,9 @@ def site_url():
 
 @pytest.fixture(scope='session')
 def forged_site(tmp_path_factory):
-    return build_site(FORGED, tmp_path_factory.mktemp('forged') / '_site')
+    folder = tmp_path_factory.mktemp('forged')
+    return build_site(FORGED, folder / '_site', '--content', str(projects.content_folder(folder / 'content')),
+                      '--pins', str(projects.pins_file(folder / 'pins.toml', PINNED)))
 
 
 @pytest.fixture(scope='session')

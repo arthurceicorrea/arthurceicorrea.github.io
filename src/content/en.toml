@@ -112,41 +112,38 @@ text = "Portuguese (native), English (fluent), Spanish (advanced)"
 term = "Graduation"
 text = "December 2027, FIAP"
 
-# Projects, in the page's order. To add one, add a [[projects]] block in the same position in all four
-# files. repo is the repository's address; without a public repository, use repo_note instead.
-[[projects]]
+# The texts of the projects, each in a table named by its repository's address, as GitHub writes it. To add
+# one, add its table in all four files. Which projects show, and in what order, is in src/pins.toml, and not
+# here: the texts of a project that is not there stay, and do not show.
+[projects."https://github.com/CodeSquad-FIAP/VinheriaAgnello"]
 title = "Vinheria Agnello: infrastructure integration"
 meta = "FIAP, 2026 (phase 7), with team CodeSquad"
 summary = "I integrated two .NET microservices in Docker Compose, with networking, authentication and TLS, and set up the Jenkins pipeline that delivers them."
 stack = "Docker Compose, .NET, dnsmasq, JWT, TLS, Jenkins, Tableau, Node-RED (MQTT)."
-repo = "https://github.com/CodeSquad-FIAP/VinheriaAgnello"
 problem = "Getting two .NET microservices to work together, with network services (DNS and DHCP), authentication and encrypted traffic, and automating delivery."
 role = "I integrated and validated the two microservices with Docker Compose, with DNS and DHCP (dnsmasq), JWT authentication and TLS. I configured the Jenkins pipeline that builds, publishes and deploys the services, with automated validation scripts and execution evidence. I also contributed Tableau and Node-RED (MQTT) dashboards."
 
-[[projects]]
+[projects."https://github.com/CodeSquad-FIAP/Frio-Solidario-Global-Solution"]
 title = "Frio Solidário, Global Solution 2026/2 (FIAP)"
 meta = "November 2026, with the CodeSquad team"
 summary = "I handled security and testing for the API, which monitors the cold chain of food banks."
 stack = ".NET 10, EF Core, PostgreSQL, JWT, BCrypt, xUnit."
-repo = "https://github.com/CodeSquad-FIAP/Frio-Solidario-Global-Solution"
 problem = "Monitor the cold chain in food banks and donor shops: sensors measure temperature, humidity and door opening, the API checks each reading against the equipment’s range, and the app warns the volunteer before a batch is lost."
 role = "Security and testing of a .NET API: JWT authentication, role-based access, per-institution data isolation, and protection against SQL injection and XSS; an 8-case test plan executed with evidence, and xUnit tests of the business rules, such as the alert rule."
 
-[[projects]]
+[projects."https://github.com/CodeSquad-FIAP/SellOutEasyTrack"]
 title = "SellOut EasyTrack"
 meta = "2nd place in the FIAP Challenge 2025 (Asteria), with team CodeSquad"
 summary = "A desktop sales management application; I mainly developed the core back-end logic."
 stack = "Java 11, Maven, MySQL, FlatLaf, JUnit, R (analysis)."
-repo = "https://github.com/CodeSquad-FIAP/SellOutEasyTrack"
 problem = "A desktop application for sales management, built for the FIAP Challenge 2025."
 role = "I mainly developed the core back-end logic."
 
-[[projects]]
+[projects."https://github.com/arthurceicorrea/arthurceicorrea.github.io"]
 title = "This site"
 meta = "2026, personal project"
 summary = "A portfolio in four languages, published only after it passes automated tests. I conceived and led the project."
 stack = "HTML and CSS, GitHub Pages, GitHub Actions, Python, Playwright, axe-core, Lighthouse."
-repo = "https://github.com/arthurceicorrea/arthurceicorrea.github.io"
 problem = "A portfolio in four languages, accessible and free of third-party resources, published only after it passes automated tests."
 role = "I conceived and led the project: I set the requirements, the pipeline checks and the priorities for each improvement. I used AI as a tool to write the code."
 
