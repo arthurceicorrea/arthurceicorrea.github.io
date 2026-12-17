@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-02
+- Amended by: [ADR 19](0019-projects-from-github.md): an automation does not merge by itself just because the check passed. Only a change of the list of the pins does, merged by the workflow that opened it, with GitHub's auto-merge setting off; every other automation waits for the owner
 
 ## Context
 

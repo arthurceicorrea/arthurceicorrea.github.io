@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-11
+- Amended by: [ADR 19](0019-projects-from-github.md): the workflow of stage D runs weekly, not daily, and brings from GitHub only which repositories are pinned and in what order, with no description and no language. That change merges without the owner's reading, since it carries no text; the decision below holds for it
 - Related: [ADR 2](0002-content-security-policy-in-a-meta-tag-with-self.md), [ADR 4](0004-no-third-party-resources-and-no-analytics.md), [ADR 6](0006-one-pull-request-per-change-with-required-pipeline.md), [ADR 11](0011-articles-in-markdown-in-english-built-by-the-same-script.md), [ADR 12](0012-proportionality-nothing-heavier-without-a-concrete-trigger.md)
 
 ## Context
