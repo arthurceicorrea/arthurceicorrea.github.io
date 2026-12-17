@@ -79,11 +79,7 @@
           <dt>{{ e.ui.stack }}</dt>
           <dd>{{ p.stack }}</dd>
           <dt>{{ e.ui.repository }}</dt>
-{% if p.repo is defined %}
           <dd><a href="{{ p.repo }}" target="_blank" rel="noopener noreferrer">{{ url_label(p.repo) }}{{ new_tab(e) }}</a></dd>
-{% else %}
-          <dd>{{ p.repo_note }}</dd>
-{% endif %}
         </dl>
         <details>
           <summary><span class="see">{{ e.ui.see_details }}</span><span class="hide">{{ e.ui.hide_details }}</span></summary>

@@ -7,7 +7,9 @@ it.toml fails test_texts_are_complete[it] and says which key is missing. The che
 with a table of defects it must report (an item that disappears, an empty text, a wrong kind), so a
 check that reports nothing fails here (ADR 16). So are the refusals of two pages at one address and
 two sections with one anchor, of a category that is not in all four languages, and of a kind without its
-label in one of them. It does not need the built site.
+label in one of them; and of the projects (ADR 19): the texts, each in a table named by its repository's address, the
+same in all four languages, and the list of those that show, src/pins.toml, each with its texts (PROJECTS_REFUSED,
+PINS_REFUSED). It does not need the built site.
 
 It also checks the articles (src/articles/), reading the YAML header here again, and not through
 the build: the header has title, date and the four summaries, none empty; the slug follows its
@@ -61,6 +63,7 @@ import pytest
 
 import helpers
 import pictures
+import projects
 import test_a11y
 from conftest import FORGED
 
@@ -71,6 +74,7 @@ import content as texts
 import fonts
 import header as reader
 import parser
+import pins
 
 CONTENT = os.path.join(helpers.REPO, 'src', 'content')
 # The site's address and the name of a footnote's way back, which the build hands to the articles: written here
@@ -106,6 +110,7 @@ REFERENCE = {
     'craft': ['One', 'Two'],
     'projects': [{'title': 'A', 'summary': 'About A'}, {'title': 'B', 'summary': 'About B'}],
     'months': 12,
+    'repositories': {'https://github.com/owner/name': {'role': 'Role'}},
 }
 
 
@@ -130,6 +135,9 @@ PARITY_DEFECTS = {
     'a key inside a table': ((('section', 'text'), None), 'section.text'),
     'an item that disappears from a list': ((('projects',), [{'title': 'A', 'summary': 'About A'}]), 'projects'),
     'a key inside a list item': ((('projects', 1, 'summary'), None), 'projects[2].summary'),
+    'a table named by an address': ((('repositories', 'https://github.com/owner/name'), None), 'repositories."https://github.com/owner/name"'),
+    'a key inside a table named by an address': ((('repositories', 'https://github.com/owner/name', 'role'), None),
+                                                 'repositories."https://github.com/owner/name".role'),
     'a text where a list was': ((('craft',), 'One, Two'), 'craft'),
     'a list where a text was': ((('title',), ['Title']), 'title'),
     'a text where a table was': ((('section',), 'Heading'), 'section'),
@@ -318,6 +326,180 @@ def test_build_refuses_bad_kinds(case):
     with pytest.raises(texts.ContentError) as error:
         texts.check(content)
     assert 'src/content/pt.toml: ' + where in str(error.value), 'message without %r: %s' % (where, error.value)
+
+
+# ---------- the projects (ADR 19): their texts, in the language files, and the list of those that show ----------
+
+ONE, SIX = projects.address('one'), projects.address('six')
+
+
+def forged_content(tmp_path):
+    return texts.load(projects.content_folder(tmp_path / 'content'))
+
+
+def in_every_language(change):
+    def changed(content):
+        for code in helpers.CODES:
+            change(content[code]['projects'])
+    return changed
+
+
+# (the change, what the message must name), on the forged projects
+PROJECTS_REFUSED = {
+    'the projects as a list, as they were before': (lambda c: [c[code].update(projects=list(c[code]['projects'].values())) for code in helpers.CODES],
+                                                    'pt.toml: projects should be tables named by the address'),
+    'no projects at all': (lambda c: [c[code].pop('projects') for code in helpers.CODES], 'pt.toml: projects should be tables'),
+    'a text outside the tables of the projects': (in_every_language(lambda p: p.update(title='Title')), 'pt.toml: projects should be tables'),
+    'a project in one language only': (lambda c: [c[code]['projects'].pop(SIX) for code in ('pt', 'es', 'it')], 'pt.toml has no texts for ' + SIX),
+    'an address with a slash at the end': (in_every_language(lambda p: p.update({SIX + '/': p.pop(SIX)})), 'pt.toml: [projects."%s/"]' % SIX),
+    'the address git clones from': (in_every_language(lambda p: p.update({SIX + '.git': p.pop(SIX)})), 'pt.toml: [projects."%s.git"]' % SIX),
+    'the name without the address': (in_every_language(lambda p: p.update({'project-six': p.pop(SIX)})), 'pt.toml: [projects."project-six"]'),
+    'a repository twice, in other capitals': (in_every_language(lambda p: p.update({SIX.replace('project', 'Project'): p[SIX]})),
+                                              'pt.toml: %s and %s are one repository' % (SIX, SIX.replace('project', 'Project'))),
+}
+
+
+@pytest.mark.parametrize('case', list(PROJECTS_REFUSED))
+def test_build_refuses_bad_projects(tmp_path, case):
+    change, where = PROJECTS_REFUSED[case]
+    content = forged_content(tmp_path)
+    change(content)
+    with pytest.raises(texts.ContentError) as error:
+        texts.check(content)
+    assert 'src/content/' + where in str(error.value), 'message without %r: %s' % (where, error.value)
+
+
+@pytest.mark.parametrize('code', list(helpers.CODES))
+def test_build_refuses_a_project_that_is_not_in_one_language(tmp_path, code):
+    """Whether it shows or not. In pt.toml, a refusal of its own; in the other three, the parity check, which compares them with it."""
+    content = forged_content(tmp_path)
+    del content[code]['projects'][SIX]
+    with pytest.raises(texts.ContentError) as error:
+        texts.check(content)
+    where = 'src/content/%s.toml%s' % (code, ' has no texts for ' + SIX if code == 'pt' else ': missing projects."%s"' % SIX)
+    assert where in str(error.value), 'message without %r: %s' % (where, error.value)
+
+
+@pytest.mark.parametrize('code', list(helpers.CODES))
+def test_build_refuses_an_empty_text_of_a_project(tmp_path, code):
+    """Whether it shows or not: the texts are checked without the list."""
+    content = forged_content(tmp_path)
+    content[code]['projects'][SIX]['role'] = ' '
+    with pytest.raises(texts.ContentError) as error:
+        texts.check(content)
+    where = 'src/content/%s.toml: projects."%s".role is empty' % (code, SIX)
+    assert where in str(error.value), 'message without %r: %s' % (where, error.value)
+
+
+def test_build_refuses_a_repository_twice_in_a_language_file(tmp_path):
+    """Written alike, TOML itself refuses it."""
+    folder = projects.content_folder(tmp_path / 'content', lambda code: projects.table('six', code) * 2)
+    with pytest.raises(texts.ContentError) as error:
+        texts.load(folder)
+    assert 'src/content/pt.toml' in str(error.value) and SIX in str(error.value), 'message without the file or the repository: %s' % error.value
+
+
+def test_build_accepts_the_list_of_the_pins():
+    """The real list, with the real texts. Which projects it has is not written here: the weekly workflow changes it."""
+    listed = pins.load(os.path.join(helpers.REPO, 'src', 'pins.toml'))
+    arranged = pins.arrange(build.load_content(), listed)
+    for code in helpers.CODES:
+        assert [p['repo'] for p in arranged[code]['projects']] == [pin['repository'] for pin in listed]
+
+
+def pin(repository=ONE, number='1', more=''):
+    return '[[pins]]\nrepository = "%s"\nnumber = %s\n%s' % (repository, number, more)
+
+
+GOOD = pin(SIX, '6')
+# (the list, what the message must name)
+PINS_REFUSED = {
+    'an empty file': ('', 'has no project'),
+    'an empty list': ('pins = []\n', 'has no project'),
+    'a text where the list was': ('pins = "%s"\n' % ONE, 'has no project'),
+    'invalid TOML': (GOOD + '[[pins]\n', 'is not valid TOML'),
+    'a file that is not in UTF-8': (b'# \xe9\n' + GOOD.encode(), 'is not valid TOML'),
+    'a text beside the number': (GOOD + pin(more='title = "One"\n'), 'pins[2] should have repository and number, and nothing else'),
+    'a pin without its number': (GOOD + '[[pins]]\nrepository = "%s"\n' % ONE, 'pins[2] should have repository and number'),
+    'a pin without its address': (GOOD + '[[pins]]\nnumber = 1\n', 'pins[2] should have repository and number'),
+    'an address where a pin was': ('pins = ["%s"]\n' % ONE, 'pins[1] should have repository and number'),
+    'a key outside the pins': ('title = "One"\n' + GOOD, 'title is not expected there'),
+    'a number in quotes': (GOOD + pin(number='"1"'), "pins[2]: number = '1' should be a whole number"),
+    'a number that is not whole': (GOOD + pin(number='1.0'), 'pins[2]: number = 1.0 should be a whole number'),
+    'true in the place of the number': (GOOD + pin(number='true'), 'pins[2]: number = True should be a whole number'),
+    'zero': (GOOD + pin(number='0'), 'pins[2]: number = 0 should be a whole number above zero'),
+    'a number below zero': (GOOD + pin(number='-1'), 'pins[2]: number = -1 should be a whole number above zero'),
+    'a repository twice': (GOOD + pin() + pin(number='2'), 'pins[3] (%s) has the repository of pins[2]' % ONE),
+    'a repository twice, in other capitals': (GOOD + pin() + pin(ONE.replace('forged', 'Forged'), '2'), 'has the repository of pins[2]'),
+    'a number twice': (GOOD + pin() + pin(projects.address('two'), '1'), 'pins[3] (%s) has the number of pins[2]' % projects.address('two')),
+    'a number where the address was': (GOOD + '[[pins]]\nrepository = 1\nnumber = 1\n', 'pins[2]: repository = 1 should be the address'),
+    **{'the address %r' % address: (GOOD + pin(address), 'pins[2]: repository = %r should be the address of a repository' % address) for address in (
+        ONE + '/', ONE + '.git', ONE + '?tab=readme', ONE + '#readme', ONE + '/tree/main', ONE + ' ', ONE.replace('https', 'http'),
+        ONE.replace('github', 'www.github'), ONE.replace('github.com', 'gitlab.com'), ONE.replace('github.com', 'github.com.example.org'),
+        ONE.replace('https://', ''), 'https://github.com/forged-owner', 'https://github.com/forged-owner/..', 'https://github.com/-owner/name',
+        'https://github.com/forged_owner/name', 'https://github.com/forged-owner/náme', '')},
+}
+
+
+@pytest.mark.parametrize('case', list(PINS_REFUSED))
+def test_build_refuses_a_bad_list_of_the_pins(tmp_path, case):
+    written, where = PINS_REFUSED[case]
+    (tmp_path / 'pins.toml').write_bytes(written if isinstance(written, bytes) else written.encode())
+    with pytest.raises(texts.ContentError) as error:
+        pins.load(tmp_path / 'pins.toml')
+    assert 'src/pins.toml' in str(error.value) and where in str(error.value), 'message without %r: %s' % (where, error.value)
+
+
+def test_build_stops_without_the_list_of_the_pins(tmp_path):
+    """Through the build itself: it says so, and publishes nothing."""
+    with pytest.raises(SystemExit) as stopped:
+        build.main(['--no-cv', '--pins', str(tmp_path / 'pins.toml'), '--out', str(tmp_path / 'site')])
+    assert 'src/pins.toml does not exist' in str(stopped.value.code) and not (tmp_path / 'site').exists()
+
+
+@pytest.mark.parametrize('address', ['https://github.com/a/b', 'https://github.com/Owner-1/Name.of_the-repository', 'https://github.com/a/a.github.io',
+                                     'https://github.com/a/.github'])
+def test_build_accepts_an_address_as_github_writes_it(tmp_path, address):
+    (tmp_path / 'pins.toml').write_text(pin(address), encoding='utf-8')
+    assert pins.load(tmp_path / 'pins.toml') == [{'repository': address, 'number': 1}]
+
+
+@pytest.mark.parametrize('lost', ['every text', *projects.FIELDS])
+def test_build_refuses_a_pin_without_its_texts(tmp_path, lost):
+    """Lost in the four languages alike, which no comparison between them sees: each file is named, with the repository."""
+    folder = projects.content_folder(tmp_path / 'content', lambda code: projects.table('one', code) + (
+        '' if lost == 'every text' else projects.table('six', code, leave_out=lost)))
+    with pytest.raises(texts.ContentError) as error:
+        pins.arrange(texts.load(folder), pins.load(projects.pins_file(tmp_path / 'pins.toml', ['one', 'six'])))
+    for code in helpers.CODES:
+        where = 'src/content/%s.toml%s' % (code, ' has no texts for ' + SIX if lost == 'every text' else ': the texts of %s have no %s' % (SIX, lost))
+        assert where in str(error.value) and ONE not in str(error.value), 'message without %r: %s' % (where, error.value)
+
+
+@pytest.mark.parametrize('code', list(helpers.CODES))
+def test_build_stops_at_a_pin_without_its_texts_in_one_language(tmp_path, code):
+    """Through the build itself: whichever check finds it, the message names the repository and the language file, and no other file."""
+    folder = projects.content_folder(tmp_path / 'content', lambda other: '' if other == code else projects.table('six', other))
+    with pytest.raises(SystemExit) as stopped:
+        build.main(['--no-cv', '--content', str(folder), '--pins', str(projects.pins_file(tmp_path / 'pins.toml', ['six'])), '--out', str(tmp_path / 'site')])
+    said = str(stopped.value.code)
+    named = [other for other in helpers.CODES if re.search(r'src/content/%s\.toml[^\n]*%s' % (other, re.escape(SIX)), said)]
+    assert named == [code] and not (tmp_path / 'site').exists(), 'the message should name %s.toml and %s: %s' % (code, SIX, said)
+
+
+# ---------- the external addresses the interface may cite (tests/helpers.py) ----------
+
+@pytest.mark.parametrize('url, expected', [
+    ('https://github.com/arthurceicorrea', True),
+    ('https://github.com/arthurceicorrea/a-repository', True),
+    ('https://github.com/CodeSquad-FIAP/a-repository', True),
+    ('https://github.com/arthurceicorrea-and-more', False),
+    ('https://github.com/arthurceicorrea-and-more/a-repository', False),
+    ('https://github.com/CodeSquad-FIAP-and-more/a-repository', False),
+    (ONE, False),
+])
+def test_repository_is_allowed_by_its_owner(url, expected):
+    assert helpers.allowed(url) is expected
 
 
 # ---------- articles: each file's header ----------

@@ -20,8 +20,10 @@ case in the names of files, as Windows does; and rows 269 on, what the triage th
 with a weak test: rows 269 to 271, the header and the HTML of an article; 272 and 273, a tag and the line of an image; 274 and 275,
 the summaries on the lists; 276 to 279, the addresses that Lighthouse and the monitoring open; 280 to 283, a line of the header that
 starts with a #, where a text may go on and where none does; 284 and 285, what a message says to write in an alternative text; 286, a day that does not exist; 287 and
-288, the addresses that axe opens; 289 to 298, the separators of a phone number, and the years that are none; and 299 and 300, a second #
-in a comment of the header).
+288, the addresses that axe opens; 289 to 298, the separators of a phone number, and the years that are none; 299 and 300, a second #
+in a comment of the header; and rows 301 on, the projects (ADR 19): 301 to 310, what the list of the pins may not be; 311 to 314, the
+texts of its projects and their order; 315 to 319, the projects in the language files; 320 and 321, the CV, and the list the tests
+hand to the build; and 322, the owners a project may have).
 Each row is one small, deliberate defect: the edits that plant it (a file, a text that must occur in it
 exactly once, and what replaces it; or a file deleted), whether the site must be built before the tests
 run, and the tests that must catch it. For each row, in turn, this script makes a temporary git worktree
@@ -71,6 +73,8 @@ OBSIDIAN = 'ci/obsidian_syntax.py'
 IMAGES = 'ci/images.py'
 DETECTOR = 'ci/personal_data.py'
 IMPORTER = 'ci/obsidian.py'
+PINS = 'ci/pins.py'
+TEXTS = 'ci/content.py'
 STYLES = 'src/css/components.css'
 REFUSED_ARTICLE = CONTENT + 'test_build_refuses_a_bad_article'
 REFUSED_IMAGE = CONTENT + 'test_build_refuses_a_bad_image'
@@ -82,6 +86,11 @@ FEED_TEXTS = CONTENT + 'test_feed_carries_a_title_and_a_summary_with_markup_char
 COMMENT_ACCEPTED = CONTENT + 'test_build_accepts_a_comment_on_a_line_of_its_own_where_no_text_goes_on'
 SAID = CONTENT + 'test_what_a_message_says_to_write_is_published_where_it_is_said'
 LISTED = CONTENT + 'test_no_page_is_missing_from_a_list_of_addresses'
+REFUSED_PINS = CONTENT + 'test_build_refuses_a_bad_list_of_the_pins'
+REFUSED_PROJECTS = CONTENT + 'test_build_refuses_bad_projects'
+WITHOUT_TEXTS = CONTENT + 'test_build_refuses_a_pin_without_its_texts'
+PINS_ORDER = FORGED + 'test_page_shows_the_projects_of_the_list_in_its_order'
+ARRANGED = "projects=[dict(content[code]['projects'][pin['repository']], repo=pin['repository']) for pin in pins]"
 LICENCE_TEST = STATIC + 'test_licence_is_the_last_thing_on_each_articles_page_and_on_no_other'
 SKIP_LINK = ('<a class="skip" href="#content">\n{% for e in editions %}\n  <span class="t" lang="{{ e.tag }}">{{ e.ui.skip }}</span>\n'
              '{% endfor %}\n</a>\n')
@@ -116,7 +125,7 @@ DEFECTS = [
            [BROWSER + 'test_every_focused_element_has_a_visible_outline']),
     defect('8', 'The portfolio showing only two projects',
            [('src/page.html', '{% for p in e.projects %}', '{% for p in e.projects[:2] %}')],
-           [PORTFOLIO_PROJECTS]),
+           [PORTFOLIO_PROJECTS, PINS_ORDER]),
     defect('9', 'An empty text in one language',
            [('src/content/it.toml', 'text = "Tirocinio o posizione junior in DevOps, IA applicata e sicurezza"', 'text = ""')],
            [CONTENT + 'test_no_text_is_empty', CONTENT + 'test_build_accepts_the_texts'], build=False),
@@ -1056,6 +1065,73 @@ DEFECTS = [
            [(HEADER, "        ended = at + len(text[at:].split('\\n')[0])\n", ''),
             (HEADER, 'if at < ended or any(', "if text[text.rfind('\\n', 0, at) + 1:at].lstrip().startswith('#') or any(")],
            [REFUSED_ARTICLE], build=False),
+    # the projects (ADR 19): the list of the pins, which a workflow writes and nobody reads before it is merged
+    defect('301', 'Without the list of the pins, the build stopping without saying why',
+           [(PINS, '    except FileNotFoundError:\n', '    except ZeroDivisionError:\n')],
+           [CONTENT + 'test_build_stops_without_the_list_of_the_pins'], build=False),
+    defect('302', 'A list of the pins that is not TOML, with which the build stops without saying where',
+           [(PINS, '    except ValueError as error:', '    except ZeroDivisionError as error:')],
+           [REFUSED_PINS], build=False),
+    defect('303', 'An empty list of the pins accepted: a page without projects',
+           [(PINS, 'if not isinstance(pins, list) or not pins:', 'if not isinstance(pins, list):')],
+           [REFUSED_PINS], build=False),
+    defect('304', 'Something besides the pins accepted in their list',
+           [(PINS, "for key in data if key != 'pins']", 'for key in data if False]')],
+           [REFUSED_PINS], build=False),
+    defect('305', 'A text accepted in a pin, beside the address and the number',
+           [(PINS, 'or set(pin) != KEYS:', 'or not KEYS <= set(pin):')],
+           [REFUSED_PINS], build=False),
+    defect('306', 'An address in the list of the pins that is not in the form of a repository accepted',
+           [(PINS, " or not REPOSITORY.fullmatch(pin['repository']):", ':')],
+           [REFUSED_PINS], build=False),
+    defect('307', 'Zero or less accepted as the number of a repository',
+           [(PINS, " or pin['number'] < 1:", ':')],
+           [REFUSED_PINS], build=False),
+    defect('308', 'true accepted as the number of a repository',
+           [(PINS, "if type(pin['number']) is not int or", "if not isinstance(pin['number'], int) or")],
+           [REFUSED_PINS], build=False),
+    defect('309', 'A repository twice in the list of the pins, in other capitals, accepted',
+           [(PINS, "('repository', str.casefold)", "('repository', str)")],
+           [REFUSED_PINS], build=False),
+    defect('310', 'One number at two addresses in the list of the pins accepted',
+           [(PINS, "(('repository', str.casefold), ('number', int))", "(('repository', str.casefold),)")],
+           [REFUSED_PINS], build=False),
+    defect('311', 'A pin without its texts, with which the build stops without saying which',
+           [(PINS, '            if found is None:\n', '            if False:\n')],
+           [WITHOUT_TEXTS], build=False),
+    defect('312', 'A pin with one of its texts missing in the four languages accepted',
+           [(PINS, '            if absent:\n', '            if False:\n')],
+           [WITHOUT_TEXTS], build=False),
+    defect('313', 'The projects in the order of the language files, and not of the list of the pins',
+           [(PINS, ARRANGED, ARRANGED.replace('in pins]', "in sorted(pins, key=lambda pin: list(content[code]['projects']).index(pin['repository']))]"))],
+           [PINS_ORDER], build=False),
+    defect('314', 'A project with texts shown without being in the list of the pins',
+           [(PINS, ARRANGED, "projects=[dict(found, repo=address) for address, found in content[code]['projects'].items()]")],
+           [PINS_ORDER, FORGED + 'test_project_outside_the_list_is_nowhere_in_the_site'], build=False),
+    defect('315', 'Projects that are not tables named by an address accepted, as the list they were',
+           [(TEXTS, ' if not isinstance(table, dict) or not all(isinstance(v, dict) for v in table.values())]', ' if False]')],
+           [REFUSED_PROJECTS], build=False),
+    defect('316', 'Texts under an address that is not in the form of a repository accepted, and never found',
+           [(TEXTS, '                if not REPOSITORY.fullmatch(address):\n', '                if False:\n')],
+           [REFUSED_PROJECTS], build=False),
+    defect('317', 'A repository twice in a language file, in other capitals, accepted',
+           [(TEXTS, '                if first != address:\n', '                if False:\n')],
+           [REFUSED_PROJECTS], build=False),
+    defect('318', 'A project that pt.toml does not have accepted: the parity check allows what is more than it',
+           [(TEXTS, 'for address in table if address not in tables[other]]', 'for address in table if False]')],
+           [REFUSED_PROJECTS, CONTENT + 'test_build_refuses_a_project_that_is_not_in_one_language'], build=False),
+    defect('319', 'The address git clones from, with .git, accepted as the address of a repository',
+           [(TEXTS, r'(?<!\.git)', '')],
+           [REFUSED_PINS, REFUSED_PROJECTS], build=False),
+    defect('320', 'The CV with five projects',
+           [('ci/build.py', 'CV_PROJECTS = 4\n', 'CV_PROJECTS = 5\n')],
+           [FORGED + 'test_cv_carries_the_first_four_projects_of_the_list'], build=False),
+    defect('321', 'The build reading its own list of the pins when it is given another',
+           [('ci/build.py', 'pins.load(options.pins)', "pins.load(os.path.join(SRC, 'pins.toml'))")],
+           [PINS_ORDER], build=False),
+    defect('322', "The repositories of another owner allowed, when the name starts as Arthur's",
+           [('tests/helpers.py', "    'https://github.com/arthurceicorrea/',\n", "    'https://github.com/arthurceicorrea',\n")],
+           [CONTENT + 'test_repository_is_allowed_by_its_owner'], build=False),
 ]
 
 

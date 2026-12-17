@@ -50,15 +50,15 @@ PAGES = {'index.html': 'en', **{name: tag for name, (code, tag) in LANGUAGE_PAGE
          **{name: tag for name, (code, tag) in GRATIARUM_PAGES.items()},
          **{name: tag for name, (code, tag) in PRIVACY_PAGES.items()},
          **{name: tag for name, (code, tag) in LIST_PAGES.items()}, **ARTICLE_PAGES, '404.html': None}
-# External addresses the interface and the templates may cite. It does not apply to links in the body
-# of articles, which may lead to any https address (tests/test_static.py, body links).
+# External addresses the interface and the templates may cite: what each may start with. It does not apply to
+# links in the body of articles, which may lead to any https address (tests/test_static.py, body links).
 ALLOWED_EXTERNAL = (
     'https://arthurceicorrea.dev/',
-    'https://github.com/arthurceicorrea',
     'https://www.linkedin.com/in/arthurceicorrea/',
-    'https://github.com/CodeSquad-FIAP/Frio-Solidario-Global-Solution',
-    'https://github.com/CodeSquad-FIAP/SellOutEasyTrack',
-    'https://github.com/CodeSquad-FIAP/VinheriaAgnello',
+    # the owners a project may have (ADR 19), written here and not read from src/pins.toml: the repository of
+    # anyone else fails until its owner is added. Each ends in a slash, or another owner's name could start with it
+    'https://github.com/arthurceicorrea/',
+    'https://github.com/CodeSquad-FIAP/',
     # articles that also came out on LinkedIn (the linkedin field in an article's header)
     'https://www.linkedin.com/pulse/',
     # the two policies cited on the privacy page
@@ -67,6 +67,15 @@ ALLOWED_EXTERNAL = (
     # the licence of the articles, at the end of each one's page: that address, and not the whole site
     'https://creativecommons.org/licenses/by/4.0/',
 )
+# The GitHub profile, which has no slash at the end: this address, and not what starts with it.
+GITHUB_PROFILE = 'https://github.com/arthurceicorrea'
+
+
+def allowed(url):
+    """Whether the interface and the templates may cite an external address."""
+    return url == GITHUB_PROFILE or url.startswith(ALLOWED_EXTERNAL)
+
+
 # The labels of the kinds and of the categories, by language, and the sentence of the licence, written here again,
 # and not read from the language files, so the tests do not agree with the build by construction.
 KIND_LABELS = {
