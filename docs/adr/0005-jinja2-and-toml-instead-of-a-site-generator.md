@@ -2,6 +2,7 @@
 
 - Status: accepted; extended by [ADR 11](0011-articles-in-markdown-in-english-built-by-the-same-script.md), which answers the last consequence below for articles
 - Date: 2026-11-24
+- Amended by: [ADR 19](0019-projects-from-github.md): a project is no longer added by its `[[projects]]` block alone. Its texts are identified by its repository, and the pins of the GitHub profile decide which projects show and in what order; so from stage D of the [roadmap](../ROADMAP.md#d-projects-from-github) on, once its model is built
 
 ## Context
 
