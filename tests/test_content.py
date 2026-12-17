@@ -1922,12 +1922,24 @@ PHONES = [
     '+55 11 91234-5678', '+55 (11) 91234-5678', '+5511912345678', '+55 11 3123 4567', '+1 415 555 0100', '+1 (415) 555-0100',
     '+39 06 1234 5678', '(11) 91234-5678', '(11)91234-5678', '(11) 3123-4567', '11 91234-5678', '11 3123 4567', '11.91234.5678',
     '91234-5678', '9 1234-5678', '912345678', '<a href="tel:+5511912345678">call</a>', 'TEL:+55',
+    # several separators in a row: a landline for the area code, since a mobile is also found without it
+    '(11) 3123 - 4567', '(11) - 3123  4567', '11 91234 - 5678', '11 3123 - 4567', '11 - 3123-4567', '11  3123  4567', '11. 3123. 4567',
+    '91234 - 5678', '9 - 1234-5678', '9  1234  5678',
+    '11\n3123-4567', '11 3123\n4567', '91234\n5678',  # a line break by itself
+    # halves that read as years: with one separator each, with only one of them a year, or with a 9 or the country before them
+    '11 2023-2027', '(11) 2023-2027', '9 2023-2027', '11 2023 - 4567', '11 3123 - 2027', '92023 - 2027', '+55 11 2023 - 2027',
 ]
 # What the site does write and the detector must leave alone: dates, times, versions, references, commits.
 NOT_PHONES = [
     '2026-08-24', '2026-11-25T00:00:00-03:00', '<time datetime="2026-08-24">24 agosto 2026</time>', 'February 2023 to December 2027',
     '2023-2027', 'UTC−3', 'Page 1 of 2', 'Jas 1:17', 'Prov 19:14', 'SCG III, 123', 'markdown-it-py 4.3.0', '1766 words, 8 min read',
     '38894b2', 'b871fe8a5d9c0e1f2a3b4c5d6e7f8091a2b3c4d5', 'tag:arthurceicorrea.dev,2026-11-25:articles', '2nd place, 2025', 'C++ and C#',
+    # dates and ranges of years, with several separators in a row
+    '2026-08-24 - 2027-12-31', '24.08.2026 - 2027', '09.2023 - 2027', '9.2023 - 2027', '2019 - 2023 - 2027', '2023 - 2027',
+    '12. 2023 - 2024', '12. 2023-2024', '9. 2023 - 2024', '(12) 2023 - 2024', '12 - 1999 - 2001',
+    'Python 3.12 - 3.14.7', '10.0.22631.4460', '143.0.7499.40 - 143.0.7499.41',  # versions
+    '10  2023  2024', '10  150  2000', '1500  2000  2500',  # side by side in a list
+    '10\n\n1500\n\n2000', '10 \n   1500 \n   2000', '10\n- 1500\n- 2000', '98765\n\n4321', '9\n  1234\n  5678',  # on lines of their own
 ]
 
 

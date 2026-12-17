@@ -14,14 +14,20 @@ This module only finds: it raises nothing, and whoever calls it writes the messa
 import re
 
 # The shapes a number takes, each a candidate; phones() keeps those with as many digits as a phone
-# number has. Separators are spaces, dots or hyphens, also several in a row.
-SEP = r'[\s.\-]'
+# number has. Separators are spaces, dots or hyphens, also several in a row: 11 91234 - 5678. A line break
+# is one only by itself: with others, as in a blank line or an indented one, it parts the numbers of a list.
+SEP = r'(?:\n|(?:[^\S\n]|[.\-])+)'
+SPACED = r'(?:[^\S\n]|[.\-]){2,}'  # several in a row
+YEAR = r'(?:19|20)\d\d'
+# Two years after a number, with several separators in a row, read as a range and not as a landline: the item
+# of a list, 12. 2023 - 2024, or a month, 09.2023 - 2027. With one separator each, 11 2023-2027, they are found.
+NOT_YEARS = r'(?!(?:\(\d{2}\)[\s.\-]*|\d{1,2}%s)%s%s%s|\d{1,2}%s%s%s%s)' % (SEP, YEAR, SPACED, YEAR, SPACED, YEAR, SEP, YEAR)
 PHONE = re.compile('|'.join([
     r'(?i)\btel:',                                                        # a tel: link, whatever follows
     r'\+\s?\d[\d\s().\-]{6,}\d',                                          # international: +55 11 91234 5678, +1 (415) 555-0100
-    r'\(\d{2}\)%s*\d{4,5}%s?\d{4}\b' % (SEP, SEP),                         # Brazil, area code in parentheses: (11) 3123-4567
-    r'\b\d{2}%s\d{4,5}%s\d{4}\b' % (SEP, SEP),                              # Brazil, area code without them: 11 91234-5678
-    r'\b9%s?\d{4}%s?\d{4}\b' % (SEP, SEP),                                   # Brazil, a mobile without the area code: 91234-5678
+    r'%s\(\d{2}\)[\s.\-]*\d{4,5}%s?\d{4}\b' % (NOT_YEARS, SEP),            # Brazil, area code in parentheses: (11) 3123-4567
+    r'\b%s\d{2}%s\d{4,5}%s\d{4}\b' % (NOT_YEARS, SEP, SEP),                 # Brazil, area code without them: 11 91234-5678
+    r'\b%s9%s?\d{4}%s?\d{4}\b' % (NOT_YEARS, SEP, SEP),                      # Brazil, a mobile without the area code: 91234-5678
 ]))
 
 
