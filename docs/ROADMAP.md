@@ -22,8 +22,8 @@ One stage is in progress at a time. The order of the queue is Arthur's, and chan
 
 Ideas not yet triaged, one per line: date, idea, origin.
 
-- 2026-12-16: a comment on a line of its own in the header of an article is refused if it has a second `#` in it (`# see #62`), as if it shared its line with something else: `comment()`, in `ci/header.py`, takes what is before the second `#` for that. The example header at the top of that file has such a comment, and the build would refuse it. Nothing is published wrong. Proposed outcome: a small pull request, with its test and its row. From the small pull request "The header and the messages".
 - 2026-12-16: an image whose alternative text has an inline footnote and one `]` too few, `![a chart ^[b](figure-one.png)`, is published as text, `![a chart` and the number of the footnote, since the parser reads `^[b]` as the note and no image is left. If the file is beside the note, the build refuses it as an image that no article shows; if it is not, nothing says so. Proposed outcome: on hold, until a note has one. From the small pull request "The header and the messages".
+- 2026-12-17: two ways of writing a Brazilian phone number that the detector does not find, `ci/personal_data.py`: the area code with its zero, `(011) 3123-4567`, and a dash or a hyphen that is not the one of the keyboard, an en dash or a non-breaking hyphen, between the halves. The separators are spaces, dots and `-` only, and an en dash is also what a range of years or pages is written with, so it needs its samples. Proposed outcome: a small pull request. From the small pull request "The phone detector".
 
 ## Queue
 
@@ -48,7 +48,7 @@ With no stage, from the triage of 2026-12-16: one pull request each, in any orde
   - the advice, in an alternative text, to write `\[^1]` for a footnote cited and not defined, and `\[\[` for a link between notes that could not be read: the build refuses the first, and the second when a `]` without a backslash comes after it, since that `]` closes the text of the image. The message asks for a backslash before each bracket;
   - a day that does not exist (`date: 2026-02-30`), which stops the build with a traceback (`ValueError`, from PyYAML) instead of a message with the file and the field;
   - the docstring of `ci/obsidian_syntax.py`, which says that the importer "is to use this same module": the importer exists, does not import it, and runs the build of `main`, which does.
-- **The phone detector.** The comment over `SEP`, in `ci/personal_data.py`, says that the separators of a phone number may come several in a row, and the patterns take one, except after an area code in parentheses: `11 91234 - 5678` is not found. With its samples.
+- **The phone detector.** The comment over `SEP`, in `ci/personal_data.py`, says that the separators of a phone number may come several in a row, and the patterns take one, except after an area code in parentheses: `11 91234 - 5678` is not found. With its samples. Done on 2026-12-17, in pull request #85: rows 289 to 298, and rows 299 and 300 for a comment of the header with a second `#` in it, which came from [Capture](#capture). Arthur decided that day what could only be guessed: two years after a number, with several separators in a row (`12. 2023 - 2024`, `09.2023 - 2027`), are a range and not a landline, and with one separator each they are still found; and a line break is a separator only by itself, so the numbers of a list, on lines of their own, are left alone. What was found outside it is in [Capture](#capture).
 
 ### D. Projects from GitHub
 

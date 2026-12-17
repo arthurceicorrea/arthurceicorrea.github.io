@@ -44,7 +44,7 @@ become two fields. They are refused wherever they are typed in the header, with 
 A comment goes on a line of its own, as in the header above. YAML starts one at a # outside a
 text in quotes and drops the rest of the line, so title: The #1 mistake is read as The, while
 title: C# and me is read whole. A comment that shares its line with anything else is refused, and
-the message says to put the text in quotes.
+the message says to put the text in quotes. A second # in a comment is part of it.
 
 A text without quotes may go on over the next lines, indented deeper than its field, and YAML drops
 one of those lines too if it starts with a #: title: The and, under it, "  #1 mistake" is read as
@@ -204,8 +204,9 @@ def comment(text, where):
     by what is left over: a # outside every text YAML read, the names of the fields and their values.
     A text over lines, after | or >, is counted from its second line, since the first may end in a
     comment. A comment on a line of its own is allowed, but where it may be a line of a text
-    (beside_texts): there, YAML drops either without a word."""
-    texts, tokens = [], list(yaml.scan(text, Loader=yaml.SafeLoader))
+    (beside_texts): there, YAML drops either without a word. A comment goes on to the end of its line,
+    so another # in it starts nothing."""
+    texts, tokens, ended = [], list(yaml.scan(text, Loader=yaml.SafeLoader)), 0
     beside = beside_texts(tokens)
     for token in tokens:
         if isinstance(token, yaml.ScalarToken):
@@ -215,8 +216,11 @@ def comment(text, where):
             texts.append((start, token.end_mark.index))
     for found in re.finditer('#', text):
         at = found.start()
+        if at < ended or any(start <= at < end for start, end in texts):  # in the comment before it, or in a text
+            continue
         line = text.rfind('\n', 0, at) + 1  # where the line of the # starts
-        if text[line:at].strip() and not any(start <= at < end for start, end in texts):
+        ended = at + len(text[at:].split('\n')[0])
+        if text[line:at].strip():
             raise ArticleError('%s: a comment on the same line as something else, in the header (line %d of the file): %s; YAML drops it, '
                                'so a text with a space and a # in it is cut there: put the text in quotes, as in title: "The #1 mistake", '
                                'or the comment on a line of its own' % (where, text.count('\n', 0, at) + 2, text[at:].split('\n')[0].rstrip()))
