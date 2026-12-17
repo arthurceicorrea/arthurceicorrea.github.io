@@ -1,0 +1,106 @@
+name: Pins
+
+# Reads the repositories pinned on the owner's GitHub profile and shows them in the run's summary, and
+# does nothing else. It answers one question, which GitHub's documentation leaves open: can a GitHub
+# App's installation token read the pins (ADR 19, "Not proven yet")?
+# The repository is public, and so are its logs and summaries: GitHub's answer is never printed as it
+# came, only the public repositories in it, or the kind of failure.
+# Run it only once the environment github-pins exists: GitHub creates a missing one, open to every branch.
+on:
+  workflow_dispatch:
+
+permissions: {} # what the profile shows is public, and nothing here reads the repository's files
+
+jobs:
+  workflow-token:
+    name: Read with the workflow's own token
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # This token is an App's installation token too, GitHub's own App: an early sign, and no proof
+      # about the App of stage D.
+      - name: Read the pins
+        shell: python
+        env:
+          TOKEN: ${{ github.token }}
+          TOKEN_NAME: the workflow's own token
+          LOGIN: ${{ github.repository_owner }}
+        run: &read-the-pins |
+          import http.client
+          import json
+          import os
+          import re
+          import urllib.error
+          import urllib.request
+
+          # Gists are left out by the query; private repositories, below, without a word about them.
+          QUERY = '''query($login: String!) {
+            user(login: $login) {
+              pinnedItems(first: 6, types: [REPOSITORY]) {
+                nodes { ... on Repository { url databaseId visibility } }
+              }
+            }
+          }'''
+
+
+          def say(text):
+              print(text)
+              with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as summary:
+                  summary.write(text + '\n')
+
+
+          def fail(why):
+              say(f'\n**Failed: {why}.**')
+              raise SystemExit(1)
+
+
+          say(f'## Pins read with {os.environ["TOKEN_NAME"]}\n')
+          request = urllib.request.Request(
+              os.environ['GITHUB_GRAPHQL_URL'],
+              json.dumps({'query': QUERY, 'variables': {'login': os.environ['LOGIN']}}).encode(),
+              {'Authorization': f'Bearer {os.environ["TOKEN"]}', 'Content-Type': 'application/json'},
+          )
+          try:
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  answer = json.load(response)
+          except urllib.error.HTTPError as error:
+              fail(f'GitHub returned an error (HTTP {error.code})')
+          except (OSError, ValueError, http.client.HTTPException):
+              fail('no answer from GitHub, or one that is not JSON')
+
+          user = (answer.get('data') or {}).get('user') or {}
+          nodes = (user.get('pinnedItems') or {}).get('nodes') or []
+          public = [node for node in nodes if node and node.get('visibility') == 'PUBLIC']
+          for position, node in enumerate(public, 1):
+              say(f'{position}. {node["url"]} (databaseId {node["databaseId"]})')
+
+          # The message of an error may name what it is about; its type is one word, such as FORBIDDEN.
+          if answer.get('errors'):
+              types = {str(error.get('type')) for error in answer['errors']}
+              known = sorted(kind for kind in types if re.fullmatch('[A-Z_]+', kind))
+              fail(f'GitHub returned an error ({", ".join(known) or "with no type"})')
+          if not public:
+              fail('GitHub answered, with no public repository pinned')
+
+  app-token:
+    name: Read with the App's token
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: github-pins # only main can use it, so the App's key never meets a pull request's code (ADR 14)
+    steps:
+      - name: Make the App's token
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.PINS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PINS_APP_PRIVATE_KEY }}
+          # The App may write contents and pull requests; this token only reads, and the least there is.
+          permission-metadata: read
+
+      - name: Read the pins
+        shell: python
+        env:
+          TOKEN: ${{ steps.app.outputs.token }}
+          TOKEN_NAME: the App's token
+          LOGIN: ${{ github.repository_owner }}
+        run: *read-the-pins
