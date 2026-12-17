@@ -22,8 +22,8 @@ Each record explains one decision about how this site is built and published: th
 | [16](0016-content-that-comes-from-outside.md) | Content that comes from outside (what comes from GitHub amended by 19) | 2026-12-11 |
 | [17](0017-articles-and-research-written-in-obsidian.md) | Articles and research written in Obsidian (supersedes part of 11) | 2026-12-11, revised 2026-12-15 and 2026-12-16 |
 | [18](0018-the-build-split-into-modules.md) | The build split into modules (supersedes 11's size trigger) | 2026-12-11, revised 2026-12-14 |
-| [19](0019-projects-from-github.md) | Projects chosen on GitHub, with texts written by hand (amends 5, 12 and 16) | 2026-12-17 |
+| [19](0019-projects-from-github.md) | Projects chosen on GitHub, with texts written by hand (amends 5, 12 and 16) | 2026-12-17, revised 2026-12-17 |
 
 A decision that changes gets a new record that supersedes the old one, or amends it when only a part changes; the old one stays, marked with the number of the new, so the history of the reasoning is kept.
 
-A record is revised in place when its decision stands and only its detail changes: a point it left open, something learned while carrying it out, a sentence that was wrong. It is then marked "revised", with the date, as 2, 17 and 18 are (9 and 11 say "amended").
+A record is revised in place when its decision stands and only its detail changes: a point it left open, something learned while carrying it out, a sentence that was wrong. It is then marked "revised", with the date, as 2, 17, 18 and 19 are (9 and 11 say "amended").
