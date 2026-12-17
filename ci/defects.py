@@ -20,7 +20,8 @@ case in the names of files, as Windows does; and rows 269 on, what the triage th
 with a weak test: rows 269 to 271, the header and the HTML of an article; 272 and 273, a tag and the line of an image; 274 and 275,
 the summaries on the lists; 276 to 279, the addresses that Lighthouse and the monitoring open; 280 to 283, a line of the header that
 starts with a #, where a text may go on and where none does; 284 and 285, what a message says to write in an alternative text; 286, a day that does not exist; 287 and
-288, the addresses that axe opens; and 289 to 298, the separators of a phone number, and the years that are none).
+288, the addresses that axe opens; 289 to 298, the separators of a phone number, and the years that are none; and 299 and 300, a second #
+in a comment of the header).
 Each row is one small, deliberate defect: the edits that plant it (a file, a text that must occur in it
 exactly once, and what replaces it; or a file deleted), whether the site must be built before the tests
 run, and the tests that must catch it. For each row, in turn, this script makes a temporary git worktree
@@ -544,7 +545,7 @@ DEFECTS = [
            [CONTENT + 'test_every_test_file_is_in_the_test_command'], build=False),
     # the header and the collection, hardened (ADR 16, item 1): each row takes one refusal out of the build
     defect('138', 'A comment after a value in the header accepted: a title published cut at a space and a #',
-           [(HEADER, '        if text[line:at].strip() and not any(start <= at < end for start, end in texts):\n', '        if False:\n')],
+           [(HEADER, '        if text[line:at].strip():\n', '        if False:\n')],
            [REFUSED_ARTICLE], build=False),
     defect('139', 'A control character written as an escape in the header accepted: the feed is no longer XML',
            [(HEADER, '    found = CONTROL.search(value) if isinstance(value, str) else None\n', '    found = None\n')],
@@ -1047,6 +1048,14 @@ DEFECTS = [
     defect('298', 'A number with several separators in a row taken for two years, whatever its digits',
            [(DETECTOR, "YEAR = r'(?:19|20)\\d\\d'", "YEAR = r'\\d{4}'")],
            [CONTENT + 'test_detector_finds_the_phone_number'], build=False),
+    # a second # in a comment of the header
+    defect('299', 'A comment on a line of its own with a second # in it refused, as if it shared its line',
+           [(HEADER, 'if at < ended or any(', 'if any(')],
+           [COMMENT_ACCEPTED, CONTENT + 'test_build_accepts_the_example_header'], build=False),
+    defect('300', 'A comment after a text in quotes whose last line starts with a # accepted, as if that # had started it',
+           [(HEADER, "        ended = at + len(text[at:].split('\\n')[0])\n", ''),
+            (HEADER, 'if at < ended or any(', "if text[text.rfind('\\n', 0, at) + 1:at].lstrip().startswith('#') or any(")],
+           [REFUSED_ARTICLE], build=False),
 ]
 
 

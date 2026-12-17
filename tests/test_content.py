@@ -69,6 +69,7 @@ import articles
 import build
 import content as texts
 import fonts
+import header as reader
 import parser
 
 CONTENT = os.path.join(helpers.REPO, 'src', 'content')
@@ -487,6 +488,8 @@ COMMENTS = {
     'indented under a day': ('date: 2026-08-24', 'date: 2026-08-24\n  # the day'),
     'between a field and a day': ('date: 2026-08-24', 'date:\n  # the day\n  2026-08-24'),
     'indented under true': ('publish: true', 'publish: true\n  # cv: true'),
+    'with a second # in it': ('title: A title', '# see #62, and # 63\ntitle: A title'),
+    'with a second # in it, above an item of a list': ('tags: [one, two]', 'tags:\n  # the #1\n  - one\n  - two'),
 }
 
 
@@ -499,6 +502,16 @@ def test_build_accepts_a_comment_on_a_line_of_its_own_where_no_text_goes_on(tmp_
     found = load_one(tmp_path, text.replace(old, new) + 'Text.\n')[0]
     assert (found.title, found.date, found.tags, found.summary, found.cv) == \
         ('A title', datetime.date(2026, 8, 24), ['one', 'two'], {'en': 'Summary.', 'pt': 'Resumo.', 'es': 'Resumen.', 'it': 'Riassunto.'}, False)
+
+
+def test_build_accepts_the_example_header(tmp_path):
+    """The one at the top of ci/header.py, with its comments, one of which has a second # in it."""
+    example = re.search(r'^ {4}---\n.*?^ {4}---\n', reader.__doc__, re.M | re.S).group(0)
+    text = re.sub(r'^ {4}', '', example, flags=re.M)
+    assert re.search(r'^#.*#', text, re.M), 'no comment of the example has a second #: %s' % text
+    found = load_one(tmp_path, text + 'Text.\n')[0]
+    assert (found.title, found.slug, found.updated, found.tags, found.cv, found.linkedin) == \
+        ('Title, in English', 'from-purism-to-prudence', None, [], False, None)
 
 
 def test_message_about_a_line_that_yaml_drops_says_what_to_write(tmp_path):
@@ -600,6 +613,8 @@ REFUSED = {
                                                    'in the header (line 2 of the file): # over lines; YAML drops it'),
     'the second line of a text cut at a space and a #': ('an-article.md', header('title: A title', 'title: The\n  first #1 mistake') + 'Text.\n',
                                                          'in the header (line 3 of the file): #1 mistake; YAML drops it'),
+    'a comment after a title in quotes whose last line starts with a #': (
+        'an-article.md', header('title: A title', 'title: "The\n  #1 mistake" # a note') + 'Text.\n', 'in the header (line 3 of the file): # a note; YAML drops it'),
     # a line that starts with a #, where a text without quotes may go on: YAML drops it, and nothing tells it from a comment indented as much
     'a title whose second line starts with a #': (
         'an-article.md', header('title: A title', 'title: The\n  #1 mistake') + 'Text.\n',

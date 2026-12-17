@@ -22,7 +22,6 @@ One stage is in progress at a time. The order of the queue is Arthur's, and chan
 
 Ideas not yet triaged, one per line: date, idea, origin.
 
-- 2026-12-16: a comment on a line of its own in the header of an article is refused if it has a second `#` in it (`# see #62`), as if it shared its line with something else: `comment()`, in `ci/header.py`, takes what is before the second `#` for that. The example header at the top of that file has such a comment, and the build would refuse it. Nothing is published wrong. Proposed outcome: a small pull request, with its test and its row. From the small pull request "The header and the messages".
 - 2026-12-16: an image whose alternative text has an inline footnote and one `]` too few, `![a chart ^[b](figure-one.png)`, is published as text, `![a chart` and the number of the footnote, since the parser reads `^[b]` as the note and no image is left. If the file is beside the note, the build refuses it as an image that no article shows; if it is not, nothing says so. Proposed outcome: on hold, until a note has one. From the small pull request "The header and the messages".
 
 ## Queue
