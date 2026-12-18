@@ -84,7 +84,7 @@ try {
         }
         'test' {
             Assert-JavaVersion
-            Invoke-Tool $Python -m pytest tests/test_content.py tests/test_static.py tests/test_forged.py tests/test_obsidian.py
+            Invoke-Tool $Python -m pytest tests/test_content.py tests/test_static.py tests/test_forged.py tests/test_obsidian.py tests/test_weekly_pins.py
             # the W3C validator also reads the forged site, built into _forged/ (never _site/)
             Invoke-Tool $Python tests/forged_site.py _forged
             Invoke-Tool $Java -jar $Vnu --errors-only --format gnu --skip-non-html $Site _forged

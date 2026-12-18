@@ -26,7 +26,9 @@ texts of its projects and their order; 315 to 319, the projects in the language 
 hand to the build; 322, the owners a project may have; 323 to 336, the home page's projects, the first three and the
 others under one control, and the link to the GitHub profile; 337 to 339, the W3C validator on the forged site; and rows 340 to 367, the skills linked to the projects where they were used
 (roadmap, stage D, item 6): 340 to 348, the links the build refuses; 349 to 356, the page; 357 and 358, how the line is set; and 359
-to 367, the monitoring of the linked repositories).
+to 367, the monitoring of the linked repositories; and rows 368 to 411, the weekly run of the pins (ADR 19): 368 to 370,
+what GitHub's answer may hold that is never kept or named; 371 to 389, the list and the notices; 390 to 400, what merges by
+itself; and 401 to 411, the workflow).
 Each row is one small, deliberate defect: the edits that plant it (a file, a text that must occur in it
 exactly once, and what replaces it; or a file deleted), whether the site must be built before the tests
 run, and the tests that must catch it. For each row, in turn, this script makes a temporary git worktree
@@ -121,6 +123,20 @@ MONITOR = 'ci/monitor.py'
 MONITORED = CONTENT + 'test_monitoring_checks_every_repository_the_skills_link_to'
 ANSWERED = CONTENT + 'test_monitoring_passes_a_repository_only_when_github_shows_its_page'
 WEEKLY_ONLY = CONTENT + 'test_only_the_weekly_monitoring_asks_github_for_the_repositories'
+WEEKLY = 'ci/weekly_pins.py'
+WEEKLY_FLOW = '.github/workflows/pins.yml'
+WEEK = 'tests/test_weekly_pins.py::'
+DROPPED = WEEK + 'test_private_repositories_and_gists_are_dropped_as_the_answer_arrives'
+UNNAMED = WEEK + 'test_nothing_of_a_private_repository_or_a_gist_is_written_or_printed'
+IN_ORDER = WEEK + 'test_a_change_among_projects_with_texts_gives_the_list_in_githubs_order'
+SAME = WEEK + 'test_same_pins_change_nothing'
+WAITS = WEEK + 'test_pin_without_texts_waits_with_one_notice_in_the_first_week_and_none_in_the_second'
+NEVER_EMPTY = WEEK + 'test_list_is_never_written_empty_nor_when_github_fails'
+RENAMED = WEEK + 'test_renamed_repository_stays_under_its_old_address_with_one_notice'
+FORM_REFUSED = WEEK + 'test_pin_in_another_form_is_refused_and_not_repaired'
+MERGES = WEEK + 'test_pull_request_merges_only_with_validate_from_github_actions_green_on_its_head'
+NOT_OPENED = WEEK + 'test_pull_request_the_workflow_did_not_open_as_it_is_does_not_merge'
+OTHER_FILES = WEEK + 'test_pull_request_with_any_file_besides_the_list_does_not_merge'
 USED = ('{% if group.links %} <span class="used">{{ e.ui.used_in }} {% for p in group.links %}{% if not loop.first %}; {% endif %}'
         '<a href="{{ p.repo }}" target="_blank" rel="noopener noreferrer">{{ p.title }}{{ new_tab(e) }}</a>{% endfor %}.</span>{% endif %}')
 TWICE = ("                if link.casefold() in seen:\n"
@@ -1309,6 +1325,143 @@ DEFECTS = [
            [(MONITOR, '                response.read()\n                if (response.status',
              '                response.read()\n                note(address, response.headers)\n                if (response.status')],
            [WEEKLY_ONLY], build=False),
+    defect('368', 'The weekly run keeping a private repository among the pins',
+           [(WEEKLY, " and node.get('visibility') == 'PUBLIC']", ']')],
+           [DROPPED, UNNAMED], build=False),
+    defect('369', 'The weekly run keeping a gist among the pins',
+           [(WEEKLY, "node.get('__typename') == 'Repository' and ", '')],
+           [DROPPED, UNNAMED], build=False),
+    defect('370', "The weekly run printing the message of GitHub's error, which may name a private repository",
+           [(WEEKLY, "        known = sorted(kind for kind in types if re.fullmatch('[A-Z_]+', kind))\n",
+             "        known = sorted(types | {str(error.get('message')) for error in answer['errors'] if isinstance(error, dict)})\n")],
+           [WEEK + 'test_failure_of_github_says_its_kind_and_names_nothing'], build=False),
+    defect('371', "The weekly run writing the list in the order of the numbers, not in GitHub's",
+           [(WEEKLY, '    for pin in found:\n', "    for pin in sorted(found, key=lambda pin: pin['number']):\n")],
+           [IN_ORDER], build=False),
+    defect('372', 'The weekly run putting a pin without texts in the list',
+           [(WEEKLY, '        else:\n            notice = waiting_notice(pin)\n', '        else:\n            listed.append(pin)\n            notice = waiting_notice(pin)\n')],
+           [WAITS, WEEK + 'test_no_pin_with_texts_keeps_the_list_and_still_gives_the_notice'], build=False),
+    defect('373', 'The weekly run writing the list empty when no pin has texts',
+           [(WEEKLY, "    if not listed:\n        say('None", "    if False:\n        say('None")],
+           [WEEK + 'test_no_pin_with_texts_keeps_the_list_and_still_gives_the_notice', NEVER_EMPTY], build=False),
+    defect('374', 'The weekly run closing the notices when GitHub says there are no pins',
+           [(WEEKLY, "    if not found:\n        say('GitHub says", "    if False:\n        say('GitHub says")],
+           [WEEK + 'test_no_pins_changes_nothing_and_touches_no_notice'], build=False),
+    defect('375', 'The weekly run passing when GitHub did not answer',
+           [(WEEKLY, "    return 1 if decision['failure'] else 0\n", '    return 0\n')],
+           [NEVER_EMPTY], build=False),
+    defect('376', 'The weekly run opening a second notice for a case that already has one',
+           [(WEEKLY, "decision['open'] = [notice for marker, notice in cases.items() if marker not in seen]",
+             "decision['open'] = [notice for marker, notice in cases.items()]")],
+           [WAITS, RENAMED], build=False),
+    defect('377', 'The weekly run opening again a notice closed by hand',
+           [(WEEKLY, "            seen.add(found_marker.group(1))\n            if issue.get('state') == 'OPEN':\n",
+             "            if issue.get('state') == 'OPEN':\n                seen.add(found_marker.group(1))\n")],
+           [WEEK + 'test_notice_closed_by_hand_is_not_opened_again'], build=False),
+    defect('378', 'The weekly run leaving open a notice whose case is over',
+           [(WEEKLY, 'for marker, issue in open_issues.items() if marker not in cases]', 'for marker, issue in open_issues.items() if False]')],
+           [WEEK + 'test_notice_is_closed_when_its_project_enters', WEEK + 'test_notice_is_closed_when_its_repository_leaves_the_pins',
+            WEEK + 'test_renamed_notice_is_closed_once_the_address_changed'], build=False),
+    defect('379', 'The weekly run closing every open notice labelled pins, the ones whose case holds included',
+           [(WEEKLY, 'for marker, issue in open_issues.items() if marker not in cases]', 'for marker, issue in open_issues.items() if marker not in cases or True]')],
+           [WEEK + 'test_notice_of_another_issue_is_not_closed'], build=False),
+    defect('380', 'The weekly run closing a notice with a marker that still counts, so that the case never has its notice again',
+           [(WEEKLY, "'body': resolved(issue['body'])", "'body': issue['body']")],
+           [WEEK + 'test_notice_is_closed_when_its_project_enters'], build=False),
+    defect('381', 'The weekly run writing the new address of a renamed repository, which has no texts',
+           [(WEEKLY, "listed.append({'repository': before['repository'], 'number': pin['number']})",
+             "listed.append({'repository': pin['repository'], 'number': pin['number']})")],
+           [RENAMED, WEEK + 'test_renamed_repository_moved_in_reordered_pins_keeps_its_old_address'], build=False),
+    defect('382', 'The weekly run keeping a renamed repository without its notice',
+           [(WEEKLY, "            notice = renamed_notice(before['repository'], pin['repository'], pin['number'])\n            cases[notice['marker']] = notice\n", '')],
+           [RENAMED, WEEK + 'test_renamed_notice_is_closed_once_the_address_changed'], build=False),
+    defect('383', "The weekly run writing the address with GitHub's capitals, under which the build finds no texts",
+           [(WEEKLY, "listed.append({'repository': written, 'number': pin['number']})", "listed.append({'repository': pin['repository'], 'number': pin['number']})")],
+           [WEEK + 'test_address_with_other_capitals_is_written_as_the_texts_have_it'], build=False),
+    defect('384', 'The weekly run counting as texts a project without one of its fields',
+           [(WEEKLY, ' and all(isinstance(table.get(field), str) and table[field].strip() for field in pins.FIELDS)\n', '\n')],
+           [WEEK + 'test_project_without_one_of_its_texts_waits'], build=False),
+    defect('385', 'The weekly run repairing a pin in another form instead of refusing it',
+           [(WEEKLY, "    if problems:\n        raise Refused('GitHub answered with a pin", "    if False:\n        raise Refused('GitHub answered with a pin")],
+           [FORM_REFUSED], build=False),
+    defect('386', 'The weekly run taking true for a number',
+           [(WEEKLY, '        if type(number) is not int or number < 1:', '        if not isinstance(number, int) or number < 1:')],
+           [FORM_REFUSED], build=False),
+    defect('387', 'The weekly run writing one project twice in the list',
+           [(WEEKLY, '        if len(set(values)) != len(values):\n', '        if False:\n')],
+           [WEEK + 'test_pin_twice_for_one_project_is_refused'], build=False),
+    defect('388', 'The weekly run writing the same pins again as a change',
+           [(WEEKLY, '    elif listed == current:\n', '    elif False:\n')],
+           [SAME], build=False),
+    defect('389', 'The weekly run writing the list in another form than src/pins.toml has, so that the same list is a new file',
+           [(WEEKLY, "HEADER + ''.join('\\n[[pins]]", "HEADER + ''.join('[[pins]]")],
+           [WEEK + 'test_written_list_keeps_the_form_of_src_pins_toml'], build=False),
+    defect('390', 'A pull request that the workflow did not open merging by itself',
+           [(WEEKLY, '    if opener != app_login:\n', '    if opener is None:\n')],
+           [NOT_OPENED], build=False),
+    defect('391', "A pull request from another branch than the workflow's merging by itself",
+           [(WEEKLY, "    if head.get('ref') != BRANCH or ", '    if False or ')],
+           [NOT_OPENED], build=False),
+    defect('392', 'A pull request with another file besides src/pins.toml merging by itself',
+           [(WEEKLY, '    if changed != [pins.FILE] or len(files) != 1:\n', '    if pins.FILE not in changed:\n')],
+           [OTHER_FILES], build=False),
+    defect('393', 'A pull request that renames another file into src/pins.toml merging by itself',
+           [(WEEKLY, " | {f['previous_filename'] for f in files if f.get('previous_filename')}", '')],
+           [OTHER_FILES], build=False),
+    defect('394', 'A pull request with a commit pushed after the workflow merging by itself',
+           [(WEEKLY, "    if head.get('sha') != pushed:\n", '    if False:\n')],
+           [NOT_OPENED], build=False),
+    defect('395', 'A pull request merging by itself with Validate red',
+           [(WEEKLY, "    if conclusion != 'success':\n", '    if conclusion is None:\n')],
+           [MERGES], build=False),
+    defect('396', 'A pull request merging by itself on a check named Validate from another app',
+           [(WEEKLY, ' and (run.get(\'app\') or {}).get(\'slug\') == CHECK_APP\n', '\n')],
+           [MERGES], build=False),
+    defect('397', 'A pull request merging by itself on Validate green on another commit',
+           [(WEEKLY, "\n                and run.get('head_sha') == pushed]", ']')],
+           [MERGES], build=False),
+    defect('398', 'A pull request merging by itself on an earlier Validate green, the last one red',
+           [(WEEKLY, "    conclusion = max(validate, key=lambda run: run.get('id', 0)).get('conclusion')\n", "    conclusion = validate[0].get('conclusion')\n")],
+           [MERGES], build=False),
+    defect('399', 'A pull request behind main not waiting for the next run',
+           [(WEEKLY, '    if base != main:\n', '    if False:\n')],
+           [WEEK + 'test_branch_behind_main_waits_for_the_next_run'], build=False),
+    defect('400', 'A Validate that never finishes leaving the workflow waiting, and not a no',
+           [(WEEKLY, '        if final:\n            return NO', '        if False:\n            return NO')],
+           [WEEK + 'test_validate_that_never_finishes_is_a_no_the_last_time'], build=False),
+    defect('401', 'The weekly run without its schedule',
+           [(WEEKLY_FLOW, "  schedule:\n    - cron: '17 11 * * 1' # Mondays, 08:17 in Brasília, before the monitoring\n", '')],
+           [WEEK + 'test_workflow_runs_every_week_and_by_hand'], build=False),
+    defect('402', "The weekly run without the environment that keeps the App's key to main",
+           [(WEEKLY_FLOW, '    environment: github-pins #', '    #')],
+           [WEEK + 'test_workflow_uses_the_apps_key_only_on_main'], build=False),
+    defect('403', 'The weekly run allowed on another branch than main',
+           [(WEEKLY_FLOW, "    if: github.ref == 'refs/heads/main'\n", '')],
+           [WEEK + 'test_workflow_uses_the_apps_key_only_on_main'], build=False),
+    defect('404', "The workflow's own token allowed to write the repository",
+           [(WEEKLY_FLOW, '  contents: read\n  issues: write\n', '  contents: write\n  issues: write\n')],
+           [WEEK + 'test_workflows_own_token_may_do_only_what_adr_19_leaves_to_it'], build=False),
+    defect('405', "The App's token allowed to change a workflow",
+           [(WEEKLY_FLOW, '          permission-pull-requests: write\n', '          permission-pull-requests: write\n          permission-workflows: write\n')],
+           [WEEK + 'test_apps_token_may_write_contents_and_pull_requests_and_nothing_else'], build=False),
+    defect('406', "The App's token in the step that decides, which reads GitHub's answer",
+           [(WEEKLY_FLOW, '        run: python ci/weekly_pins.py decide', '        env:\n          GH_TOKEN: ${{ steps.app.outputs.token }}\n        run: python ci/weekly_pins.py decide')],
+           [WEEK + 'test_apps_token_reaches_only_the_steps_that_read_push_open_and_merge'], build=False),
+    defect('407', 'The weekly run merging whatever may-merge says',
+           [(WEEKLY_FLOW, "        if: steps.verdict.outputs.code == '0'\n", "        if: steps.verdict.outputs.code != '2'\n")],
+           [WEEK + 'test_workflow_decides_nothing_itself'], build=False),
+    defect('408', 'The weekly run merging a head other than the one may-merge judged',
+           [(WEEKLY_FLOW, 'gh pr merge "$PULL" --merge --match-head-commit "$PUSHED"', 'gh pr merge "$PULL" --merge')],
+           [WEEK + 'test_workflow_decides_nothing_itself'], build=False),
+    defect('409', 'The weekly run never starting the publishing when the merge does not',
+           [(WEEKLY_FLOW, '            gh workflow run site.yml --ref main\n', '            true\n')],
+           [WEEK + 'test_workflow_starts_the_publishing_if_the_merge_does_not'], build=False),
+    defect('410', 'The weekly run pushing to main',
+           [(WEEKLY_FLOW, 'HEAD:refs/heads/pins/follow-profile', 'HEAD:refs/heads/main')],
+           [WEEK + 'test_workflow_pushes_only_the_branch_of_its_pull_request'], build=False),
+    defect('411', 'The weekly run ending green with its pull request left open',
+           [(WEEKLY_FLOW, "        if: steps.verdict.outputs.code == '1'\n        run: exit 1\n", '        if: false\n        run: exit 1\n')],
+           [WEEK + 'test_workflow_fails_when_it_leaves_its_pull_request_open'], build=False),
 ]
 
 
