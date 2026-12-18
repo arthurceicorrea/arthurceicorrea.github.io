@@ -381,9 +381,11 @@ def top_button(browser, site_url, width):
     page.evaluate('window.scrollTo({top: document.body.scrollHeight, behavior: "instant"})')
     page.wait_for_timeout(1200)  # tucked away while scrolling down; it returns 0.7 s after stopping
     seen['after_scroll'] = shown()
-    page.click('.jump a[href="#projetos"]')
+    # a section far from the introduction: 100 px above it, below, the introduction is off the screen at both widths,
+    # and the button may show (it stays hidden while the introduction's end is on the screen)
+    page.click('.jump a[href="#competencias"]')
     for _ in range(30):
-        if page.evaluate("document.querySelector('.jump a[href=\"#projetos\"]').getAttribute('aria-current')") == 'location':
+        if page.evaluate("document.querySelector('.jump a[href=\"#competencias\"]').getAttribute('aria-current')") == 'location':
             break
         page.wait_for_timeout(100)
     seen['marked'] = page.evaluate("[...document.querySelectorAll('.jump a[aria-current]')].map(a => a.hash)")
@@ -421,7 +423,7 @@ def test_back_to_top_button_appears_after_scrolling(once, browser, site_url, wid
 @on_both_widths
 def test_jump_menu_marks_the_section_being_read(once, browser, site_url, width):
     marked = once(top_button, browser, site_url, width)['marked']
-    assert marked == ['#projetos'], 'the table of contents should mark #projetos; it marked %s' % marked
+    assert marked == ['#competencias'], 'the table of contents should mark #competencias; it marked %s' % marked
 
 
 @on_both_widths
