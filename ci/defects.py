@@ -124,7 +124,7 @@ DEFECTS = [
            [('src/css/base.css', '    outline: 2px solid var(--gold-hi);\n    outline-offset: 3px;\n', '    outline: none;\n')],
            [BROWSER + 'test_every_focused_element_has_a_visible_outline']),
     defect('8', 'The portfolio showing only two projects',
-           [('src/page.html', '{% for p in e.projects %}', '{% for p in e.projects[:2] %}')],
+           [('src/page.html', '{% for p in e.projects[:home_projects] %}', '{% for p in e.projects[:2] %}')],
            [PORTFOLIO_PROJECTS, PINS_ORDER]),
     defect('9', 'An empty text in one language',
            [('src/content/it.toml', 'text = "Tirocinio o posizione junior in DevOps, IA applicata e sicurezza"', 'text = ""')],

@@ -96,7 +96,7 @@ if (jumps.length && "IntersectionObserver" in window) {
     ).observe(intro);
 }
 
-// printing or PDF: opens the project details and closes them again afterwards
+// printing or PDF: opens the project details, and the control of the projects after the third, and closes them again afterwards
 var opened = [];
 window.addEventListener("beforeprint", function () {
   opened = [].slice.call(document.querySelectorAll("details:not([open])"));

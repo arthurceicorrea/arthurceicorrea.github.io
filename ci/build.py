@@ -101,6 +101,8 @@ GITHUB = 'https://github.com/arthurceicorrea'
 HOME_ARTICLES = 3
 # Projects in the CV: the first of the list, as many as fit in its two pages (ADR 19).
 CV_PROJECTS = 4
+# Projects visible on the home page: the first of the list; the others open in place, under a control (ADR 19).
+HOME_PROJECTS = 3
 # Security policy of every page: styles and scripts only from the site's own files.
 POLICY = ("default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self' data:; "
           "connect-src 'self'; base-uri 'none'; form-action 'none'")
@@ -250,6 +252,7 @@ def shared_context(content, day, table, posts):
         'email': EMAIL, 'linkedin': LINKEDIN, 'github': GITHUB,
         # the home page's article, the newest, and all of them, newest to oldest, for the lists
         'article': posts[0], 'posts': posts, 'home_posts': posts[:HOME_ARTICLES], 'updated': day, 'time_tag': time_tag,
+        'home_projects': HOME_PROJECTS,  # projects visible on the home page; the others under the control
         'feed_title': content[DEFAULT]['articles']['feed_title'],  # there is one feed, in English
         'licence': articles.LICENCE,  # for the end of each article's page
         'languages': [types.SimpleNamespace(code=c, tag=t, name=NAMES[c]) for c, t in TAGS.items()],

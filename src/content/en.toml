@@ -34,6 +34,13 @@ problem = "Problem"
 role = "My role"
 see_details = "See details"
 hide_details = "Hide details"
+# The control under the third project, which opens the others in place: more_projects when two or more are
+# hidden, {count} being how many; one_more_project when only one is; fewer_projects once it is open.
+# github_profile: the link to the GitHub profile, below the projects.
+more_projects = "Show {count} more projects"
+one_more_project = "Show one more project"
+fewer_projects = "Show fewer projects"
+github_profile = "See my GitHub profile"
 # Link back to the language's home page, at the top of the thanksgiving and privacy pages.
 home = "Home page"
 # Trail at the top of the article lists and of each article's page: trail is the trail's name, read
