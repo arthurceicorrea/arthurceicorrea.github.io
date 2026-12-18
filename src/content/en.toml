@@ -148,6 +148,14 @@ stack = "Java 11, Maven, MySQL, FlatLaf, JUnit, R (analysis)."
 problem = "A desktop application for sales management, built for the FIAP Challenge 2025."
 role = "I mainly developed the core back-end logic."
 
+[projects."https://github.com/CodeSquad-FIAP/VOLTZ"]
+title = "VOLTZ: crypto-asset management"
+meta = "FIAP, 2025 (Domain Driven Design), with team CodeSquad"
+summary = "A console system in Java and Oracle for running a crypto-asset operation; I set up its structure and wrote part of its data access."
+stack = "Java 21, Maven, JDBC, Oracle Database, JUnit 5."
+problem = "Managing a crypto-asset operation from the console: users, companies, wallets, assets, market prices and transactions, stored in Oracle, with a CRUD menu for each entity."
+role = "I set up the project’s structure: the domain model, the connection to Oracle over JDBC and the reports. I wrote the data access for users and wallets, and refactored the validation of what is typed in the console menu."
+
 [projects."https://github.com/arthurceicorrea/arthurceicorrea.github.io"]
 title = "This site"
 meta = "2026, personal project"
