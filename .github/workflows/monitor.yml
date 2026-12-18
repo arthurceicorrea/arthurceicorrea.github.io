@@ -1,7 +1,8 @@
 name: Monitoring
 
-# Checks the live site once a week. If something fails, it opens an issue (GitHub sends notice by
-# e-mail); when it passes again, it closes the issue on its own.
+# Checks the live site once a week, and that the repositories the skills link to still answer on GitHub.
+# If something fails, it opens an issue (GitHub sends notice by e-mail); when it passes again, it closes
+# the issue on its own.
 # Note: GitHub disables the schedules of repositories with no commit in 60 days.
 on:
   schedule:
@@ -31,8 +32,8 @@ jobs:
         with:
           python-version: '3.14'
 
-      - name: Check pages, files, HTTPS and certificate
-        run: python ci/monitor.py https://arthurceicorrea.dev/
+      - name: Check pages, files, HTTPS, certificate and the repositories the skills link to
+        run: python ci/monitor.py https://arthurceicorrea.dev/ --repositories
 
       - name: Open or update the notice
         if: failure() && github.ref == 'refs/heads/main'

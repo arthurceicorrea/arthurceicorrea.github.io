@@ -2331,6 +2331,74 @@ def test_no_page_is_missing_from_a_list_of_addresses(name):
     assert not missing, '%s: pages of PAGES, in tests/helpers.py, that it does not open: %s; add them there, or to LISTS with the reason' % (name, missing)
 
 
+# ---------- the monitoring of the repositories the skills link to (roadmap, stage D, item 6) ----------
+
+MONITOR = os.path.join(helpers.REPO, 'ci', 'monitor.py')
+
+
+def monitor_statements():
+    with open(MONITOR, encoding='utf-8') as f:
+        return ast.parse(f.read()).body
+
+
+def monitor_functions(*names):
+    """Functions of ci/monitor.py, which checks the live site as soon as it is imported: only their definitions are run."""
+    defined = [s for s in monitor_statements() if isinstance(s, ast.FunctionDef) and s.name in names]
+    found = {'os': os, 'tomllib': tomllib}
+    exec(compile(ast.Module(defined, type_ignores=[]), MONITOR, 'exec'), found)  # noqa: S102 -- functions of the repository's own script
+    return [found[name] for name in names]
+
+
+def test_monitoring_checks_every_repository_the_skills_link_to(tmp_path):
+    """Read from the forged language files, which link a project that is not pinned: each repository once, in the order of the page."""
+    projects.content_folder(tmp_path / 'src' / 'content')
+    (linked_repositories,) = monitor_functions('linked_repositories')
+    groups = texts.load(str(tmp_path / 'src' / 'content'))['pt']['skills']['groups']
+    expected = list(dict.fromkeys(address for g in groups for address in g.get('projects', [])))
+    found = linked_repositories(str(tmp_path))
+    assert SIX in expected and found == expected, 'ci/monitor.py checks %s; the skills link to %s' % (found, expected)
+
+
+# what GitHub answers for a repository, and whether the monitoring passes it
+ANSWERS = {
+    'the page of the repository': ((200, ''), True),
+    'a repository renamed or transferred': ((301, 'https://github.com/forged-owner/project-renamed'), False),
+    'a redirect of another kind': ((302, 'https://github.com/login'), False),
+    'a repository deleted or made private': ((404, ''), False),
+    'GitHub busy, after the tries': ((429, ''), False),
+    'GitHub failing': ((503, ''), False),
+    'no answer at all': ((0, 'timed out'), False),
+}
+
+
+@pytest.mark.parametrize('case', list(ANSWERS))
+def test_monitoring_passes_a_repository_only_when_github_shows_its_page(case):
+    (status, location), passes = ANSWERS[case]
+    (judged,) = monitor_functions('judged')
+    problem = judged(status, location)
+    assert (problem == '') == passes, '%s (%d): %s' % (case, status, 'passes' if not problem else 'fails with %r' % problem)
+    assert passes or location in problem, '%s: the notice should say %r, and says %r' % (case, location, problem)
+
+
+def test_only_the_weekly_monitoring_asks_github_for_the_repositories():
+    """Not the check after a deploy, which another repository does not concern; and GitHub's answers are kept out of the check of the
+    cookies, which is about the site: github.com sets them."""
+    def runs(workflow):
+        with open(os.path.join(helpers.REPO, '.github', 'workflows', workflow), encoding='utf-8') as f:
+            return [line.split('run:', 1)[1].strip() for line in f if 'ci/monitor.py' in line and 'run:' in line]
+    assert runs('monitor.yml') == ['python ci/monitor.py https://arthurceicorrea.dev/ --repositories'], 'monitor.yml runs %s' % runs('monitor.yml')
+    assert runs('site.yml') and not any('--repositories' in run for run in runs('site.yml')), 'site.yml runs %s' % runs('site.yml')
+    statements = monitor_statements()
+    flag = [s for s in statements if isinstance(s, ast.Assign) and any(isinstance(t, ast.Name) and t.id == 'REPOSITORIES' for t in s.targets)]
+    assert len(flag) == 1 and ast.unparse(flag[0].value) == "'--repositories' in sys.argv", 'REPOSITORIES = %s' % [ast.unparse(s.value) for s in flag]
+    outside = [s.lineno for s in statements if not (isinstance(s, ast.If) and ast.unparse(s.test) == 'REPOSITORIES') and not isinstance(s, ast.FunctionDef)
+               for n in ast.walk(s) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == 'answer']
+    assert not outside, 'ci/monitor.py asks GitHub for a repository outside "if REPOSITORIES:", on the lines %s' % outside
+    answer = next(s for s in statements if isinstance(s, ast.FunctionDef) and s.name == 'answer')
+    assert not [n for n in ast.walk(answer) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == 'note'], \
+        'ci/monitor.py: answer() records what GitHub sends with note(), whose cookies the check of the site would count'
+
+
 # ---------- the recipe of the fonts (ci/fonts.py) ----------
 
 def test_every_font_file_has_its_row_in_the_recipe():
