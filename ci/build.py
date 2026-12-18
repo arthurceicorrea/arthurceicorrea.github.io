@@ -5,7 +5,8 @@
   or an anchor.
 - Reads which projects show, and in what order, from src/pins.toml (ci/pins.py), and stops, with a
   message, if one of them has no texts in a language, or if the list has a problem. The page shows
-  them all, and the CV, the first four.
+  them all, and the CV, the first four. Each group of skills used in a project links, on the page, to
+  the project's repository on GitHub, pinned or not (ci/content.py); the CV has no room for the links.
 - Builds each page from a template (Jinja2) that extends src/layout.html, which holds the
   <head>, the language switcher and the footer, shared by all of them. The pages are in a
   single table, PAGES: each entry gives the template and the address of each language, and
@@ -403,7 +404,8 @@ def main(argv=None):
     options = arguments(argv)
     OUT = os.path.abspath(options.out)
     try:
-        content = pins.arrange(load_content(options.content), pins.load(options.pins))
+        # the links of the skills first: they may lead to a project that is not pinned, whose texts arrange leaves out
+        content = pins.arrange(texts.linked(load_content(options.content)), pins.load(options.pins))
         # today in São Paulo's time zone: an article dated today in Brazil is not refused as future
         posts = articles.load(options.articles, datetime.datetime.now(articles.ZONE).date(), texts.categories(content), BASE,
                               content[DEFAULT]['articles']['note_back'])

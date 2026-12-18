@@ -1890,8 +1890,10 @@ def test_portfolio_shows_every_education_entry(name, code):
 
 @on_each_portfolio
 def test_portfolio_shows_every_skill_group(name, code):
-    expected = [(g['name'], g['items']) for g in language_file(code)['skills']['groups']]
-    shown = pairs(portfolio_section(name, code, 'skills'))
+    """Each group with its items and, where it was used in a project, the link to each repository, in the order of the file
+    (roadmap, stage D, item 6); a group with no projects in the file links to none."""
+    expected = [(g['name'], g['items'], g.get('projects', [])) for g in language_file(code)['skills']['groups']]
+    shown = [(dt, dd.split(' <span class="used">', 1)[0], re.findall(r'<a href="([^"]+)"', dd)) for dt, dd in pairs(portfolio_section(name, code, 'skills'))]
     assert shown == expected, '%s: the skill groups on the page are %s; %s.toml has %s' % (name, shown, code, expected)
 
 

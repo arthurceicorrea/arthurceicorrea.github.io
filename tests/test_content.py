@@ -61,6 +61,7 @@ from urllib.parse import urlsplit
 
 import pytest
 
+import forged_site
 import helpers
 import pictures
 import projects
@@ -397,6 +398,88 @@ def test_build_refuses_a_repository_twice_in_a_language_file(tmp_path):
     with pytest.raises(texts.ContentError) as error:
         texts.load(folder)
     assert 'src/content/pt.toml' in str(error.value) and SIX in str(error.value), 'message without the file or the repository: %s' % error.value
+
+
+# ---------- the skills: a group used in a project links to its repository (roadmap, stage D, item 6) ----------
+
+def forged_group(content, code, name):
+    """The forged group of that name in a language, and its number among the groups, as the messages count them."""
+    groups = content[code]['skills']['groups']
+    i = next(i for i, g in enumerate(groups) if g['name'] == projects.group_name(name, code))
+    return i + 1, groups[i]
+
+
+def links_of(name, links, codes=helpers.CODES):
+    """A change: the forged group of that name links to these projects (None: to none) in these languages."""
+    def change(content):
+        for code in codes:
+            _, group = forged_group(content, code, name)
+            group.pop('projects', None)
+            if links is not None:
+                group['projects'] = links(code) if callable(links) else links
+    return change
+
+
+TWO = projects.address('two')
+# (the change, the group the message must name, and what it must say of it), on the forged groups; the language is pt
+# where all four change alike
+SKILLS_REFUSED = {
+    'a link to a repository without texts': (links_of('one', [projects.address('seven')]), 'one', 'pt',
+                                             '%s has no texts in the language files' % projects.address('seven')),
+    'an address with a slash at the end': (links_of('one', [ONE + '/']), 'one', 'pt', "'%s/' should be the address of a repository" % ONE),
+    'the address git clones from': (links_of('one', [ONE + '.git']), 'one', 'pt', "'%s.git' should be the address of a repository" % ONE),
+    'the name without the address': (links_of('one', ['project-one']), 'one', 'pt', "'project-one' should be the address of a repository"),
+    'a repository twice': (links_of('several', [TWO, SIX, TWO]), 'several', 'pt', '%s and %s are one repository, twice in the group' % (TWO, TWO)),
+    'a repository twice, in other capitals': (links_of('several', [TWO, TWO.replace('project', 'Project')]), 'several', 'pt',
+                                              '%s and %s are one repository' % (TWO, TWO.replace('project', 'Project'))),
+    'an empty list': (links_of('one', []), 'one', 'pt', 'projects should be a list of addresses, with at least one'),
+    'one address, not in a list': (links_of('one', ONE), 'one', 'pt', 'projects should be a list of addresses'),
+    'a list with a number': (links_of('one', [1]), 'one', 'pt', 'projects should be a list of addresses'),
+}
+# a group whose links differ in one language: (the change, the group, the language, what the message must say)
+SKILLS_DIFFERENT = {
+    'a link in one language only': (links_of('none', [ONE], codes=['es']), 'none', 'es', "links to ['%s'], and pt.toml to None" % ONE),
+    'the links in another order in one language': (links_of('several', lambda code: [SIX, TWO] if code == 'en' else [TWO, SIX]), 'several', 'en',
+                                                   "links to ['%s', '%s'], and pt.toml to ['%s', '%s']" % (SIX, TWO, TWO, SIX)),
+    'another project in one language': (links_of('one', lambda code: [TWO] if code == 'it' else [ONE]), 'one', 'it',
+                                        "links to ['%s'], and pt.toml to ['%s']" % (TWO, ONE)),
+}
+
+
+@pytest.mark.parametrize('case', list(SKILLS_REFUSED))
+def test_build_refuses_bad_links_of_the_skills(tmp_path, case):
+    """Each message names the file, the group, by its number and its name, and the address."""
+    change, name, code, said = SKILLS_REFUSED[case]
+    content = forged_content(tmp_path)
+    change(content)
+    with pytest.raises(texts.ContentError) as error:
+        texts.check(content)
+    i, _ = forged_group(content, code, name)
+    where = 'src/content/%s.toml: skills.groups[%d] (%s): %s' % (code, i, projects.group_name(name, code), said)
+    assert where in str(error.value), 'message without %r: %s' % (where, error.value)
+
+
+@pytest.mark.parametrize('case', list(SKILLS_DIFFERENT))
+def test_build_refuses_links_of_the_skills_that_differ_between_the_languages(tmp_path, case):
+    """The parity check lets a language have a key that pt.toml lacks, and compares the kind of a value, not the value."""
+    change, name, code, said = SKILLS_DIFFERENT[case]
+    content = forged_content(tmp_path)
+    change(content)
+    with pytest.raises(texts.ContentError) as error:
+        texts.check(content)
+    i, _ = forged_group(content, code, name)
+    where = 'src/content/%s.toml: skills.groups[%d] %s' % (code, i, said)
+    assert where in str(error.value), 'message without %r: %s' % (where, error.value)
+
+
+def test_build_accepts_a_link_to_a_project_that_is_not_pinned(tmp_path):
+    """The forged group "several" links to "six", which the forged list of the pins leaves out: the link goes to GitHub."""
+    content = forged_content(tmp_path)
+    assert SIX in forged_group(content, 'pt', 'several')[1]['projects'] and SIX not in [projects.address(n) for n in forged_site.PINNED]
+    linked = texts.linked(content)
+    for code in helpers.CODES:
+        _, group = forged_group(linked, code, 'several')
+        assert group['links'] == [{'repo': projects.address(n), 'title': projects.text(n, 'title', code)} for n in projects.GROUPS['several']]
 
 
 def test_build_accepts_the_list_of_the_pins():

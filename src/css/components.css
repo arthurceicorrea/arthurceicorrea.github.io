@@ -110,6 +110,12 @@
     margin-top: 0.7rem;
   }
 
+  /* where a group of skills was used: a line of its own under the items, set as the body (ADR 9) */
+  .facts .used {
+    display: block;
+    margin-top: 0.2rem;
+  }
+
   /* short pairs (languages): label and value side by side on a phone too */
   .facts.pair {
     grid-template-columns: 7.5rem minmax(0, 1fr);
