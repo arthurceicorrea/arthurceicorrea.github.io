@@ -2209,6 +2209,13 @@ PHONES = [
     '11\n3123-4567', '11 3123\n4567', '91234\n5678',  # a line break by itself
     # halves that read as years: with one separator each, with only one of them a year, or with a 9 or the country before them
     '11 2023-2027', '(11) 2023-2027', '9 2023-2027', '11 2023 - 4567', '11 3123 - 2027', '92023 - 2027', '+55 11 2023 - 2027',
+    # the area code with its zero, in parentheses or not
+    '(011) 3123-4567', '(011) 91234-5678', '(011)3123-4567', '011 3123-4567', '011 91234-5678', '+55 (011) 3123-4567',
+    # an en dash or a non-breaking hyphen between the halves, or between the area code and the number
+    '(11) 3123\u20134567', '11 3123\u20134567', '91234\u20135678', '11 3123 \u2013 4567', '(011) 3123\u20134567', '+55 11 91234\u20135678',
+    '(11) 3123\u20114567', '11 91234\u20115678', '91234\u20115678', '11\u20133123\u20134567',
+    # an en dash with only one half a year or a 9 glued to the first, or a non-breaking hyphen between two years
+    '11 2023\u20134567', '11 3123\u20132027', '92019\u20132023', '11 92019\u20132023', '11 2023\u20112027',
 ]
 # What the site does write and the detector must leave alone: dates, times, versions, references, commits.
 NOT_PHONES = [
@@ -2221,6 +2228,10 @@ NOT_PHONES = [
     'Python 3.12 - 3.14.7', '10.0.22631.4460', '143.0.7499.40 - 143.0.7499.41',  # versions
     '10  2023  2024', '10  150  2000', '1500  2000  2500',  # side by side in a list
     '10\n\n1500\n\n2000', '10 \n   1500 \n   2000', '10\n- 1500\n- 2000', '98765\n\n4321', '9\n  1234\n  5678',  # on lines of their own
+    # ranges written with an en dash: of pages, and of years, even after a number that could be an area code
+    'pp. 1234\u20135678', 'pp. 123\u20134567', 'qq. 13\u201314', '2019\u20132023', '2019 \u2013 2023', '1999\u20132001', '2019\u20132023\u20132027',
+    '12 2019\u20132023', '(12) 2019\u20132023', '(011) 2019\u20132023', '011 2019 \u2013 2023', '9 2019\u20132023',
+    '09.2023\u20132027', '24.08.2026 \u2013 2027', '12. 2023 \u2013 2024', '2026-08-24 \u2013 2027-12-31',
 ]
 
 
