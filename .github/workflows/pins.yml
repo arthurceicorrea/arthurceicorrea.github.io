@@ -10,6 +10,7 @@ name: Pins
 # - A pin without texts, or a repository renamed: one issue labelled pins, never two.
 # - A private repository or a gist: ignored, and never named, in a file, a commit, an issue or this log.
 # The repository is public, and so are its logs and summaries: GitHub's answer is never printed.
+# What the decision writes goes in $RUNNER_TEMP/pins: the runner context, and with it runner.temp, exists only in the steps.
 # Note: GitHub disables the schedules of repositories with no commit in 60 days.
 on:
   schedule:
@@ -39,7 +40,6 @@ jobs:
     env:
       GH_REPO: ${{ github.repository }}
       OWNER: ${{ github.repository_owner }}
-      OUT: ${{ runner.temp }}/pins
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - name: Check out the repository
@@ -82,17 +82,17 @@ jobs:
 
       - name: Decide the list and the notices
         id: decide
-        run: python ci/weekly_pins.py decide --answer "$RUNNER_TEMP/answer.json" --notices "$RUNNER_TEMP/notices.json" --out "$OUT"
+        run: python ci/weekly_pins.py decide --answer "$RUNNER_TEMP/answer.json" --notices "$RUNNER_TEMP/notices.json" --out "$RUNNER_TEMP/pins"
 
       - name: Open and close the notices
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for notice in "$OUT"/open/*/; do
+          for notice in "$RUNNER_TEMP/pins"/open/*/; do
             [ -d "$notice" ] || continue
             gh issue create --title "$(cat "$notice/title")" --body-file "$notice/body.md" --label pins --assignee "$OWNER"
           done
-          for notice in "$OUT"/close/*/; do
+          for notice in "$RUNNER_TEMP/pins"/close/*/; do
             [ -d "$notice" ] || continue
             number=$(basename "$notice")
             gh issue edit "$number" --body-file "$notice/body.md"
@@ -131,10 +131,10 @@ jobs:
         run: |
           number=$(gh pr list --head pins/follow-profile --state open --json number --jq '.[0].number')
           if [ -n "$number" ]; then
-            gh pr edit "$number" --body-file "$OUT/pull-request.md"
+            gh pr edit "$number" --body-file "$RUNNER_TEMP/pins/pull-request.md"
           else
             gh pr create --base main --head pins/follow-profile --title "Follow the pins of the GitHub profile" \
-              --body-file "$OUT/pull-request.md" --assignee "$OWNER"
+              --body-file "$RUNNER_TEMP/pins/pull-request.md" --assignee "$OWNER"
             number=$(gh pr list --head pins/follow-profile --state open --json number --jq '.[0].number')
           fi
           echo "number=$number" >> "$GITHUB_OUTPUT"
@@ -159,7 +159,7 @@ jobs:
             code=0
             python ci/weekly_pins.py may-merge --pull "$RUNNER_TEMP/pull.json" --files "$RUNNER_TEMP/files.json" \
               --checks "$RUNNER_TEMP/checks.json" --app "$APP" --pushed "$PUSHED" --base "$BASE" --main "$main" \
-              --out "$OUT/verdict.md" $final || code=$?
+              --out "$RUNNER_TEMP/pins/verdict.md" $final || code=$?
             [ "$code" -eq 2 ] || break
             sleep 30
           done
@@ -181,7 +181,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PULL: ${{ steps.pull.outputs.number }}
-        run: gh api "repos/$GH_REPO/issues/$PULL/comments" --silent -f body="$(cat "$OUT/verdict.md") $RUN_URL"
+        run: gh api "repos/$GH_REPO/issues/$PULL/comments" --silent -f body="$(cat "$RUNNER_TEMP/pins/verdict.md") $RUN_URL"
 
       # Whether the App's merge starts the publishing is what ADR 19 left to test: the summary says which happened.
       - name: Publish, if the merge did not start it
