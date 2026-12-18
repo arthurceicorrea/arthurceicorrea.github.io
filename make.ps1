@@ -6,7 +6,7 @@ The Makefile's targets for Windows, where make is usually missing: same commands
 setup   installs the tools at the exact versions in ci/requirements.txt and ci/package-lock.json
 lint    checks the code: Ruff on ci/ and tests/, Stylelint, ESLint and Prettier on src/css/ and src/js/
 build   builds the site into _site/ (python ci/build.py)
-test    runs the pipeline's checks on _site/, in its order: static tests, W3C validator, browser, accessibility
+test    runs the pipeline's checks on _site/, in its order: static tests, W3C validator (also on the forged site, in _forged/), browser, accessibility
 serve   serves _site/ at http://localhost:8000/
 import  brings the notes marked publish: true from Obsidian and opens the pull request (python ci/obsidian.py);
         once, before it: git config obsidian.folder "<the path of the publishing folder>"
@@ -85,7 +85,9 @@ try {
         'test' {
             Assert-JavaVersion
             Invoke-Tool $Python -m pytest tests/test_content.py tests/test_static.py tests/test_forged.py tests/test_obsidian.py
-            Invoke-Tool $Java -jar $Vnu --errors-only --format gnu --skip-non-html $Site
+            # the W3C validator also reads the forged site, built into _forged/ (never _site/)
+            Invoke-Tool $Python tests/forged_site.py _forged
+            Invoke-Tool $Java -jar $Vnu --errors-only --format gnu --skip-non-html $Site _forged
             Invoke-Tool $Python -m pytest tests/test_browser.py
             Invoke-Tool $Python -m pytest tests/test_a11y.py
         }

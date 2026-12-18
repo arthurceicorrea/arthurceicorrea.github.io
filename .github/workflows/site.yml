@@ -74,8 +74,11 @@ jobs:
       - name: Static validation (CSP, HTML, links, languages, structured data, privacy)
         run: python -m pytest tests/test_content.py tests/test_static.py tests/test_forged.py tests/test_obsidian.py
 
-      - name: The W3C's official HTML validator (Nu Html Checker)
-        run: java -jar ci/node_modules/vnu-jar/build/dist/vnu.jar --errors-only --format gnu --skip-non-html _site
+      - name: Build the forged site (forged articles and projects, for the W3C validator; never in _site)
+        run: python tests/forged_site.py _forged
+
+      - name: The W3C's official HTML validator (Nu Html Checker), on the site and on the forged site
+        run: java -jar ci/node_modules/vnu-jar/build/dist/vnu.jar --errors-only --format gnu --skip-non-html _site _forged
 
       - name: Browser test (languages, countries, phone and wide screen, without JavaScript)
         run: python -m pytest tests/test_browser.py
