@@ -611,11 +611,14 @@ def test_tab_reaches_the_control_with_a_visible_outline_and_the_key_opens_it(onc
 
 # ---------- the skills: where a group was used (roadmap, stage D, item 6) ----------
 
-# Each line that says where a group of skills was used, and each of its links: its font, capitals and place.
+# Each line that says where a group of skills was used, and each of its links: its font, its capitals, and whether it starts below
+# the last line of the items, and not on it.
 SKILL_LINES = """() => [...document.querySelectorAll('#competencias .facts .used')].map(line => {
   const set = el => { const s = getComputedStyle(el); return {family: s.fontFamily, transform: s.textTransform, caps: s.fontVariantCaps}; };
+  const items = document.createRange();
+  items.selectNodeContents(line.parentElement.firstChild);  // the text of the items, before the line
   return {text: line.textContent, line: set(line), links: [...line.querySelectorAll('a')].map(set),
-          below: line.getBoundingClientRect().top > line.parentElement.getBoundingClientRect().top + 1};
+          below: line.getBoundingClientRect().top >= items.getBoundingClientRect().bottom - 1};
 })"""
 
 
