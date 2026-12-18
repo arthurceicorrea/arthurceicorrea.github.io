@@ -33,9 +33,11 @@ lint:
 
 # Validates the built site, in the pipeline's order: complete texts and static validation (pytest),
 # the W3C validator, the browser test (pytest) and accessibility (pytest). The tests are in tests/.
+# The W3C validator also reads the forged site, built into _forged/ (never _site/) by tests/forged_site.py.
 test:
 	$(PYTHON) -m pytest tests/test_content.py tests/test_static.py tests/test_forged.py tests/test_obsidian.py
-	$(JAVA) -jar $(VNU) --errors-only --format gnu --skip-non-html $(SITE)
+	$(PYTHON) tests/forged_site.py _forged
+	$(JAVA) -jar $(VNU) --errors-only --format gnu --skip-non-html $(SITE) _forged
 	$(PYTHON) -m pytest tests/test_browser.py
 	$(PYTHON) -m pytest tests/test_a11y.py
 

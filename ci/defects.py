@@ -23,7 +23,8 @@ starts with a #, where a text may go on and where none does; 284 and 285, what a
 288, the addresses that axe opens; 289 to 298, the separators of a phone number, and the years that are none; 299 and 300, a second #
 in a comment of the header; and rows 301 on, the projects (ADR 19): 301 to 310, what the list of the pins may not be; 311 to 314, the
 texts of its projects and their order; 315 to 319, the projects in the language files; 320 and 321, the CV, and the list the tests
-hand to the build; and 322, the owners a project may have).
+hand to the build; 322, the owners a project may have; 323 to 336, the home page's projects, the first three and the
+others under one control, and the link to the GitHub profile; and 337 to 339, the W3C validator on the forged site).
 Each row is one small, deliberate defect: the edits that plant it (a file, a text that must occur in it
 exactly once, and what replaces it; or a file deleted), whether the site must be built before the tests
 run, and the tests that must catch it. For each row, in turn, this script makes a temporary git worktree
@@ -92,6 +93,19 @@ WITHOUT_TEXTS = CONTENT + 'test_build_refuses_a_pin_without_its_texts'
 PINS_ORDER = FORGED + 'test_page_shows_the_projects_of_the_list_in_its_order'
 ARRANGED = "projects=[dict(content[code]['projects'][pin['repository']], repo=pin['repository']) for pin in pins]"
 LICENCE_TEST = STATIC + 'test_licence_is_the_last_thing_on_each_articles_page_and_on_no_other'
+# the home page's projects (ADR 19) and the W3C validator on the forged site (roadmap, stage D, item 7)
+PAGE = 'src/page.html'
+HOME_SPLIT = FORGED + 'test_home_shows_the_first_three_projects_and_the_others_under_one_control'
+HOME_SUMMARY = FORGED + 'test_control_says_how_many_projects_it_hides_in_the_page_language'
+HOME_PROFILE = FORGED + 'test_github_profile_link_is_below_the_projects_outside_the_control'
+CONTROL_PRINT = BROWSER + 'test_every_project_and_its_details_print_without_javascript'
+CONTROL_SET = BROWSER + 'test_control_is_set_as_what_the_visitor_uses'
+CONTROL_INNER = BROWSER + 'test_opening_the_control_leaves_the_details_of_its_projects_closed'
+CONTROL_ARROW = BROWSER + 'test_control_says_how_many_it_hides_with_an_arrow_after_the_text'
+CONTROL_KEYS = BROWSER + 'test_tab_reaches_the_control_with_a_visible_outline_and_the_key_opens_it'
+W3C_FORGED = CONTENT + 'test_w3c_validator_also_reads_the_forged_site'
+PROFILE_LINK = ('      <p class="profile"><a href="{{ github }}" target="_blank" rel="noopener noreferrer">{{ e.ui.github_profile }}'
+                '{{ new_tab(e) }}</a></p>\n')
 SKIP_LINK = ('<a class="skip" href="#content">\n{% for e in editions %}\n  <span class="t" lang="{{ e.tag }}">{{ e.ui.skip }}</span>\n'
              '{% endfor %}\n</a>\n')
 
@@ -124,7 +138,7 @@ DEFECTS = [
            [('src/css/base.css', '    outline: 2px solid var(--gold-hi);\n    outline-offset: 3px;\n', '    outline: none;\n')],
            [BROWSER + 'test_every_focused_element_has_a_visible_outline']),
     defect('8', 'The portfolio showing only two projects',
-           [('src/page.html', '{% for p in e.projects %}', '{% for p in e.projects[:2] %}')],
+           [('src/page.html', '{% for p in e.projects[:home_projects] %}', '{% for p in e.projects[:2] %}')],
            [PORTFOLIO_PROJECTS, PINS_ORDER]),
     defect('9', 'An empty text in one language',
            [('src/content/it.toml', 'text = "Tirocinio o posizione junior in DevOps, IA applicata e sicurezza"', 'text = ""')],
@@ -1132,6 +1146,65 @@ DEFECTS = [
     defect('322', "The repositories of another owner allowed, when the name starts as Arthur's",
            [('tests/helpers.py', "    'https://github.com/arthurceicorrea/',\n", "    'https://github.com/arthurceicorrea',\n")],
            [CONTENT + 'test_repository_is_allowed_by_its_owner'], build=False),
+    # the home page's projects (ADR 19): the first three, the others under one control, and the GitHub profile below them
+    defect('323', 'The home page with two projects visible instead of three',
+           [('ci/build.py', 'HOME_PROJECTS = 3\n', 'HOME_PROJECTS = 2\n')],
+           [HOME_SPLIT, HOME_SUMMARY], build=False),
+    defect('324', 'The control shown with three projects or fewer, with nothing under it',
+           [(PAGE, '{% if hidden %}\n', '{% if true %}\n')],
+           [HOME_SPLIT], build=False),
+    defect('325', 'The plural said of a single project under the control',
+           [(PAGE, 'e.ui.one_more_project if hidden | length == 1 else ', '')],
+           [HOME_SUMMARY], build=False),
+    defect('326', 'The projects under the control in the reverse order of the list',
+           [(PAGE, '{% for p in hidden %}\n', '{% for p in hidden | reverse %}\n')],
+           [HOME_SPLIT], build=False),
+    defect('327', 'The control counting every project, and not those it hides',
+           [(PAGE, "replace('{count}', hidden | length | string)", "replace('{count}', e.projects | length | string)")],
+           [HOME_SUMMARY], build=False),
+    defect('328', 'The link to the GitHub profile inside the control',
+           [(PAGE, '      </details>\n{% endif %}\n' + PROFILE_LINK, PROFILE_LINK + '      </details>\n{% endif %}\n')],
+           [HOME_PROFILE], build=False),
+    defect('329', 'The link to the GitHub profile missing',
+           [(PAGE, PROFILE_LINK, '')],
+           [HOME_PROFILE], build=False),
+    defect('330', 'The link to the GitHub profile without rel="noopener noreferrer"',
+           [(PAGE, 'rel="noopener noreferrer">{{ e.ui.github_profile }}', '>{{ e.ui.github_profile }}')],
+           [STATIC + 'test_external_link_has_safe_target_and_rel', HOME_PROFILE]),
+    defect('331', 'The projects under the control left out of print without JavaScript',
+           [(STYLES, '    .entry details::details-content,\n    .more::details-content {\n', '    .entry details::details-content {\n')],
+           [CONTROL_PRINT], build=False),
+    defect('332', "The control's summary printed",
+           [(STYLES, '    .entry summary,\n    .more > summary,\n    .copy {', '    .entry summary,\n    .copy {')],
+           [CONTROL_PRINT], build=False),
+    defect('333', 'The control set as an inscription: Cinzel, in capitals',
+           [(STYLES, '    font: 400 1.0625rem/1 var(--garamond);\n  }\n\n  .more > summary::-webkit-details-marker',
+             '    font: 400 1.0625rem/1 var(--garamond);\n    font-family: var(--cinzel);\n    text-transform: uppercase;\n  }\n\n'
+             '  .more > summary::-webkit-details-marker')],
+           [CONTROL_SET], build=False),
+    defect('334', 'The control hiding the "See details" of the projects inside it once open',
+           [(PAGE, '<span class="when-closed">', '<span class="see">'), (PAGE, '<span class="when-open">', '<span class="hide">'),
+            (STYLES, '  .more[open] > summary > .when-closed,\n  .more:not([open]) > summary > .when-open {',
+             '  .more[open] .see,\n  .more:not([open]) .hide {')],
+           [CONTROL_INNER], build=False),
+    defect('335', 'The control without its arrow',
+           [(STYLES, '  .more > summary::after {\n    content: "\\2193";\n    content: "\\2193" / "";\n  }\n\n', '')],
+           [CONTROL_ARROW], build=False),
+    defect('336', 'The control without an outline when the keyboard reaches it',
+           [(STYLES, '  .more > summary::-webkit-details-marker {\n    display: none;\n  }\n',
+             '  .more > summary::-webkit-details-marker {\n    display: none;\n  }\n\n  .more > summary:focus-visible {\n    outline: none;\n  }\n')],
+           [CONTROL_KEYS], build=False),
+    # the W3C validator also reads the forged site (roadmap, stage D, item 7), in the three files that run it
+    defect('337', 'The W3C validator of the Makefile reading _site/ only',
+           [('Makefile', '--skip-non-html $(SITE) _forged\n', '--skip-non-html $(SITE)\n')],
+           [W3C_FORGED], build=False),
+    defect('338', 'The W3C validator of make.ps1 reading _site/ only',
+           [('make.ps1', '--skip-non-html $Site _forged\n', '--skip-non-html $Site\n')],
+           [W3C_FORGED], build=False),
+    defect('339', 'The workflow running the W3C validator without building the forged site',
+           [('.github/workflows/site.yml', '      - name: Build the forged site (forged articles and projects, for the W3C validator; never in _site)\n'
+             '        run: python tests/forged_site.py _forged\n\n', '')],
+           [W3C_FORGED], build=False),
 ]
 
 

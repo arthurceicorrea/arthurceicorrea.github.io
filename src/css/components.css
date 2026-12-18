@@ -158,10 +158,6 @@
     content: "\2212" / "";
   }
 
-  .entry summary:hover {
-    color: var(--gold-hi);
-  }
-
   .entry details[open] .see,
   .entry details:not([open]) .hide {
     display: none;
@@ -200,6 +196,51 @@
 
   .entry details .facts {
     margin-top: 0.3rem;
+  }
+
+  /* the projects after the third: one control opens them in place, without JavaScript (ADR 19). It is set as
+     ADR 9 asks of what the visitor uses, and differs from a project's details: it stands between the
+     projects, and its arrow comes after the text. The selectors go one level down only (>), so they do not
+     reach the details of the projects inside it */
+  .more,
+  .more > summary + .entry,
+  .profile {
+    margin-top: 2.4rem;
+  }
+
+  .more > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    min-height: 2.75rem;
+    cursor: pointer;
+    list-style: none;
+    color: var(--gold-text);
+    font: 400 1.0625rem/1 var(--garamond);
+  }
+
+  .more > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .more > summary::after {
+    content: "\2193";
+    content: "\2193" / "";
+  }
+
+  .more[open] > summary::after {
+    content: "\2191";
+    content: "\2191" / "";
+  }
+
+  .entry summary:hover,
+  .more > summary:hover {
+    color: var(--gold-hi);
+  }
+
+  .more[open] > summary > .when-closed,
+  .more:not([open]) > summary > .when-open {
+    display: none;
   }
 
   /* back-to-top button: it shows when the introduction leaves the screen (the script adds the "on" class) */
@@ -825,11 +866,13 @@
     .jump,
     .totop,
     .entry summary,
+    .more > summary,
     .copy {
       display: none;
     }
 
-    .entry details::details-content {
+    .entry details::details-content,
+    .more::details-content {
       block-size: auto;
       content-visibility: visible;
     }

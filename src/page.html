@@ -19,6 +19,29 @@
 {% macro url_label(url) %}{% set rest = url.split('://', 1)[1] %}{{ (rest[4:] if rest.startswith('www.') else rest).rstrip('/').split('/') | join('/<wbr>' | safe) }}{% endmacro %}
 {% macro mail(e) %}<span class="mail"><a href="mailto:{{ email }}">{{ email }}</a><button class="copy" type="button" data-copy="{{ email }}" data-done="{{ e.ui.copied }}" data-said="{{ e.ui.copied_said }}" hidden><span class="idle">{{ e.ui.copy }}<span class="vh"> {{ e.ui.copy_what }}</span></span><span class="ok" aria-hidden="true">{{ e.ui.copied }}</span></button><span class="vh" role="status"></span></span>{% endmacro %}
 {% macro cv(code) %}/cv/arthur-cei-correa-cv-{{ code }}.pdf{% endmacro %}
+{# a project of the home page: the same wherever it is, among the first or under the control #}
+{% macro project(e, p) %}
+      <article class="entry">
+        <h3>{{ p.title }}</h3>
+        <p class="meta">{{ p.meta }}</p>
+        <p>{{ p.summary }}</p>
+        <dl class="facts">
+          <dt>{{ e.ui.stack }}</dt>
+          <dd>{{ p.stack }}</dd>
+          <dt>{{ e.ui.repository }}</dt>
+          <dd><a href="{{ p.repo }}" target="_blank" rel="noopener noreferrer">{{ url_label(p.repo) }}{{ new_tab(e) }}</a></dd>
+        </dl>
+        <details>
+          <summary><span class="see">{{ e.ui.see_details }}</span><span class="hide">{{ e.ui.hide_details }}</span></summary>
+          <dl class="facts">
+            <dt>{{ e.ui.problem }}</dt>
+            <dd>{{ p.problem }}</dd>
+            <dt>{{ e.ui.role }}</dt>
+            <dd>{{ p.role }}</dd>
+          </dl>
+        </details>
+      </article>
+{% endmacro %}
 {% block main %}
 <main id="content" class="wrap" tabindex="-1">
 {% for e in editions %}
@@ -70,31 +93,19 @@
   <section class="sec" id="{{ e.sections.projects.id }}">
     <h2>{{ e.sections.projects.title }}</h2>
     <div class="body">
-{% for p in e.projects %}
-      <article class="entry">
-        <h3>{{ p.title }}</h3>
-        <p class="meta">{{ p.meta }}</p>
-        <p>{{ p.summary }}</p>
-        <dl class="facts">
-          <dt>{{ e.ui.stack }}</dt>
-          <dd>{{ p.stack }}</dd>
-          <dt>{{ e.ui.repository }}</dt>
-          <dd><a href="{{ p.repo }}" target="_blank" rel="noopener noreferrer">{{ url_label(p.repo) }}{{ new_tab(e) }}</a></dd>
-        </dl>
-        <details>
-          <summary><span class="see">{{ e.ui.see_details }}</span><span class="hide">{{ e.ui.hide_details }}</span></summary>
-          <dl class="facts">
-            <dt>{{ e.ui.problem }}</dt>
-            <dd>{{ p.problem }}</dd>
-            <dt>{{ e.ui.role }}</dt>
-            <dd>{{ p.role }}</dd>
-          </dl>
-        </details>
-      </article>
-{% if not loop.last %}
-
-{% endif %}
+{% set hidden = e.projects[home_projects:] %}
+{% for p in e.projects[:home_projects] %}
+{{ project(e, p) }}
 {% endfor %}
+{% if hidden %}
+      <details class="more">
+        <summary><span class="when-closed">{{ e.ui.one_more_project if hidden | length == 1 else e.ui.more_projects | replace('{count}', hidden | length | string) }}</span><span class="when-open">{{ e.ui.fewer_projects }}</span></summary>
+{% for p in hidden %}
+{{ project(e, p) }}
+{% endfor %}
+      </details>
+{% endif %}
+      <p class="profile"><a href="{{ github }}" target="_blank" rel="noopener noreferrer">{{ e.ui.github_profile }}{{ new_tab(e) }}</a></p>
     </div>
   </section>
 

@@ -1,4 +1,6 @@
 _site/
+# the forged site, built for the W3C validator by tests/forged_site.py
+_forged/
 node_modules/
 ci/node_modules/
 lighthouse-report/

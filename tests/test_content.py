@@ -2178,6 +2178,21 @@ def test_every_test_file_is_in_the_test_command(name):
     assert named == files, '%s: its test command runs %s; the test files in tests/ are %s' % (name, named, files)
 
 
+@pytest.mark.parametrize('name', ['Makefile', 'make.ps1', '.github/workflows/site.yml'])
+def test_w3c_validator_also_reads_the_forged_site(name):
+    """_site/ has no figure, footnote or block of code, nor, with three pins or fewer, the control of the projects
+    (roadmap, stage D, item 7): the Makefile, make.ps1 and the workflow each build the forged site into _forged/, with
+    tests/forged_site.py, and every run of the validator, after it, reads that folder too."""
+    with open(os.path.join(helpers.REPO, name), encoding='utf-8') as f:
+        lines = f.read().splitlines()
+    built = [i for i, line in enumerate(lines) if re.search(r'\btests/forged_site\.py _forged\s*$', line)]
+    validated = [i for i, line in enumerate(lines) if re.search(r'-jar .*vnu', line, flags=re.I)]
+    without = [lines[i].strip() for i in validated if not re.search(r'\s_forged\s*$', lines[i])]
+    assert built and validated and not without and min(built) < min(validated), \
+        '%s: the forged site built into _forged at lines %s, the W3C validator run at lines %s, and without _forged: %s' % (
+            name, [i + 1 for i in built], [i + 1 for i in validated], without)
+
+
 # ---------- every page is in the lists of addresses written by hand ----------
 
 def opened_by_lighthouse():
