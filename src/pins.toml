@@ -14,7 +14,3 @@ number = 1448868562
 [[pins]]
 repository = "https://github.com/CodeSquad-FIAP/VinheriaAgnello"
 number = 1155821864
-
-[[pins]]
-repository = "https://github.com/CodeSquad-FIAP/VOLTZ"
-number = 989337532
