@@ -165,9 +165,11 @@ jobs:
           done
           echo "code=$code" >> "$GITHUB_OUTPUT"
 
+      # A step that was skipped has empty outputs, and GitHub compares an empty value with '0' as two equal numbers:
+      # every if that reads the verdict's code first asks that the verdict ran.
       - name: Merge, with the App
         id: merge
-        if: steps.verdict.outputs.code == '0'
+        if: steps.verdict.outcome == 'success' && steps.verdict.outputs.code == '0'
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           PULL: ${{ steps.pull.outputs.number }}
@@ -177,7 +179,7 @@ jobs:
           echo "sha=$(gh pr view "$PULL" --json mergeCommit --jq .mergeCommit.oid)" >> "$GITHUB_OUTPUT"
 
       - name: Say on the pull request why it stays open
-        if: steps.verdict.outputs.code == '1' || steps.verdict.outputs.code == '3'
+        if: steps.verdict.outcome == 'success' && (steps.verdict.outputs.code == '1' || steps.verdict.outputs.code == '3')
         env:
           GH_TOKEN: ${{ github.token }}
           PULL: ${{ steps.pull.outputs.number }}
@@ -203,5 +205,5 @@ jobs:
           fi
 
       - name: Fail, so that the run shows the pull request left open
-        if: steps.verdict.outputs.code == '1'
+        if: steps.verdict.outcome == 'success' && steps.verdict.outputs.code == '1'
         run: exit 1
