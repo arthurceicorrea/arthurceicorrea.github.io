@@ -12,6 +12,7 @@ Usage: python -m pytest tests/test_weekly_pins.py
 """
 import json
 import os
+import re
 import sys
 
 import pytest
@@ -472,7 +473,7 @@ def test_apps_token_reaches_only_the_steps_that_read_push_open_and_merge(workflo
 def test_workflow_decides_nothing_itself(workflow):
     for words in ('weekly_pins.py fetch', 'weekly_pins.py decide', 'weekly_pins.py may-merge'):
         step(workflow, words)
-    assert step(workflow, 'gh pr merge')['if'] == "steps.verdict.outputs.code == '0'"
+    assert step(workflow, 'gh pr merge')['if'] == "steps.verdict.outcome == 'success' && steps.verdict.outputs.code == '0'"
     assert '--match-head-commit "$PUSHED"' in step(workflow, 'gh pr merge')['run']
 
 
@@ -487,4 +488,14 @@ def test_workflow_starts_the_publishing_if_the_merge_does_not(workflow):
 
 
 def test_workflow_fails_when_it_leaves_its_pull_request_open(workflow):
-    assert step(workflow, 'exit 1')['if'] == "steps.verdict.outputs.code == '1'"
+    assert step(workflow, 'exit 1')['if'] == "steps.verdict.outcome == 'success' && steps.verdict.outputs.code == '1'"
+
+
+def test_workflow_reads_a_number_a_step_wrote_only_if_that_step_ran(workflow):
+    # A skipped step's outputs are empty, and GitHub compares an empty value with '0' as two equal numbers:
+    # in run 50378080313, with nothing changed, the merge step ran on the verdict that was never made.
+    for s in steps(workflow):
+        condition = str(s.get('if', ''))
+        for found in re.finditer(r"steps\.([\w-]+)\.outputs\.[\w-]+ *[!=]= *'\d+'", condition):
+            ran = "steps.%s.outcome == 'success' && " % found.group(1)
+            assert condition.startswith(ran), '%s: %r reads a number from %s without asking first that it ran' % (s['name'], condition, found.group(1))
