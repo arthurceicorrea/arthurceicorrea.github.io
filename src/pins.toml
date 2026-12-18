@@ -4,17 +4,13 @@
 # the texts are in src/content/, under the address.
 
 [[pins]]
-repository = "https://github.com/CodeSquad-FIAP/VinheriaAgnello"
-number = 1155821864
+repository = "https://github.com/arthurceicorrea/arthurceicorrea.github.io"
+number = 1459616571
 
 [[pins]]
 repository = "https://github.com/CodeSquad-FIAP/Frio-Solidario-Global-Solution"
 number = 1448868562
 
 [[pins]]
-repository = "https://github.com/CodeSquad-FIAP/SellOutEasyTrack"
-number = 989349919
-
-[[pins]]
-repository = "https://github.com/arthurceicorrea/arthurceicorrea.github.io"
-number = 1459616571
+repository = "https://github.com/CodeSquad-FIAP/VinheriaAgnello"
+number = 1155821864
