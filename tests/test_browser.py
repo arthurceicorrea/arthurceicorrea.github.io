@@ -531,7 +531,9 @@ def projects_keyboard(browser, forged_url, width, key):
     ctx, page = open_page(browser, forged_url, 'pt/', viewport={'width': width, 'height': WIDTHS[width]})
     page.focus('#projetos .body > article:nth-of-type(3) summary')
     page.keyboard.press('Tab')
-    page.evaluate("document.activeElement.scrollIntoView({block: 'center'})")
+    # the page scrolls smoothly: brought to the middle at once, so its place is read where it ends
+    page.evaluate("document.activeElement.scrollIntoView({block: 'center', behavior: 'instant'})")
+    page.wait_for_timeout(100)
     seen = {'focused': page.evaluate(FOCUSED), 'on_control': page.evaluate("document.activeElement.matches('#projetos .more > summary')")}
     page.keyboard.press(key)
     page.wait_for_timeout(100)
