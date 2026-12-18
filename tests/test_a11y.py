@@ -10,7 +10,9 @@ visitor reads (the Gratiarum actio page's entrance takes a little over 2 seconds
 
 The published articles have no figure, footnote or code, so the forged article that has every component
 (tests/forged/articles/, built in a temporary folder) is audited too, also with the colours of print. None is
-a research note either: the forged one and one of the forged lists, the Italian, are audited as well.
+a research note either: the forged one and one of the forged lists, the Italian, are audited as well. And the forged
+home page in Portuguese, which has five projects, is audited with the control of the two after the third open, also
+in print.
 
 Usage: make build && python -m pytest tests/test_a11y.py
 (axe.min.js comes from the axe-core npm package, installed by make setup; another path: --axe FILE)
@@ -31,8 +33,8 @@ WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 COMPLETE = 'en/articles/foxtrot-has-every-component/'
 
 
-def audit(browser, address, axe, axe_advice, width, media='screen'):
-    """The violations of one page. What is only advice goes to the summary at the end."""
+def audit(browser, address, axe, axe_advice, width, media='screen', before=None):
+    """The violations of one page; before, a script run on it first. What is only advice goes to the summary at the end."""
     # bypass_csp only in this test: the site's policy would block the injected axe script
     ctx = browser.new_context(viewport={'width': width, 'height': WIDTHS[width]}, timezone_id='UTC', bypass_csp=True)
     page = ctx.new_page()
@@ -41,6 +43,8 @@ def audit(browser, address, axe, axe_advice, width, media='screen'):
     page.wait_for_load_state('networkidle')
     page.evaluate('document.fonts.ready')
     page.evaluate('Promise.all(document.getAnimations().map(a => a.finished))')  # the page at rest
+    if before:
+        page.evaluate(before)
     page.evaluate(axe)
     result = page.evaluate("""async () => {
       const run = await axe.run(document, { resultTypes: ['violations'] });
@@ -77,3 +81,13 @@ NOTE, LIST = 'en/articles/echo-is-a-research-note/', 'it/articoli/'
 def test_no_wcag_a_or_aa_violation_where_the_labels_are(browser, forged_url, axe, axe_advice, path, width, media):
     violations = audit(browser, forged_url + path, axe, axe_advice, width, media)
     assert not violations, '/%s at %d px (%s): WCAG A/AA violations:\n  %s' % (path, width, media, '\n  '.join(violations))
+
+
+HOME, OPEN_CONTROL = 'pt/', "document.querySelector('#projetos .more').open = true"
+
+
+@pytest.mark.parametrize('width, media', [(360, 'screen'), (1440, 'screen'), (1440, 'print')], ids=['360px', '1440px', 'print'])
+def test_no_wcag_a_or_aa_violation_with_the_projects_control_open(browser, forged_url, axe, axe_advice, width, media):
+    violations = audit(browser, forged_url + HOME, axe, axe_advice, width, media, before=OPEN_CONTROL)
+    assert not violations, '/%s with the projects control open, at %d px (%s): WCAG A/AA violations:\n  %s' % (
+        HOME, width, media, '\n  '.join(violations))

@@ -16,6 +16,12 @@ Serves the site's folder locally and checks:
   error, and what is cancelled without leading away is one;
 - the back-to-top button, the current section in the table of contents, copying the e-mail and the
   project details;
+- the projects after the third, on the forged site (five pins, two under the control), on a phone and on a
+  wide screen: without JavaScript the first three show, the control opens with a click and shows the
+  others, says how many it hides, with an arrow after the text, in EB Garamond and sentence case, leaves
+  the details of its projects closed and causes no horizontal scroll; Tab reaches it with a visible
+  outline, and Enter or Space opens it; and printed without JavaScript, every project shows, with its
+  details;
 - the Gratiarum actio page (/pt/gratiarum-actio/ and the other three), on a phone and on a wide
   screen: the right edition, the Latin title, the switcher, the fonts, no horizontal scroll, no
   error in the console; the language fixed even with another country's time zone, and working
@@ -474,6 +480,127 @@ def test_closed_details_say_see_details(once, browser, site_url):
 def test_open_details_say_hide_details(once, browser, site_url):
     got = once(copy_and_details, browser, site_url)['open']
     assert got.lower() == 'ocultar detalhes', 'open details say %r; expected "Ocultar detalhes"' % got
+
+
+# ---------- the projects after the third: one control, on the forged site (five pins, two under the control) ----------
+
+PROJECT_STATE = """() => {
+  const shown = a => a.checkVisibility() && a.getBoundingClientRect().height > 0;
+  const summary = document.querySelector('#projetos .more > summary');
+  const s = summary && getComputedStyle(summary), after = summary && getComputedStyle(summary, '::after');
+  return {
+    visible: [...document.querySelectorAll('#projetos .body > .entry')].map(shown),
+    hidden: [...document.querySelectorAll('#projetos .more > .entry')].map(shown),
+    details: [...document.querySelectorAll('#projetos .entry details > .facts')].map(shown),
+    open: !!document.querySelector('#projetos .more[open]'),
+    summary: summary ? {shown: shown(summary), text: summary.innerText.trim(), family: s.fontFamily, transform: s.textTransform,
+                        caps: s.fontVariantCaps, arrow: after.content} : null,
+    inner: [...document.querySelectorAll('#projetos .more .entry summary')].map(e => e.innerText.trim()),
+    profile: !!document.querySelector('#projetos .profile a') && shown(document.querySelector('#projetos .profile a')),
+    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth
+  };
+}"""
+on_project_widths = pytest.mark.parametrize('width', list(WIDTHS), ids=lambda w: '%dpx' % w)
+
+
+def projects_control(browser, forged_url, width):
+    """Without JavaScript: the page as it arrives, then with the control clicked open; and the page printed."""
+    ctx, page = open_page(browser, forged_url, 'pt/', java_script_enabled=False, viewport={'width': width, 'height': WIDTHS[width]})
+    page.evaluate('document.fonts.ready')
+    seen = {'closed': page.evaluate(PROJECT_STATE)}
+    page.click('#projetos .more > summary')
+    page.wait_for_timeout(100)
+    seen['clicked'] = page.evaluate(PROJECT_STATE)
+    ctx.close()
+    # loaded as print, as a page is printed: switched to print after it loads, the project details would still be
+    # opening, since their height moves for 0.3 s when the visitor has not asked for less motion
+    ctx = browser.new_context(java_script_enabled=False, viewport={'width': width, 'height': WIDTHS[width]}, timezone_id='UTC', locale='en-US')
+    page = ctx.new_page()
+    page.emulate_media(media='print')
+    page.goto(forged_url + 'pt/')
+    page.wait_for_load_state('networkidle')
+    seen['printed'] = page.evaluate(PROJECT_STATE)
+    ctx.close()
+    return seen
+
+
+def projects_keyboard(browser, forged_url, width, key):
+    """Focus on the third project's details, Tab to the control, and the key pressed there."""
+    ctx, page = open_page(browser, forged_url, 'pt/', viewport={'width': width, 'height': WIDTHS[width]})
+    page.focus('#projetos .body > article:nth-of-type(3) summary')
+    page.keyboard.press('Tab')
+    page.evaluate("document.activeElement.scrollIntoView({block: 'center'})")
+    seen = {'focused': page.evaluate(FOCUSED), 'on_control': page.evaluate("document.activeElement.matches('#projetos .more > summary')")}
+    page.keyboard.press(key)
+    page.wait_for_timeout(100)
+    seen['after'] = page.evaluate(PROJECT_STATE)
+    ctx.close()
+    return seen
+
+
+@on_project_widths
+def test_first_three_projects_show_and_the_others_wait_under_the_control(once, browser, forged_url, width):
+    s = once(projects_control, browser, forged_url, width)['closed']
+    assert s['visible'] == [True] * 3 and s['hidden'] == [False] * 2 and s['summary']['shown'] and not s['open'], \
+        'without JavaScript, at %dpx: visible %s, under the control %s, control %s' % (width, s['visible'], s['hidden'], s['summary'])
+
+
+@on_project_widths
+def test_control_opens_without_javascript_and_shows_the_others(once, browser, forged_url, width):
+    s = once(projects_control, browser, forged_url, width)['clicked']
+    assert s['open'] and s['visible'] == [True] * 3 and s['hidden'] == [True] * 2 and s['summary']['text'] == 'Mostrar menos projetos', \
+        'without JavaScript, at %dpx, after a click on the control: open %s, under the control %s, it says %r' % (
+            width, s['open'], s['hidden'], s['summary']['text'])
+
+
+@on_project_widths
+def test_control_says_how_many_it_hides_with_an_arrow_after_the_text(once, browser, forged_url, width):
+    seen = once(projects_control, browser, forged_url, width)
+    closed, opened = seen['closed']['summary'], seen['clicked']['summary']
+    assert closed['text'] == 'Mostrar mais 2 projetos' and '\u2193' in closed['arrow'] and '\u2191' in opened['arrow'], \
+        'at %dpx, the control says %r, with %r after it, and %r once open' % (width, closed['text'], closed['arrow'], opened['arrow'])
+
+
+@on_project_widths
+def test_control_is_set_as_what_the_visitor_uses(once, browser, forged_url, width):
+    """ADR 9: EB Garamond, in sentence case, as the details of a project; Cinzel only where the page is an inscription."""
+    s = once(projects_control, browser, forged_url, width)['closed']['summary']
+    assert 'EB Garamond' in s['family'].split(',')[0] and s['transform'] == 'none' and s['caps'] == 'normal', \
+        'at %dpx, the control is set in %s, text-transform %s, font-variant-caps %s' % (width, s['family'], s['transform'], s['caps'])
+
+
+@on_project_widths
+def test_opening_the_control_leaves_the_details_of_its_projects_closed(once, browser, forged_url, width):
+    s = once(projects_control, browser, forged_url, width)['clicked']
+    assert s['inner'] == ['Ver detalhes'] * 2 and s['details'] == [False] * 5, \
+        'at %dpx, with the control open, its projects say %s, and the details shown are %s' % (width, s['inner'], s['details'])
+
+
+@on_project_widths
+def test_control_open_causes_no_horizontal_scroll(once, browser, forged_url, width):
+    s = once(projects_control, browser, forged_url, width)['clicked']
+    assert s['overflow'] <= 0 and s['profile'], 'at %dpx, with the control open: %dpx of horizontal scroll, profile link visible: %s' % (
+        width, s['overflow'], s['profile'])
+
+
+@on_project_widths
+def test_every_project_and_its_details_print_without_javascript(once, browser, forged_url, width):
+    s = once(projects_control, browser, forged_url, width)['printed']
+    assert s['visible'] == [True] * 3 and s['hidden'] == [True] * 2 and s['details'] == [True] * 5 and not s['summary']['shown'], \
+        'printed without JavaScript, at %dpx: visible %s, under the control %s, details %s, control shown %s' % (
+            width, s['visible'], s['hidden'], s['details'], s['summary']['shown'])
+
+
+@on_project_widths
+@pytest.mark.parametrize('key', ['Enter', 'Space'])
+def test_tab_reaches_the_control_with_a_visible_outline_and_the_key_opens_it(once, browser, forged_url, width, key):
+    s = once(projects_keyboard, browser, forged_url, width, key)
+    f = s['focused']
+    assert s['on_control'] and f['visible'] and f['outline'] != 'none' and f['width'] >= 2, \
+        'at %dpx, Tab after the third project focused %s (outline %s %spx), not the control with a visible outline' % (
+            width, f['text'] or f['tag'], f['outline'], f['width'])
+    assert s['after']['open'] and s['after']['hidden'] == [True] * 2, \
+        'at %dpx, %s on the control: open %s, under it %s' % (width, key, s['after']['open'], s['after']['hidden'])
 
 
 # ---------- Gratiarum actio page ----------

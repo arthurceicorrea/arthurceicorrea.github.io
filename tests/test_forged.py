@@ -27,7 +27,10 @@ tests/test_a11y.py open its page in Chrome.
 The projects are forged too (tests/projects.py, ADR 19): six, in the language files after the real ones, and
 a list of the pins with five of them, in another order. The home page and the four portfolio pages show the five
 in the order of the list, each with all its texts in the page's language; the sixth, in the files and not in the
-list, is nowhere in the site; and the CV, whose HTML is written here without printing it, has the first four.
+list, is nowhere in the site; and the CV, whose HTML is written here without printing it, has the first four. Four
+more sites, with one, three, four and six pins, show the home page: the first three projects, and the others under one
+control whose summary says how many, in the page's language, with the singular for one; no control with three or
+fewer; and the link to the GitHub profile below the projects, outside the control.
 
 It does not need the built site, nor Chrome.
 
@@ -36,10 +39,12 @@ Usage: python -m pytest tests/test_forged.py
 import os
 import re
 import sys
+import tomllib
 import xml.etree.ElementTree as ET
 
 import pytest
 
+import forged_site
 import helpers
 import projects
 from conftest import FORGED, PINNED
@@ -290,3 +295,86 @@ def test_cv_carries_the_first_four_projects_of_the_list(tmp_path, code):
         code, [project for project, _ in shown], list(PINNED))
     problems = project_problems(shown, code, ('title', 'meta', 'summary', 'stack', 'role'))
     assert not problems, 'the CV in %s: missing from the projects: %s' % (code, problems)
+
+
+# ---------- the home page: the first three projects, the others under a control, and the GitHub profile (ADR 19) ----------
+
+HOME_PROJECTS = 3  # projects visible on the home page; the others open in place, under the control
+# The pins of the sites below: the first n, not in the order of the language files. A profile has six pins at most.
+ORDER = ('six', 'four', 'one', 'five', 'three', 'two')
+COUNTS = (1, 3, 4, 6)
+
+
+def each_count(counts):
+    return pytest.mark.parametrize('count, name, code', [pytest.param(n, name, code, id='%d-pins-%s' % (n, name))
+                                                         for n in counts for name, code in PORTFOLIO.items()])
+
+
+on_each_count = each_count(COUNTS)
+
+
+@pytest.fixture(scope='module')
+def sites(tmp_path_factory):
+    """A forged site for each number of pins, each built once, the first time a test asks for it."""
+    built = {}
+
+    def site(count):
+        if count not in built:
+            folder = tmp_path_factory.mktemp('pins-%d' % count)
+            built[count] = forged_site.build(folder / '_site', ORDER[:count], work=folder)
+        return built[count]
+    return site
+
+
+def ui(code):
+    with open(os.path.join(helpers.REPO, 'src', 'content', code + '.toml'), 'rb') as f:
+        return tomllib.load(f)['ui']
+
+
+def home_parts(site, name, code):
+    """The projects section in three parts: what comes before the control, the control ('' when there is none), and what
+    comes after it. The control's own </details> is the last one: the details of its projects close before it."""
+    section = re.search(r'<section class="sec" id="%s">(.*?)</section>' % PROJECTS[code], read(site, name), flags=re.S).group(1)
+    before, opened, rest = section.partition('<details class="more">')
+    control, _, after = rest.rpartition('</details>') if opened else ('', '', '')
+    return before, control, after
+
+
+@on_each_count
+def test_home_shows_the_first_three_projects_and_the_others_under_one_control(sites, count, name, code):
+    before, control, after = home_parts(sites(count), name, code)
+    shown = [project for project, _ in shown_projects(before, ' class="entry"')]
+    hidden = [project for project, _ in shown_projects(control, ' class="entry"')]
+    pinned = list(ORDER[:count])
+    assert shown == pinned[:HOME_PROJECTS] and hidden == pinned[HOME_PROJECTS:], \
+        '%s with %d pins: visible %s and under the control %s; expected %s and %s' % (
+            name, count, shown, hidden, pinned[:HOME_PROJECTS], pinned[HOME_PROJECTS:])
+    assert (control != '') == (count > HOME_PROJECTS), '%s with %d pins: %s' % (
+        name, count, 'a control, with nothing to hide' if control else 'no control, with projects to hide')
+    assert '<details class="more">' not in after and not shown_projects(after), '%s with %d pins: a second control, or a project after it' % (name, count)
+
+
+@each_count([n for n in COUNTS if n > HOME_PROJECTS])
+def test_control_says_how_many_projects_it_hides_in_the_page_language(sites, count, name, code):
+    """One project hidden, with four pins, and three, with six: the singular and the plural, with its number."""
+    texts = ui(code)
+    assert '{count}' in texts['more_projects'] and not re.search(r'\{count\}|\d', texts['one_more_project']), \
+        '%s.toml: more_projects should say {count}, and one_more_project no number: %r, %r' % (code, texts['more_projects'], texts['one_more_project'])
+    hidden = count - HOME_PROJECTS
+    closed = texts['one_more_project'] if hidden == 1 else texts['more_projects'].replace('{count}', str(hidden))
+    expected = '<summary><span class="when-closed">%s</span><span class="when-open">%s</span></summary>' % (closed, texts['fewer_projects'])
+    _, control, _ = home_parts(sites(count), name, code)
+    found = re.match(r'\s*(<summary>.*?</summary>)', control, flags=re.S)
+    assert found and found.group(1) == expected, '%s with %d pins: the control says %s; expected %s' % (
+        name, count, found.group(1) if found else 'nothing', expected)
+
+
+@on_each_count
+def test_github_profile_link_is_below_the_projects_outside_the_control(sites, count, name, code):
+    texts = ui(code)
+    link = ('<p class="profile"><a href="%s" target="_blank" rel="noopener noreferrer">%s<span class="vh"> (%s)</span></a></p>'
+            % (helpers.GITHUB_PROFILE, texts['github_profile'], texts['new_tab']))
+    before, control, after = home_parts(sites(count), name, code)
+    where = after if control else before
+    assert where.count(link) == 1 and link not in control and not shown_projects(where.split(link, 1)[1] if link in where else ''), \
+        '%s with %d pins: the profile link, %s, should be once, after the last project and outside the control' % (name, count, link)
