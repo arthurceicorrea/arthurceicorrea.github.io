@@ -185,7 +185,8 @@ jobs:
           PULL: ${{ steps.pull.outputs.number }}
         run: gh api "repos/$GH_REPO/issues/$PULL/comments" --silent -f body="$(cat "$RUNNER_TEMP/pins/verdict.md") $RUN_URL"
 
-      # Whether the App's merge starts the publishing is what ADR 19 left to test: the summary says which happened.
+      # The App's merge started the publishing by itself in the first run (ADR 19); this step stays in case it stops.
+      # The summary says which happened.
       - name: Publish, if the merge did not start it
         if: steps.merge.outcome == 'success'
         env:

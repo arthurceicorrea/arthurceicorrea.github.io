@@ -1,7 +1,7 @@
 # 19. Projects chosen on GitHub, with texts written by hand
 
 - Status: accepted
-- Date: 2026-12-17, revised 2026-12-17
+- Date: 2026-12-17, revised 2026-12-17 and 2026-12-18
 - Amends: [ADR 5](0005-jinja2-and-toml-instead-of-a-site-generator.md) (how a project is added), [ADR 12](0012-proportionality-nothing-heavier-without-a-concrete-trigger.md) (which automation merges by itself, and how) and [ADR 16](0016-content-that-comes-from-outside.md) (what the workflow of stage D brings from GitHub, how often, and who reads it)
 - Related: [ADR 6](0006-one-pull-request-per-change-with-required-pipeline.md), [ADR 14](0014-terraform-plan-with-credentials-only-on-main.md)
 
@@ -59,7 +59,7 @@ The workflow waits for **Validate** and merges. The repository's auto-merge sett
 ## Not proven yet
 
 - **Whether the App's token can read the pins** (revised on 2026-12-17): it can. GitHub's documentation does not say; it says to test what an App asks of the GraphQL API, and pull request 2 of stage D did that and nothing else. In the [run of 2026-12-17](https://github.com/arthurceicorrea/arthurceicorrea.github.io/actions/runs/50109834673), on `main`, a token of the App, made for this repository only and with read access to the metadata alone, read the two repositories pinned that day, in the order of the profile, the other one included. The workflow's own token read the same.
-- **Whether a merge made by the App starts the publishing.** The documentation says that what the workflow's own token does starts no other workflow, with a few exceptions, and points to an App's token for that; it does not name a merge. Pull request 6 tests it. If it does not, the workflow starts the publishing itself with `workflow_dispatch`, one of those exceptions.
+- **Whether a merge made by the App starts the publishing** (revised on 2026-12-18): it does. The documentation says that what the workflow's own token does starts no other workflow, with a few exceptions, and points to an App's token for that; it does not name a merge. In the [first run of the weekly workflow](https://github.com/arthurceicorrea/arthurceicorrea.github.io/actions/runs/50355197529), started by hand on `main`, the App opened and merged [#96](https://github.com/arthurceicorrea/arthurceicorrea.github.io/pull/96), and the merge started the publishing by itself: a [`push` run of the site's workflow](https://github.com/arthurceicorrea/arthurceicorrea.github.io/actions/runs/50356669646) on its merge commit, and no `workflow_dispatch`. The workflow keeps that step, which starts the publishing only when the merge has not, in case GitHub changes it.
 
 ## Alternatives considered
 
