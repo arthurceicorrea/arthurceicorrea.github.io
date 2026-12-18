@@ -11,6 +11,9 @@ key, or the address; the build stops with it and publishes nothing. Nothing is r
   included, except those in EMPTY_ALLOWED, which are empty on purpose.
 - The projects (projects, ADR 19): each has its texts in a table named by its repository's address, the
   same projects in all four languages, whether they show or not: that is in src/pins.toml (ci/pins.py).
+- The skills (skills, linked): a group used in a project links to the project's repository on GitHub, by
+  its address in the group's projects; each one has its texts, and the links are the same in all four
+  languages. Linked or not, a project shows on the home page only if it is in src/pins.toml.
 - The translated addresses ([<table>] path) are lowercase letters without accents, digits and hyphens.
 - One page per address (unique_addresses), and one section per anchor in each language
   (unique_anchors), the anchors the templates write themselves included.
@@ -103,6 +106,7 @@ def check(content):
         raise ContentError('Texts with a problem (every key in pt.toml must exist in the other languages, '
                            'with a value of the same kind, and no text may be empty):\n  ' + '\n  '.join(problems))
     projects(content)
+    skills(content)
     unique_anchors(content)
     categories(content)
     kinds(content)
@@ -197,6 +201,51 @@ def projects(content):
     if problems:
         raise ContentError('Projects with a problem (each has its texts in a table named by its repository\'s address, in all four languages):\n  '
                            + '\n  '.join(problems))
+
+
+def skills(content):
+    """Refuses the links of a group of skills to the projects where it was used (projects, in [[skills.groups]]) when
+    they are not a list of addresses, with at least one; an address that is not in the form GitHub writes, or whose
+    project has no texts in the language files, since the link's text is its title; a repository twice in a group,
+    its address differing only in the capitals, which GitHub ignores; and a group whose links are not the same, in the
+    same order, in all four languages: the parity check lets a language have a key that pt.toml lacks, and compares
+    the kind of a value, not the value. A project that is not in src/pins.toml may be linked: the link goes to GitHub."""
+    problems = []
+    found = {}
+    for code in CODES:
+        for i, group in enumerate(content[code]['skills']['groups'], 1):
+            where = 'src/content/%s.toml: skills.groups[%d] (%s)' % (code, i, group.get('name'))
+            links = group.get('projects')
+            found[code, i] = links
+            if links is None:
+                continue
+            if not isinstance(links, list) or not links or not all(isinstance(a, str) for a in links):
+                problems.append('%s: projects should be a list of addresses, with at least one, and is %r; a group used in no project '
+                                'has no projects' % (where, links))
+                continue
+            seen = {}
+            for link in links:
+                if not REPOSITORY.fullmatch(link):
+                    problems.append('%s: %r should be %s' % (where, link, FORM))
+                elif link not in content[code]['projects']:
+                    problems.append('%s: %s has no texts in the language files, [projects."%s"]' % (where, link, link))
+                if link.casefold() in seen:
+                    problems.append('%s: %s and %s are one repository, twice in the group' % (where, seen[link.casefold()], link))
+                seen.setdefault(link.casefold(), link)
+    for (code, i), links in found.items():
+        if code != REFERENCE and links != found[REFERENCE, i]:
+            problems.append('src/content/%s.toml: skills.groups[%d] links to %s, and pt.toml to %s' % (code, i, links, found[REFERENCE, i]))
+    if problems:
+        raise ContentError('Skills with a problem (a group used in a project links to it in projects, a list of the addresses of the '
+                           'projects, each with its texts, the same in all four languages):\n  ' + '\n  '.join(problems))
+
+
+def linked(content):
+    """The texts with the links of each group of skills (links), already checked by skills(): the address and the
+    title, in the language, of each project where the group was used, pinned or not."""
+    return {code: dict(texts, skills=dict(texts['skills'], groups=[
+        dict(group, links=[{'repo': address, 'title': texts['projects'][address]['title']} for address in group.get('projects', [])])
+        for group in texts['skills']['groups']])) for code, texts in content.items()}
 
 
 def categories(content):

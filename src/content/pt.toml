@@ -39,6 +39,8 @@ more_projects = "Mostrar mais {count} projetos"
 one_more_project = "Mostrar mais um projeto"
 fewer_projects = "Mostrar menos projetos"
 github_profile = "Ver meu perfil no GitHub"
+# used_in: before the projects where a group of skills was used, which follow it as links.
+used_in = "Usadas em"
 # Link back to the language's home page, at the top of the thanksgiving and privacy pages.
 home = "Página inicial"
 # Trail at the top of the article lists and of each article's page: trail is the trail's name, read
@@ -152,12 +154,17 @@ stack = "HTML e CSS, GitHub Pages, GitHub Actions, Python, Playwright, axe-core,
 problem = "Um portfólio em quatro idiomas, acessível e sem recursos de terceiros, que só é publicado depois de passar por testes automáticos."
 role = "Concebi e conduzi o projeto: defini os requisitos, as verificações do pipeline e as prioridades de cada melhoria. Usei IA como ferramenta para escrever o código."
 
+# A group used in a project links to the project's repository on GitHub, under its items: projects, the
+# addresses of the projects, in the order they show, each with its texts under [projects."<address>"] (the link's
+# text is the project's title). The same addresses, in the same order, in all four files; a group used in no
+# project has no projects. A group links to a project only where your role there names one of its items.
 [skills]
 intro = "Tecnologias com que tive contato prático: no estágio, em projetos e nos laboratórios da graduação."
 
 [[skills.groups]]
 name = "DevOps e nuvem"
 items = "Azure DevOps, CI/CD (Jenkins, GitHub Actions), Docker, Docker Compose, Git; noções de Terraform e Kubernetes (estágio); AWS e Azure (laboratórios)."
+projects = ["https://github.com/CodeSquad-FIAP/VinheriaAgnello", "https://github.com/arthurceicorrea/arthurceicorrea.github.io"]
 
 [[skills.groups]]
 name = "Sistemas operacionais"
@@ -169,11 +176,13 @@ items = "Python (scikit-learn, pandas), LangGraph, RAG, ChromaDB; R, Tableau, Po
 
 [[skills.groups]]
 name = "Segurança e redes"
-items = "Área de estudo, com aplicação prática em projeto acadêmico: autenticação JWT, TLS, perfis de acesso, proteção contra SQL injection e XSS; redes: DNS e DHCP."
+items = "Área de estudo, com aplicação prática em projetos acadêmicos: autenticação JWT, TLS, perfis de acesso, proteção contra SQL injection e XSS; redes: DNS e DHCP."
+projects = ["https://github.com/CodeSquad-FIAP/VinheriaAgnello", "https://github.com/CodeSquad-FIAP/Frio-Solidario-Global-Solution"]
 
 [[skills.groups]]
 name = "Testes"
 items = "JUnit, xUnit e Cucumber (BDD); testes manuais, com plano e evidências, e testes automatizados."
+projects = ["https://github.com/CodeSquad-FIAP/Frio-Solidario-Global-Solution", "https://github.com/arthurceicorrea/arthurceicorrea.github.io"]
 
 [[skills.groups]]
 name = "Linguagens"

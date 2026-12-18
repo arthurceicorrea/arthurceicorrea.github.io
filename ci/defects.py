@@ -24,7 +24,9 @@ starts with a #, where a text may go on and where none does; 284 and 285, what a
 in a comment of the header; and rows 301 on, the projects (ADR 19): 301 to 310, what the list of the pins may not be; 311 to 314, the
 texts of its projects and their order; 315 to 319, the projects in the language files; 320 and 321, the CV, and the list the tests
 hand to the build; 322, the owners a project may have; 323 to 336, the home page's projects, the first three and the
-others under one control, and the link to the GitHub profile; and 337 to 339, the W3C validator on the forged site).
+others under one control, and the link to the GitHub profile; 337 to 339, the W3C validator on the forged site; and rows 340 to 367, the skills linked to the projects where they were used
+(roadmap, stage D, item 6): 340 to 348, the links the build refuses; 349 to 356, the page; 357 and 358, how the line is set; and 359
+to 367, the monitoring of the linked repositories).
 Each row is one small, deliberate defect: the edits that plant it (a file, a text that must occur in it
 exactly once, and what replaces it; or a file deleted), whether the site must be built before the tests
 run, and the tests that must catch it. For each row, in turn, this script makes a temporary git worktree
@@ -108,6 +110,22 @@ PROFILE_LINK = ('      <p class="profile"><a href="{{ github }}" target="_blank"
                 '{{ new_tab(e) }}</a></p>\n')
 SKIP_LINK = ('<a class="skip" href="#content">\n{% for e in editions %}\n  <span class="t" lang="{{ e.tag }}">{{ e.ui.skip }}</span>\n'
              '{% endfor %}\n</a>\n')
+# the skills linked to the projects where they were used, and the monitoring of those repositories (roadmap, stage D, item 6)
+REFUSED_SKILLS = CONTENT + 'test_build_refuses_bad_links_of_the_skills'
+DIFFERENT_SKILLS = CONTENT + 'test_build_refuses_links_of_the_skills_that_differ_between_the_languages'
+NOT_PINNED = CONTENT + 'test_build_accepts_a_link_to_a_project_that_is_not_pinned'
+GROUP_SHOWN = FORGED + 'test_group_of_skills_says_where_it_was_used'
+PORTFOLIO_SKILLS = STATIC + 'test_portfolio_shows_every_skill_group'
+SKILL_SET = BROWSER + 'test_where_a_group_of_skills_was_used_is_set_as_what_the_visitor_uses'
+MONITOR = 'ci/monitor.py'
+MONITORED = CONTENT + 'test_monitoring_checks_every_repository_the_skills_link_to'
+ANSWERED = CONTENT + 'test_monitoring_passes_a_repository_only_when_github_shows_its_page'
+WEEKLY_ONLY = CONTENT + 'test_only_the_weekly_monitoring_asks_github_for_the_repositories'
+USED = ('{% if group.links %} <span class="used">{{ e.ui.used_in }} {% for p in group.links %}{% if not loop.first %}; {% endif %}'
+        '<a href="{{ p.repo }}" target="_blank" rel="noopener noreferrer">{{ p.title }}{{ new_tab(e) }}</a>{% endfor %}.</span>{% endif %}')
+TWICE = ("                if link.casefold() in seen:\n"
+         "                    problems.append('%s: %s and %s are one repository, twice in the group' % (where, seen[link.casefold()], link))\n"
+         "                seen.setdefault(link.casefold(), link)\n")
 
 
 def defect(number, title, edits, tests, build=True):
@@ -1205,6 +1223,92 @@ DEFECTS = [
            [('.github/workflows/site.yml', '      - name: Build the forged site (forged articles and projects, for the W3C validator; never in _site)\n'
              '        run: python tests/forged_site.py _forged\n\n', '')],
            [W3C_FORGED], build=False),
+    defect('340', 'The links of the skills never checked',
+           [(TEXTS, '    skills(content)\n', '')],
+           [REFUSED_SKILLS, DIFFERENT_SKILLS], build=False),
+    defect('341', 'A link of the skills to a repository without texts accepted',
+           [(TEXTS, "                elif link not in content[code]['projects']:\n", '                elif False:\n')],
+           [REFUSED_SKILLS], build=False),
+    defect('342', 'A link of the skills that is not the address of a repository accepted',
+           [(TEXTS, '                if not REPOSITORY.fullmatch(link):\n', '                if False:\n')],
+           [REFUSED_SKILLS], build=False),
+    defect('343', 'A repository twice in a group of skills accepted',
+           [(TEXTS, '                if link.casefold() in seen:\n', '                if False:\n')],
+           [REFUSED_SKILLS], build=False),
+    defect('344', 'A repository twice in a group of skills, in other capitals, accepted',
+           [(TEXTS, TWICE, TWICE.replace('link.casefold()', 'link'))],
+           [REFUSED_SKILLS], build=False),
+    defect('345', 'A group of skills with an empty list of projects accepted',
+           [(TEXTS, ' or not links or ', ' or ')],
+           [REFUSED_SKILLS], build=False),
+    defect('346', 'A group of skills whose projects are one address, not a list, accepted',
+           [(TEXTS, 'if not isinstance(links, list) or not links', 'if not links')],
+           [REFUSED_SKILLS], build=False),
+    defect('347', 'A group of skills whose projects are not all texts accepted',
+           [(TEXTS, ' or not all(isinstance(a, str) for a in links):\n', ':\n')],
+           [REFUSED_SKILLS], build=False),
+    defect('348', 'A group of skills linking other projects in one language accepted',
+           [(TEXTS, '        if code != REFERENCE and links != found[REFERENCE, i]:\n', '        if False:\n')],
+           [DIFFERENT_SKILLS], build=False),
+    defect('349', 'The skills without the projects where they were used',
+           [(PAGE, USED, '')],
+           [GROUP_SHOWN, PORTFOLIO_SKILLS]),
+    defect('350', 'A group of skills linking only the first of its projects',
+           [(PAGE, '{% for p in group.links %}', '{% for p in group.links[:1] %}')],
+           [GROUP_SHOWN], build=False),
+    defect('351', 'A group of skills linking only the projects that are pinned',
+           [(PAGE, '{% for p in group.links %}', "{% for p in group.links if p.repo in e.projects | map(attribute='repo') | list %}")],
+           [GROUP_SHOWN], build=False),
+    defect('352', 'A group of skills used in no project showing the label',
+           [(PAGE, '{% if group.links %} <span class="used">', ' <span class="used">'), (PAGE, '{% endfor %}.</span>{% endif %}</dd>', '{% endfor %}.</span></dd>')],
+           [GROUP_SHOWN], build=False),
+    defect('353', 'A group of skills linking to the project on the page, and not to its repository',
+           [(PAGE, '<a href="{{ p.repo }}" target="_blank" rel="noopener noreferrer">{{ p.title }}',
+             '<a href="#{{ e.sections.projects.id }}" target="_blank" rel="noopener noreferrer">{{ p.title }}')],
+           [GROUP_SHOWN, PORTFOLIO_SKILLS]),
+    defect('354', 'The link of a group of skills without rel="noopener noreferrer"',
+           [(PAGE, 'rel="noopener noreferrer">{{ p.title }}', '>{{ p.title }}')],
+           [STATIC + 'test_external_link_has_safe_target_and_rel', GROUP_SHOWN]),
+    defect('355', 'The link of a group of skills without the note that it opens in a new tab',
+           [(PAGE, '{{ p.title }}{{ new_tab(e) }}</a>', '{{ p.title }}</a>')],
+           [GROUP_SHOWN], build=False),
+    defect('356', "The link of a group of skills with the project's title in English on every page",
+           [(TEXTS, "'title': texts['projects'][address]['title']", "'title': content['en']['projects'][address]['title']")],
+           [GROUP_SHOWN, NOT_PINNED], build=False),
+    defect('357', 'Where a group of skills was used, on the line of its items',
+           [(STYLES, '  .facts .used {\n    display: block;\n', '  .facts .used {\n')],
+           [SKILL_SET], build=False),
+    defect('358', 'Where a group of skills was used, set as an inscription: Cinzel, in capitals',
+           [(STYLES, '  .facts .used {\n    display: block;\n', '  .facts .used {\n    display: block;\n    font-family: var(--cinzel);\n    text-transform: uppercase;\n')],
+           [SKILL_SET], build=False),
+    defect('359', 'The monitoring checking the repositories of the first group of skills only',
+           [(MONITOR, 'for group in groups for address in', 'for group in groups[:1] for address in')],
+           [MONITORED], build=False),
+    defect('360', 'The monitoring passing a repository that moved',
+           [(MONITOR, "    if status == 200:\n        return ''\n", "    if status in (200, 301):\n        return ''\n")],
+           [ANSWERED], build=False),
+    defect('361', 'The monitoring passing a repository deleted or made private',
+           [(MONITOR, "    if status == 200:\n        return ''\n", "    if status in (200, 404):\n        return ''\n")],
+           [ANSWERED], build=False),
+    defect('362', 'The monitoring passing a repository when GitHub fails',
+           [(MONITOR, "if status == 0 else 'answered %d' % status", "if status == 0 else ''")],
+           [ANSWERED], build=False),
+    defect('363', 'The weekly monitoring not checking the repositories the skills link to',
+           [('.github/workflows/monitor.yml', 'ci/monitor.py https://arthurceicorrea.dev/ --repositories\n', 'ci/monitor.py https://arthurceicorrea.dev/\n')],
+           [WEEKLY_ONLY], build=False),
+    defect('364', 'The check after a deploy asking GitHub for the repositories the skills link to',
+           [('.github/workflows/site.yml', '--expect-version "${{ github.sha }}"\n', '--expect-version "${{ github.sha }}" --repositories\n')],
+           [WEEKLY_ONLY], build=False),
+    defect('365', 'The monitoring asking GitHub for the repositories without being asked',
+           [(MONITOR, "REPOSITORIES = '--repositories' in sys.argv\n", 'REPOSITORIES = True\n')],
+           [WEEKLY_ONLY], build=False),
+    defect('366', 'The monitoring asking GitHub for the repositories outside "if REPOSITORIES:"',
+           [(MONITOR, 'if REPOSITORIES:\n    for address in linked_repositories(ROOT):\n', 'if True:\n    for address in linked_repositories(ROOT):\n')],
+           [WEEKLY_ONLY], build=False),
+    defect('367', "The monitoring counting GitHub's cookies as the site's",
+           [(MONITOR, '                response.read()\n                if (response.status',
+             '                response.read()\n                note(address, response.headers)\n                if (response.status')],
+           [WEEKLY_ONLY], build=False),
 ]
 
 

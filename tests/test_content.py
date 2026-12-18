@@ -61,6 +61,7 @@ from urllib.parse import urlsplit
 
 import pytest
 
+import forged_site
 import helpers
 import pictures
 import projects
@@ -397,6 +398,88 @@ def test_build_refuses_a_repository_twice_in_a_language_file(tmp_path):
     with pytest.raises(texts.ContentError) as error:
         texts.load(folder)
     assert 'src/content/pt.toml' in str(error.value) and SIX in str(error.value), 'message without the file or the repository: %s' % error.value
+
+
+# ---------- the skills: a group used in a project links to its repository (roadmap, stage D, item 6) ----------
+
+def forged_group(content, code, name):
+    """The forged group of that name in a language, and its number among the groups, as the messages count them."""
+    groups = content[code]['skills']['groups']
+    i = next(i for i, g in enumerate(groups) if g['name'] == projects.group_name(name, code))
+    return i + 1, groups[i]
+
+
+def links_of(name, links, codes=helpers.CODES):
+    """A change: the forged group of that name links to these projects (None: to none) in these languages."""
+    def change(content):
+        for code in codes:
+            _, group = forged_group(content, code, name)
+            group.pop('projects', None)
+            if links is not None:
+                group['projects'] = links(code) if callable(links) else links
+    return change
+
+
+TWO = projects.address('two')
+# (the change, the group the message must name, and what it must say of it), on the forged groups; the language is pt
+# where all four change alike
+SKILLS_REFUSED = {
+    'a link to a repository without texts': (links_of('one', [projects.address('seven')]), 'one', 'pt',
+                                             '%s has no texts in the language files' % projects.address('seven')),
+    'an address with a slash at the end': (links_of('one', [ONE + '/']), 'one', 'pt', "'%s/' should be the address of a repository" % ONE),
+    'the address git clones from': (links_of('one', [ONE + '.git']), 'one', 'pt', "'%s.git' should be the address of a repository" % ONE),
+    'the name without the address': (links_of('one', ['project-one']), 'one', 'pt', "'project-one' should be the address of a repository"),
+    'a repository twice': (links_of('several', [TWO, SIX, TWO]), 'several', 'pt', '%s and %s are one repository, twice in the group' % (TWO, TWO)),
+    'a repository twice, in other capitals': (links_of('several', [TWO, TWO.replace('project', 'Project')]), 'several', 'pt',
+                                              '%s and %s are one repository' % (TWO, TWO.replace('project', 'Project'))),
+    'an empty list': (links_of('one', []), 'one', 'pt', 'projects should be a list of addresses, with at least one'),
+    'one address, not in a list': (links_of('one', ONE), 'one', 'pt', 'projects should be a list of addresses'),
+    'a list with a number': (links_of('one', [1]), 'one', 'pt', 'projects should be a list of addresses'),
+}
+# a group whose links differ in one language: (the change, the group, the language, what the message must say)
+SKILLS_DIFFERENT = {
+    'a link in one language only': (links_of('none', [ONE], codes=['es']), 'none', 'es', "links to ['%s'], and pt.toml to None" % ONE),
+    'the links in another order in one language': (links_of('several', lambda code: [SIX, TWO] if code == 'en' else [TWO, SIX]), 'several', 'en',
+                                                   "links to ['%s', '%s'], and pt.toml to ['%s', '%s']" % (SIX, TWO, TWO, SIX)),
+    'another project in one language': (links_of('one', lambda code: [TWO] if code == 'it' else [ONE]), 'one', 'it',
+                                        "links to ['%s'], and pt.toml to ['%s']" % (TWO, ONE)),
+}
+
+
+@pytest.mark.parametrize('case', list(SKILLS_REFUSED))
+def test_build_refuses_bad_links_of_the_skills(tmp_path, case):
+    """Each message names the file, the group, by its number and its name, and the address."""
+    change, name, code, said = SKILLS_REFUSED[case]
+    content = forged_content(tmp_path)
+    change(content)
+    with pytest.raises(texts.ContentError) as error:
+        texts.check(content)
+    i, _ = forged_group(content, code, name)
+    where = 'src/content/%s.toml: skills.groups[%d] (%s): %s' % (code, i, projects.group_name(name, code), said)
+    assert where in str(error.value), 'message without %r: %s' % (where, error.value)
+
+
+@pytest.mark.parametrize('case', list(SKILLS_DIFFERENT))
+def test_build_refuses_links_of_the_skills_that_differ_between_the_languages(tmp_path, case):
+    """The parity check lets a language have a key that pt.toml lacks, and compares the kind of a value, not the value."""
+    change, name, code, said = SKILLS_DIFFERENT[case]
+    content = forged_content(tmp_path)
+    change(content)
+    with pytest.raises(texts.ContentError) as error:
+        texts.check(content)
+    i, _ = forged_group(content, code, name)
+    where = 'src/content/%s.toml: skills.groups[%d] %s' % (code, i, said)
+    assert where in str(error.value), 'message without %r: %s' % (where, error.value)
+
+
+def test_build_accepts_a_link_to_a_project_that_is_not_pinned(tmp_path):
+    """The forged group "several" links to "six", which the forged list of the pins leaves out: the link goes to GitHub."""
+    content = forged_content(tmp_path)
+    assert SIX in forged_group(content, 'pt', 'several')[1]['projects'] and SIX not in [projects.address(n) for n in forged_site.PINNED]
+    linked = texts.linked(content)
+    for code in helpers.CODES:
+        _, group = forged_group(linked, code, 'several')
+        assert group['links'] == [{'repo': projects.address(n), 'title': projects.text(n, 'title', code)} for n in projects.GROUPS['several']]
 
 
 def test_build_accepts_the_list_of_the_pins():
@@ -2246,6 +2329,74 @@ def test_no_page_is_missing_from_a_list_of_addresses(name):
         expected -= articles_expected
     missing = sorted('/' + address for address in expected - listed)
     assert not missing, '%s: pages of PAGES, in tests/helpers.py, that it does not open: %s; add them there, or to LISTS with the reason' % (name, missing)
+
+
+# ---------- the monitoring of the repositories the skills link to (roadmap, stage D, item 6) ----------
+
+MONITOR = os.path.join(helpers.REPO, 'ci', 'monitor.py')
+
+
+def monitor_statements():
+    with open(MONITOR, encoding='utf-8') as f:
+        return ast.parse(f.read()).body
+
+
+def monitor_functions(*names):
+    """Functions of ci/monitor.py, which checks the live site as soon as it is imported: only their definitions are run."""
+    defined = [s for s in monitor_statements() if isinstance(s, ast.FunctionDef) and s.name in names]
+    found = {'os': os, 'tomllib': tomllib}
+    exec(compile(ast.Module(defined, type_ignores=[]), MONITOR, 'exec'), found)  # noqa: S102 -- functions of the repository's own script
+    return [found[name] for name in names]
+
+
+def test_monitoring_checks_every_repository_the_skills_link_to(tmp_path):
+    """Read from the forged language files, which link a project that is not pinned: each repository once, in the order of the page."""
+    projects.content_folder(tmp_path / 'src' / 'content')
+    (linked_repositories,) = monitor_functions('linked_repositories')
+    groups = texts.load(str(tmp_path / 'src' / 'content'))['pt']['skills']['groups']
+    expected = list(dict.fromkeys(address for g in groups for address in g.get('projects', [])))
+    found = linked_repositories(str(tmp_path))
+    assert SIX in expected and found == expected, 'ci/monitor.py checks %s; the skills link to %s' % (found, expected)
+
+
+# what GitHub answers for a repository, and whether the monitoring passes it
+ANSWERS = {
+    'the page of the repository': ((200, ''), True),
+    'a repository renamed or transferred': ((301, 'https://github.com/forged-owner/project-renamed'), False),
+    'a redirect of another kind': ((302, 'https://github.com/login'), False),
+    'a repository deleted or made private': ((404, ''), False),
+    'GitHub busy, after the tries': ((429, ''), False),
+    'GitHub failing': ((503, ''), False),
+    'no answer at all': ((0, 'timed out'), False),
+}
+
+
+@pytest.mark.parametrize('case', list(ANSWERS))
+def test_monitoring_passes_a_repository_only_when_github_shows_its_page(case):
+    (status, location), passes = ANSWERS[case]
+    (judged,) = monitor_functions('judged')
+    problem = judged(status, location)
+    assert (problem == '') == passes, '%s (%d): %s' % (case, status, 'passes' if not problem else 'fails with %r' % problem)
+    assert passes or location in problem, '%s: the notice should say %r, and says %r' % (case, location, problem)
+
+
+def test_only_the_weekly_monitoring_asks_github_for_the_repositories():
+    """Not the check after a deploy, which another repository does not concern; and GitHub's answers are kept out of the check of the
+    cookies, which is about the site: github.com sets them."""
+    def runs(workflow):
+        with open(os.path.join(helpers.REPO, '.github', 'workflows', workflow), encoding='utf-8') as f:
+            return [line.split('run:', 1)[1].strip() for line in f if 'ci/monitor.py' in line and 'run:' in line]
+    assert runs('monitor.yml') == ['python ci/monitor.py https://arthurceicorrea.dev/ --repositories'], 'monitor.yml runs %s' % runs('monitor.yml')
+    assert runs('site.yml') and not any('--repositories' in run for run in runs('site.yml')), 'site.yml runs %s' % runs('site.yml')
+    statements = monitor_statements()
+    flag = [s for s in statements if isinstance(s, ast.Assign) and any(isinstance(t, ast.Name) and t.id == 'REPOSITORIES' for t in s.targets)]
+    assert len(flag) == 1 and ast.unparse(flag[0].value) == "'--repositories' in sys.argv", 'REPOSITORIES = %s' % [ast.unparse(s.value) for s in flag]
+    outside = [s.lineno for s in statements if not (isinstance(s, ast.If) and ast.unparse(s.test) == 'REPOSITORIES') and not isinstance(s, ast.FunctionDef)
+               for n in ast.walk(s) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == 'answer']
+    assert not outside, 'ci/monitor.py asks GitHub for a repository outside "if REPOSITORIES:", on the lines %s' % outside
+    answer = next(s for s in statements if isinstance(s, ast.FunctionDef) and s.name == 'answer')
+    assert not [n for n in ast.walk(answer) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == 'note'], \
+        'ci/monitor.py: answer() records what GitHub sends with note(), whose cookies the check of the site would count'
 
 
 # ---------- the recipe of the fonts (ci/fonts.py) ----------

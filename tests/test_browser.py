@@ -22,6 +22,8 @@ Serves the site's folder locally and checks:
   the details of its projects closed and causes no horizontal scroll; Tab reaches it with a visible
   outline, and Enter or Space opens it; and printed without JavaScript, every project shows, with its
   details;
+- the skills, on the forged site, on a phone and on a wide screen: the line that says where a group was used is
+  under its items, in EB Garamond and sentence case, as its links;
 - the Gratiarum actio page (/pt/gratiarum-actio/ and the other three), on a phone and on a wide
   screen: the right edition, the Latin title, the switcher, the fonts, no horizontal scroll, no
   error in the console; the language fixed even with another country's time zone, and working
@@ -605,6 +607,32 @@ def test_tab_reaches_the_control_with_a_visible_outline_and_the_key_opens_it(onc
             width, f['text'] or f['tag'], f['outline'], f['width'])
     assert s['after']['open'] and s['after']['hidden'] == [True] * 2, \
         'at %dpx, %s on the control: open %s, under it %s' % (width, key, s['after']['open'], s['after']['hidden'])
+
+
+# ---------- the skills: where a group was used (roadmap, stage D, item 6) ----------
+
+# Each line that says where a group of skills was used, and each of its links: its font, its capitals, and whether it starts below
+# the last line of the items, and not on it.
+SKILL_LINES = """() => [...document.querySelectorAll('#competencias .facts .used')].map(line => {
+  const set = el => { const s = getComputedStyle(el); return {family: s.fontFamily, transform: s.textTransform, caps: s.fontVariantCaps}; };
+  const items = document.createRange();
+  items.selectNodeContents(line.parentElement.firstChild);  // the text of the items, before the line
+  return {text: line.textContent, line: set(line), links: [...line.querySelectorAll('a')].map(set),
+          below: line.getBoundingClientRect().top >= items.getBoundingClientRect().bottom - 1};
+})"""
+
+
+@on_project_widths
+def test_where_a_group_of_skills_was_used_is_set_as_what_the_visitor_uses(browser, forged_url, width):
+    """ADR 9: EB Garamond, in sentence case, on a line of its own under the items; on the forged site, whose groups link to forged projects."""
+    ctx, page = open_page(browser, forged_url, 'pt/', viewport={'width': width, 'height': WIDTHS[width]})
+    page.evaluate('document.fonts.ready')
+    lines = page.evaluate(SKILL_LINES)
+    ctx.close()
+    wrong = [(s['text'][:40], s) for s in lines
+             if not s['below'] or not s['links'] or any('EB Garamond' not in style['family'].split(',')[0] or style['transform'] != 'none' or style['caps'] != 'normal'
+                                                        for style in [s['line'], *s['links']])]
+    assert lines and not wrong, 'at %dpx, lines of the skills not set as what the visitor uses, or not under the items: %s' % (width, wrong)
 
 
 # ---------- Gratiarum actio page ----------

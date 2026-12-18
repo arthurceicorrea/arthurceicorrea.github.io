@@ -32,6 +32,10 @@ more sites, with one, three, four and six pins, show the home page: the first th
 control whose summary says how many, in the page's language, with the singular for one; no control with three or
 fewer; and the link to the GitHub profile below the projects, outside the control.
 
+The forged groups of skills (tests/projects.py) say where each was used: the label and a link to each project's repository on
+GitHub, with its title in the page's language and in the group's order, the project that is not pinned included; the group
+used in no project shows no label and no link.
+
 It does not need the built site, nor Chrome.
 
 Usage: python -m pytest tests/test_forged.py
@@ -277,11 +281,41 @@ def test_page_shows_the_projects_of_the_list_in_its_order(forged_site, name, cod
 
 
 def test_project_outside_the_list_is_nowhere_in_the_site(forged_site):
+    """Nowhere but in the links of the skills, which go to its repository on GitHub (the tests below)."""
     outside = [name for name in projects.NAMES if name not in PINNED]
     files = [os.path.join(folder, name) for folder, _, names in os.walk(forged_site) for name in names if name.endswith(('.html', '.xml', '.txt'))]
     found = [name for name in files for project in outside
-             if projects.address(project) in read('', name) or 'Forged project %s,' % project in read('', name)]
+             if projects.address(project) in without_skill_links(read('', name)) or 'Forged project %s,' % project in without_skill_links(read('', name))]
     assert outside and files and not found, 'the projects %s, which are not in the list, are in %s' % (outside, found)
+
+
+# ---------- the skills: a group used in a project links to its repository on GitHub (roadmap, stage D, item 6) ----------
+
+SKILLS = {'pt': 'competencias', 'en': 'skills', 'es': 'habilidades', 'it': 'competenze'}  # the skills section's anchor
+
+
+def without_skill_links(page):
+    return re.sub(r'<span class="used">.*?</dd>', '</dd>', page, flags=re.S)
+
+
+def skill_link(name, code):
+    """The link to a project, as a group used in it shows it: to its repository, with its title in the language."""
+    return '<a href="%s" target="_blank" rel="noopener noreferrer">%s<span class="vh"> (%s)</span></a>' % (
+        projects.address(name), projects.text(name, 'title', code), ui(code)['new_tab'])
+
+
+@pytest.mark.parametrize('group', list(projects.GROUPS))
+@pytest.mark.parametrize('name, code', list(PORTFOLIO.items()))
+def test_group_of_skills_says_where_it_was_used(forged_site, name, code, group):
+    """Its items, then the label and the link to each project, in the order of the group, separated by semicolons; "several" links to
+    "six", which is not pinned; "none", to nothing, and has no label. The items are those of the group, written here again."""
+    section = re.search(r'<section class="sec" id="%s">(.*?)</section>' % SKILLS[code], read(forged_site, name), flags=re.S).group(1)
+    found = re.search(r'<dt>%s</dt>\s*<dd>(.*?)</dd>' % re.escape(projects.group_name(group, code)), section, flags=re.S)
+    items = 'Forged skills of group %s in %s.' % (group, code)
+    links = projects.GROUPS[group]
+    expected = items + (' <span class="used">%s %s.</span>' % (ui(code)['used_in'], '; '.join(skill_link(n, code) for n in links)) if links else '')
+    assert found and found.group(1) == expected, '%s: the group %s shows %r; expected %r' % (
+        name, group, found.group(1) if found else 'nothing', expected)
 
 
 @pytest.mark.parametrize('code', list(CODES))

@@ -135,6 +135,8 @@
     </div>
   </section>
 
+  {# Skills: a group used in a project says where, under its items, with a link to the project's repository on
+     GitHub and not to the project on the page, so it stays when the project is unpinned or under the control. #}
   <section class="sec" id="{{ e.sections.skills.id }}">
     <h2>{{ e.sections.skills.title }}</h2>
     <div class="body">
@@ -142,7 +144,7 @@
       <dl class="facts">
 {% for group in e.skills.groups %}
         <dt>{{ group.name }}</dt>
-        <dd>{{ group.items }}</dd>
+        <dd>{{ group.items }}{% if group.links %} <span class="used">{{ e.ui.used_in }} {% for p in group.links %}{% if not loop.first %}; {% endif %}<a href="{{ p.repo }}" target="_blank" rel="noopener noreferrer">{{ p.title }}{{ new_tab(e) }}</a>{% endfor %}.</span>{% endif %}</dd>
 {% endfor %}
       </dl>
     </div>

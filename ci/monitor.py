@@ -18,9 +18,13 @@ It checks:
   Cloudflare only sets them if someone turns on the bot protection (Bot Fight Mode and the like) in the
   dashboard, outside Terraform (infra/settings.tf);
 - an HTTPS certificate valid for at least 14 days. With the proxy, it is Cloudflare's certificate; if
-  GitHub Pages' certificate, behind it, expires, Cloudflare answers with an error and the pages above fail.
+  GitHub Pages' certificate, behind it, expires, Cloudflare answers with an error and the pages above fail;
+- (with --repositories, only in the weekly monitoring) that each repository the skills link to still
+  answers on GitHub (src/content/pt.toml; the build checks that the four languages link to the same).
+  A repository moved or renamed fails with its new address, which the texts follow; one deleted or made
+  private, as one that no longer answers. Not after a deploy, which another repository does not concern.
 
-Usage: python ci/monitor.py https://arthurceicorrea.dev/ [--expect-version SHA]
+Usage: python ci/monitor.py https://arthurceicorrea.dev/ [--expect-version SHA] [--repositories]
 Uses only Python's standard library.
 """
 import datetime
@@ -30,6 +34,7 @@ import socket
 import ssl
 import sys
 import time
+import tomllib
 import urllib.error
 import urllib.request
 import uuid
@@ -37,6 +42,8 @@ from urllib.parse import urljoin, urlparse
 
 BASE = sys.argv[1].rstrip('/') + '/'
 EXPECT = sys.argv[sys.argv.index('--expect-version') + 1] if '--expect-version' in sys.argv else None
+REPOSITORIES = '--repositories' in sys.argv
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOST = urlparse(BASE).hostname
 AGENT = 'portfolio-monitor (+%s)' % BASE
 results = []
@@ -218,6 +225,55 @@ try:
     check(days >= 14, 'HTTPS certificate valid for %d more days' % days, 'expires on %s' % expires.date())
 except (OSError, ssl.SSLError, KeyError, ValueError) as error:
     check(False, 'HTTPS certificate valid', error)
+
+
+# ---------- the repositories the skills link to ----------
+def linked_repositories(root):
+    """The repositories the skills link to, once each, in the order of the page: the projects of the groups in
+    src/content/pt.toml, which the build checks are the same in the other three languages."""
+    with open(os.path.join(root, 'src', 'content', 'pt.toml'), 'rb') as f:
+        groups = tomllib.load(f)['skills']['groups']
+    return list(dict.fromkeys(address for group in groups for address in group.get('projects', [])))
+
+
+def judged(status, location):
+    """What GitHub's answer says of a repository: '' if it answers, or the problem. location: where a redirect
+    leads, or why no answer came (status 0)."""
+    if status == 200:
+        return ''
+    if status in (301, 302, 307, 308):
+        return 'moved to %s: its address changes in the four language files' % location
+    if status == 404:
+        return 'no longer answers (404): deleted, made private or renamed'
+    return 'could not be reached: %s' % location if status == 0 else 'answered %d' % status
+
+
+def answer(address):
+    """GitHub's answer for a repository's page, (status, Location), without following redirects, and trying again
+    when GitHub is busy. It is not recorded by note(): github.com sets cookies, and their check is about the site."""
+    parts = urlparse(address)
+    for attempt in range(3):
+        try:
+            connection = http.client.HTTPSConnection(parts.hostname, 443, timeout=20, context=tls_context())
+            try:
+                connection.request('GET', parts.path, headers={'User-Agent': AGENT})
+                response = connection.getresponse()
+                response.read()
+                if (response.status != 429 and response.status < 500) or attempt == 2:
+                    return response.status, response.getheader('Location', '')
+            finally:
+                connection.close()
+        except (OSError, ssl.SSLError) as error:
+            if attempt == 2:
+                return 0, str(error)
+        time.sleep(5)
+    return 0, 'no answer'
+
+
+if REPOSITORIES:
+    for address in linked_repositories(ROOT):
+        problem = judged(*answer(address))
+        check(not problem, 'repository linked from the skills answers: %s' % address, problem)
 
 # ---------- summary ----------
 failed = [r for r in results if not r[0]]

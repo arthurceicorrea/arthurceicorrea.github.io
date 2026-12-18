@@ -48,6 +48,7 @@ The texts of a project are in `src/content/{pt,en,es,it}.toml`, in a table named
 - Ask about the rest, beginning with Arthur's role where the repository does not show it. A history of commits says who committed, not what the role was.
 - The four say the same thing, each as it is written in its language, and not word by word.
 - A draft does not decide whether the project shows, or where: that choice is Arthur's, made with the pins of the GitHub profile. `src/pins.toml`, the list of the projects that show, is not edited by hand: only the weekly workflow writes it. Texts of a project that is not there stay in the language files, and do not show.
+- A group of skills links to a project (`projects`, in `[[skills.groups]]`, the same addresses in the four files) only where Arthur's role in that project names one of the group's items: what is only in the project's stack is not enough. Claude may propose a link; Arthur decides. The link goes to the repository on GitHub, so it stays when the project is unpinned, and the weekly monitoring warns when the repository no longer answers.
 
 ## Summaries and translations, done while writing
 
