@@ -26,7 +26,7 @@ None right now.
 
 ## Queue
 
-In progress: none; the next stage is Arthur's choice at triage.
+In progress: H, opened on 2026-12-18.
 
 Stages A to D come from the project review of 2026-12-01, which recommended reforming the current base rather than starting over, and follow Arthur's priorities: first what unblocks the ideas, then publishing from Obsidian, then projects from GitHub. Stage E gathers stages 16 to 20 of the previous plan and the aesthetic adjustments; it can be done after A, in any order, interleaved with the others. Stages G and H come from the triage of 2026-12-18.
 
@@ -38,6 +38,48 @@ With no stage, from the triage of 2026-12-18: one pull request each, in any orde
 - **The print of the project details.** The height of a project's details moves for 0.3 s when the visitor has not asked for less motion (`::details-content`, in `src/css/components.css`), and the print rules do not turn that off: a page switched to print after it loads, in Chrome or Edge, shows the details of the projects that were rendered with no height for about 0.15 s. The pull request first checks whether a real print, with `src/js/page.js` opening the details just before it, catches them on the way, and only if it does turns the movement off in print. Captured on 2026-12-17, from pull request 4 of stage D.
 - **The skills text.** The skills do not name what this site's repository shows of Arthur's work: accessibility (WCAG 2.2 AA, checked with axe), web security (a strict Content Security Policy, the security headers, TLS 1.2 at least, no third-party resources) and Terraform, for Cloudflare. Arthur reviews the skills text with these, in the four languages; the links of this site's project stay those decided in pull request 5 of stage D, to the groups whose items its role names. Captured on 2026-12-18, from that pull request.
 - **A checker of workflow files.** Validate never runs the workflows it checks, so a workflow file that GitHub refuses when it starts is found only by its first run on `main`, as `.github/workflows/pins.yml` was (#95). The test added with that fix checks the contexts of the places GitHub reads before a job starts, and nothing else GitHub checks in a workflow file. The pull request compares a checker of workflow files, pinned to an exact version, with that test, and keeps what finds what the other does not. Captured on 2026-12-18, from the fix of #92.
+
+### H. CodeQL alerts that stop a merge
+
+**Goal:** no CodeQL alert reaches `main` without someone deciding it, and the security settings kept outside the repository are written down, so that one turned off is noticed.
+
+**What changes**
+1. A decision record, the 20th, that amends [ADR 6](adr/0006-one-pull-request-per-change-with-required-pipeline.md): the `Protect main` ruleset also requires the results of code scanning, and says which alerts stop a merge and what a pull request with one does (the code fixed, or the alert dismissed on GitHub by Arthur, with its reason). It writes down the settings kept outside the repository, which no record has: code scanning in GitHub's default setup (Actions, JavaScript and Python, weekly and on every pull request), secret scanning, push protection and Dependabot's security updates; and how one turned off is noticed, comparing a check in a workflow with a list read at each triage.
+2. The two alerts open on `main` since 2026-12-10, both at line 73 of `src/js/language.js`: `js/client-side-unvalidated-url-redirection` (#7) and `js/xss-through-dom` (#8), looked into and resolved.
+3. The weekly run, which waits only for **Validate** before the App merges the list's pull request (`may-merge`, in `ci/weekly_pins.py`, and `.github/workflows/pins.yml`), waits for what the ruleset requires once this stage is done.
+4. The rule turned on in the ruleset, by Arthur.
+
+**Exit criterion**
+- Alerts #7 and #8 are closed: fixed, or dismissed with a reason that Arthur wrote.
+- A draft pull request that plants an alert cannot be merged, and is closed without merging.
+- With the rule on, a run of the weekly workflow started by hand merges a list's pull request by itself, or, with no change of the pins, ends without failing.
+- The settings kept outside the repository are in the record, with the way one turned off is noticed.
+
+The details below were written when the stage was opened, on 2026-12-18. That day the ruleset required only **Validate**, and four alerts had reached `main` before stage 15 of [`PLAN.md`](PLAN.md) and two since.
+
+**Out of scope**
+- CodeQL's advanced setup, a workflow file of its own, unless the record finds that the default setup cannot serve.
+- Other scanners, and Dependabot's alerts stopping a merge.
+- Any GitHub setting changed by Claude: Arthur changes every one, the ruleset included.
+- The drift detection for the Cloudflare configuration and signed commits ([On hold](#on-hold)).
+
+**The pull requests, in order**, after the [small ones](#small-pull-requests-before-the-code-of-stage-h)
+1. **The decision record**, the 20th, accepted before the code, with the ADR index and, if the rule becomes one of [`CLAUDE.md`](../CLAUDE.md)'s, its line there. Checked in GitHub's documentation and written in it: whether the ruleset's rule for code scanning works with the default setup; whether it stops only the alerts that a pull request adds, so that #7 and #8 need a pull request of their own; and whether CodeQL runs on a pull request opened by the App that changes only `src/pins.toml`.
+2. **Alerts #7 and #8.** Whether either is real; the fix in `src/js/language.js`, or the reason for dismissing it, which Arthur writes on GitHub.
+3. **The weekly run** waits for the result of code scanning as well as **Validate**, before the rule is turned on, so that Monday's run does not break.
+4. **The round trip.** Arthur turns the rule on; the planted draft is stopped and closed; a run of the weekly workflow by hand; the stage moves to Done.
+
+**The tests**
+- Pull request 2: a case in `tests/test_browser.py` for the home page sending a visitor to their language with a fragment that carries markup, which stays a fragment and runs nothing, next to the cases of the language that are there.
+- Pull request 3: cases in `tests/test_weekly_pins.py` with forged results of the checks, the one of code scanning missing, pending, failed and green.
+- A new refusal of the build, if there is one, has its test and its row in `ci/defects.py`.
+
+**What Arthur needs to understand**
+- A rule for code scanning stops the alerts that a pull request adds, not those already on `main`: that is why #7 and #8 have a pull request of their own, if the documentation confirms it.
+- Every pull request, Dependabot's and the App's included, waits for CodeQL as well as for **Validate**; how much longer is measured in pull request 3.
+- Dismissing an alert as a false positive is Arthur's act, on GitHub, with its reason; Claude may propose the reason, never dismiss it.
+- The settings are under Settings → Code security, outside git: no difference in a pull request shows one turned off, which is why the record says how it is noticed.
+- Code scanning costs nothing on a public repository, and the stage adds no secret.
 
 ### E. The previous plan and the aesthetics
 
