@@ -71,8 +71,8 @@ jobs:
         # The checkout brings only the commit under test; the tests compare tests/published.txt with main's (ADR 16).
         run: git fetch --no-tags --depth=1 origin main
 
-      - name: Static validation (CSP, HTML, links, languages, structured data, privacy)
-        run: python -m pytest tests/test_content.py tests/test_static.py tests/test_forged.py tests/test_obsidian.py
+      - name: Static validation (CSP, HTML, links, languages, structured data, privacy, the weekly run of the pins)
+        run: python -m pytest tests/test_content.py tests/test_static.py tests/test_forged.py tests/test_obsidian.py tests/test_weekly_pins.py
 
       - name: Build the forged site (forged articles and projects, for the W3C validator; never in _site)
         run: python tests/forged_site.py _forged

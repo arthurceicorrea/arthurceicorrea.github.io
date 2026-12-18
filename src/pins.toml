@@ -1,6 +1,7 @@
 # The projects the site shows, in order: those pinned on the GitHub profile that have texts (ADR 19).
-# Only the weekly workflow writes this file: do not edit it by hand. Each project has its repository's
-# address and the number GitHub gives it, and no text: the texts are in src/content/, under the address.
+# Only the weekly workflow writes this file: do not edit it by hand, but for the address of a renamed repository,
+# as its notice asks. Each project has its repository's address and the number GitHub gives it, and no text:
+# the texts are in src/content/, under the address.
 
 [[pins]]
 repository = "https://github.com/CodeSquad-FIAP/VinheriaAgnello"

@@ -1,106 +1,207 @@
 name: Pins
 
-# Reads the repositories pinned on the owner's GitHub profile and shows them in the run's summary, and
-# does nothing else. It answers one question, which GitHub's documentation leaves open: can a GitHub
-# App's installation token read the pins (ADR 19, "Not proven yet")?
-# The repository is public, and so are its logs and summaries: GitHub's answer is never printed as it
-# came, only the public repositories in it, or the kind of failure.
-# Run it only once the environment github-pins exists: GitHub creates a missing one, open to every branch.
+# The weekly run (ADR 19): reads the repositories pinned on the owner's GitHub profile with the App's token, and
+# keeps src/pins.toml, the list of the projects the site shows, in step with them. Every decision is made by
+# ci/weekly_pins.py, without the network: these steps only ask GitHub, and run gh with what it wrote.
+# - The same pins: nothing changes, and nothing is sent.
+# - A change among the projects with texts: a pull request, opened by the App with the owner assigned, that
+#   changes only src/pins.toml. It merges by itself when the workflow opened it, src/pins.toml is the only file
+#   it changes and Validate is green; otherwise it stays open, the workflow says why on it, and the run fails.
+# - A pin without texts, or a repository renamed: one issue labelled pins, never two.
+# - A private repository or a gist: ignored, and never named, in a file, a commit, an issue or this log.
+# The repository is public, and so are its logs and summaries: GitHub's answer is never printed.
+# Note: GitHub disables the schedules of repositories with no commit in 60 days.
 on:
+  schedule:
+    - cron: '17 11 * * 1' # Mondays, 08:17 in Brasília, before the monitoring
   workflow_dispatch:
 
-permissions: {} # what the profile shows is public, and nothing here reads the repository's files
+# The workflow's own token: the notices, the comments on the pull request, reading its files and its checks,
+# and starting the publishing. What it writes to the repository is done with the App's token.
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+  checks: read
+  actions: write
+
+concurrency:
+  group: pins
+  cancel-in-progress: false
 
 jobs:
-  workflow-token:
-    name: Read with the workflow's own token
+  follow:
+    name: Follow the pins
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      # This token is an App's installation token too, GitHub's own App: an early sign, and no proof
-      # about the App of stage D.
-      - name: Read the pins
-        shell: python
-        env:
-          TOKEN: ${{ github.token }}
-          TOKEN_NAME: the workflow's own token
-          LOGIN: ${{ github.repository_owner }}
-        run: &read-the-pins |
-          import http.client
-          import json
-          import os
-          import re
-          import urllib.error
-          import urllib.request
-
-          # Gists are left out by the query; private repositories, below, without a word about them.
-          QUERY = '''query($login: String!) {
-            user(login: $login) {
-              pinnedItems(first: 6, types: [REPOSITORY]) {
-                nodes { ... on Repository { url databaseId visibility } }
-              }
-            }
-          }'''
-
-
-          def say(text):
-              print(text)
-              with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as summary:
-                  summary.write(text + '\n')
-
-
-          def fail(why):
-              say(f'\n**Failed: {why}.**')
-              raise SystemExit(1)
-
-
-          say(f'## Pins read with {os.environ["TOKEN_NAME"]}\n')
-          request = urllib.request.Request(
-              os.environ['GITHUB_GRAPHQL_URL'],
-              json.dumps({'query': QUERY, 'variables': {'login': os.environ['LOGIN']}}).encode(),
-              {'Authorization': f'Bearer {os.environ["TOKEN"]}', 'Content-Type': 'application/json'},
-          )
-          try:
-              with urllib.request.urlopen(request, timeout=30) as response:
-                  answer = json.load(response)
-          except urllib.error.HTTPError as error:
-              fail(f'GitHub returned an error (HTTP {error.code})')
-          except (OSError, ValueError, http.client.HTTPException):
-              fail('no answer from GitHub, or one that is not JSON')
-
-          user = (answer.get('data') or {}).get('user') or {}
-          nodes = (user.get('pinnedItems') or {}).get('nodes') or []
-          public = [node for node in nodes if node and node.get('visibility') == 'PUBLIC']
-          for position, node in enumerate(public, 1):
-              say(f'{position}. {node["url"]} (databaseId {node["databaseId"]})')
-
-          # The message of an error may name what it is about; its type is one word, such as FORBIDDEN.
-          if answer.get('errors'):
-              types = {str(error.get('type')) for error in answer['errors']}
-              known = sorted(kind for kind in types if re.fullmatch('[A-Z_]+', kind))
-              fail(f'GitHub returned an error ({", ".join(known) or "with no type"})')
-          if not public:
-              fail('GitHub answered, with no public repository pinned')
-
-  app-token:
-    name: Read with the App's token
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 50
     environment: github-pins # only main can use it, so the App's key never meets a pull request's code (ADR 14)
+    env:
+      GH_REPO: ${{ github.repository }}
+      OWNER: ${{ github.repository_owner }}
+      OUT: ${{ runner.temp }}/pins
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false # the token never stays on the disk, where later steps could read it
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.14'
+
+      - name: Install PyYAML, at the version of ci/requirements.txt (ci/content.py reads the kinds of the articles with it)
+        run: |
+          grep -E '^PyYAML==' ci/requirements.txt > "$RUNNER_TEMP/yaml.txt"
+          pip install --quiet -r "$RUNNER_TEMP/yaml.txt"
+
       - name: Make the App's token
         id: app
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ vars.PINS_APP_CLIENT_ID }}
           private-key: ${{ secrets.PINS_APP_PRIVATE_KEY }}
-          # The App may write contents and pull requests; this token only reads, and the least there is.
-          permission-metadata: read
+          # The App may write contents and pull requests, and nothing else (ADR 19).
+          permission-contents: write
+          permission-pull-requests: write
 
-      - name: Read the pins
-        shell: python
+      - name: Read the pins (only the public repositories are kept)
         env:
           TOKEN: ${{ steps.app.outputs.token }}
-          TOKEN_NAME: the App's token
           LOGIN: ${{ github.repository_owner }}
-        run: *read-the-pins
+        run: python ci/weekly_pins.py fetch --out "$RUNNER_TEMP/answer.json"
+
+      - name: Read the notices already opened
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create pins --color 0E8A16 --description "A pin of the GitHub profile that waits for something" 2>/dev/null || true
+          gh issue list --label pins --state all --limit 500 --json number,state,body > "$RUNNER_TEMP/notices.json"
+
+      - name: Decide the list and the notices
+        id: decide
+        run: python ci/weekly_pins.py decide --answer "$RUNNER_TEMP/answer.json" --notices "$RUNNER_TEMP/notices.json" --out "$OUT"
+
+      - name: Open and close the notices
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for notice in "$OUT"/open/*/; do
+            [ -d "$notice" ] || continue
+            gh issue create --title "$(cat "$notice/title")" --body-file "$notice/body.md" --label pins --assignee "$OWNER"
+          done
+          for notice in "$OUT"/close/*/; do
+            [ -d "$notice" ] || continue
+            number=$(basename "$notice")
+            gh issue edit "$number" --body-file "$notice/body.md"
+            gh issue close "$number" --comment "$(cat "$notice/comment.md") $RUN_URL"
+          done
+
+      - name: Close the workflow's pull request, if the pins are the same as on main again
+        if: steps.decide.outputs.changed == 'false'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          for number in $(gh pr list --head pins/follow-profile --state open --json number --jq '.[].number'); do
+            gh pr close "$number" --delete-branch --comment "The pins are the same as on main again: closed by the weekly run. $RUN_URL"
+          done
+
+      - name: Commit the list, as the owner, and push its branch
+        id: push
+        if: steps.decide.outputs.changed == 'true'
+        env:
+          TOKEN: ${{ steps.app.outputs.token }}
+          AUTHOR: Arthur Cei Corrêa
+          EMAIL: 126187274+arthurceicorrea@users.noreply.github.com
+        run: |
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          git switch --create pins/follow-profile
+          git add src/pins.toml
+          git -c user.name="$AUTHOR" -c user.email="$EMAIL" commit --quiet --message "Follow the pins of the GitHub profile"
+          git push --quiet --force "https://x-access-token:$TOKEN@github.com/$GH_REPO.git" HEAD:refs/heads/pins/follow-profile
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Open the pull request, or update the one already open
+        id: pull
+        if: steps.decide.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          number=$(gh pr list --head pins/follow-profile --state open --json number --jq '.[0].number')
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --body-file "$OUT/pull-request.md"
+          else
+            gh pr create --base main --head pins/follow-profile --title "Follow the pins of the GitHub profile" \
+              --body-file "$OUT/pull-request.md" --assignee "$OWNER"
+            number=$(gh pr list --head pins/follow-profile --state open --json number --jq '.[0].number')
+          fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      - name: Wait for Validate, and decide whether the pull request merges by itself
+        id: verdict
+        if: steps.decide.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP: ${{ steps.app.outputs.app-slug }}[bot]
+          PULL: ${{ steps.pull.outputs.number }}
+          PUSHED: ${{ steps.push.outputs.sha }}
+          BASE: ${{ steps.push.outputs.base }}
+        run: |
+          for attempt in $(seq 1 60); do
+            final=""
+            [ "$attempt" -lt 60 ] || final="--final"
+            gh api "repos/$GH_REPO/pulls/$PULL" > "$RUNNER_TEMP/pull.json"
+            gh api "repos/$GH_REPO/pulls/$PULL/files?per_page=100" > "$RUNNER_TEMP/files.json"
+            gh api "repos/$GH_REPO/commits/$PUSHED/check-runs?check_name=Validate&per_page=100" > "$RUNNER_TEMP/checks.json"
+            main=$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)
+            code=0
+            python ci/weekly_pins.py may-merge --pull "$RUNNER_TEMP/pull.json" --files "$RUNNER_TEMP/files.json" \
+              --checks "$RUNNER_TEMP/checks.json" --app "$APP" --pushed "$PUSHED" --base "$BASE" --main "$main" \
+              --out "$OUT/verdict.md" $final || code=$?
+            [ "$code" -eq 2 ] || break
+            sleep 30
+          done
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+
+      - name: Merge, with the App
+        id: merge
+        if: steps.verdict.outputs.code == '0'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          PULL: ${{ steps.pull.outputs.number }}
+          PUSHED: ${{ steps.push.outputs.sha }}
+        run: |
+          gh pr merge "$PULL" --merge --match-head-commit "$PUSHED"
+          echo "sha=$(gh pr view "$PULL" --json mergeCommit --jq .mergeCommit.oid)" >> "$GITHUB_OUTPUT"
+
+      - name: Say on the pull request why it stays open
+        if: steps.verdict.outputs.code == '1' || steps.verdict.outputs.code == '3'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL: ${{ steps.pull.outputs.number }}
+        run: gh api "repos/$GH_REPO/issues/$PULL/comments" --silent -f body="$(cat "$OUT/verdict.md") $RUN_URL"
+
+      # Whether the App's merge starts the publishing is what ADR 19 left to test: the summary says which happened.
+      - name: Publish, if the merge did not start it
+        if: steps.merge.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MERGED: ${{ steps.merge.outputs.sha }}
+        run: |
+          for attempt in $(seq 1 18); do
+            started=$(gh run list --workflow site.yml --event push --commit "$MERGED" --json databaseId --jq length)
+            [ "$started" -eq 0 ] || break
+            sleep 10
+          done
+          if [ "$started" -eq 0 ]; then
+            gh workflow run site.yml --ref main
+            echo "The merge did not start the publishing in 3 minutes: the workflow started it (workflow_dispatch)." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "The merge made with the App's token started the publishing by itself." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Fail, so that the run shows the pull request left open
+        if: steps.verdict.outputs.code == '1'
+        run: exit 1
