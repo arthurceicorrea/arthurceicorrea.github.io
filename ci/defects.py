@@ -28,8 +28,9 @@ others under one control, and the link to the GitHub profile; 337 to 339, the W3
 (roadmap, stage D, item 6): 340 to 348, the links the build refuses; 349 to 356, the page; 357 and 358, how the line is set; and 359
 to 367, the monitoring of the linked repositories; and rows 368 to 411, the weekly run of the pins (ADR 19): 368 to 370,
 what GitHub's answer may hold that is never kept or named; 371 to 389, the list and the notices; 390 to 400, what merges by
-itself; and 401 to 411, the workflow; row 412, the contexts a workflow may use where GitHub reads it before any job starts; and row 413, a number read
-from a step that may have been skipped).
+itself; and 401 to 411, the workflow; row 412, the contexts a workflow may use where GitHub reads it before any job starts; row 413, a number read
+from a step that may have been skipped; and rows 414 to 421, the area code with its zero, the en dash and the non-breaking
+hyphen between the halves of a phone number, and the ranges of years written with an en dash).
 Each row is one small, deliberate defect: the edits that plant it (a file, a text that must occur in it
 exactly once, and what replaces it; or a file deleted), whether the site must be built before the tests
 run, and the tests that must catch it. For each row, in turn, this script makes a temporary git worktree
@@ -1077,28 +1078,28 @@ DEFECTS = [
            [LISTED], build=False),
     # the separators of a phone number: several in a row, on one line, and what that would take by mistake
     defect('289', 'A number with the area code in parentheses and several separators in a row not found',
-           [(DETECTOR, "% (NOT_YEARS, SEP),", "% (NOT_YEARS, r'[\\s.\\-]'),")],
+           [(DETECTOR, "% (NOT, AREA, SEP),", "% (NOT, AREA, r'[\\s.\\-\\u2011\\u2013]'),")],
            [CONTENT + 'test_detector_finds_the_phone_number'], build=False),
     defect('290', 'A number with the area code without parentheses and several separators in a row not found',
-           [(DETECTOR, "{4,5}%s\\d{4}\\b' % (NOT_YEARS, SEP, SEP),", "{4,5}%s\\d{4}\\b' % (NOT_YEARS, r'[\\s.\\-]', r'[\\s.\\-]'),")],
+           [(DETECTOR, "{4,5}%s\\d{4}\\b' % (NOT, SEP, SEP),", "{4,5}%s\\d{4}\\b' % (NOT, r'[\\s.\\-\\u2011\\u2013]', r'[\\s.\\-\\u2011\\u2013]'),")],
            [CONTENT + 'test_detector_finds_the_phone_number'], build=False),
     defect('291', 'A mobile without the area code and with several separators in a row not found',
-           [(DETECTOR, "%s?\\d{4}\\b' % (NOT_YEARS, SEP, SEP),", "%s?\\d{4}\\b' % (NOT_YEARS, r'[\\s.\\-]', r'[\\s.\\-]'),")],
+           [(DETECTOR, "%s?\\d{4}\\b' % (NOT, SEP, SEP),", "%s?\\d{4}\\b' % (NOT, r'[\\s.\\-\\u2011\\u2013]', r'[\\s.\\-\\u2011\\u2013]'),")],
            [CONTENT + 'test_detector_finds_the_phone_number'], build=False),
     defect('292', 'A number broken between two lines not found',
            [(DETECTOR, "SEP = r'(?:\\n|", "SEP = r'(?:")],
            [CONTENT + 'test_detector_finds_the_phone_number'], build=False),
     defect('293', 'A line break counted as any other separator: the numbers of a list, on lines of their own, taken for a phone number',
-           [(DETECTOR, "SEP = r'(?:\\n|(?:[^\\S\\n]|[.\\-])+)'", "SEP = r'(?:[\\s.\\-]+)'")],
+           [(DETECTOR, "SEP = r'(?:\\n|(?:[^\\S\\n]|[.\\-\\u2011\\u2013])+)'", "SEP = r'(?:[\\s.\\-\\u2011\\u2013]+)'")],
            [CONTENT + 'test_detector_leaves_other_numbers_alone'], build=False),
     defect('294', 'Two years with several separators in a row after a number, as 12. 2023 - 2024, taken for a phone number',
            [(DETECTOR, "NOT_YEARS = r'", "NOT_YEARS = '' and r'")],
            [CONTENT + 'test_detector_leaves_other_numbers_alone'], build=False),
     defect('295', 'The same two years with the several separators only before the first, as 12. 2023-2024, taken for a phone number',
-           [(DETECTOR, '|\\d{1,2}%s%s%s%s)', '|x\\d{1,2}%s%s%s%s)')],
+           [(DETECTOR, '|0?\\d{1,2}%s%s%s%s)', '|x0?\\d{1,2}%s%s%s%s)')],
            [CONTENT + 'test_detector_leaves_other_numbers_alone'], build=False),
     defect('296', 'The same two years after a number in parentheses taken for a phone number',
-           [(DETECTOR, '(?:\\(\\d{2}\\)[\\s.\\-]*|\\d{1,2}%s)', '(?:\\d{1,2}%s)')],
+           [(DETECTOR, '(?:%s|0?\\d{1,2}%s)%s%s%s|', '(?:x%s|0?\\d{1,2}%s)%s%s%s|')],
            [CONTENT + 'test_detector_leaves_other_numbers_alone'], build=False),
     defect('297', 'A number whose halves read as years, with one separator each, not found',
            [(DETECTOR, '{2,}', '+')],
@@ -1469,6 +1470,31 @@ DEFECTS = [
     defect('413', "The weekly run merging on the code of a verdict that was skipped, which GitHub reads as '0' when nothing changed",
            [(WEEKLY_FLOW, "        if: steps.verdict.outcome == 'success' && steps.verdict.outputs.code == '0'\n", "        if: steps.verdict.outputs.code == '0'\n")],
            [WEEK + 'test_workflow_reads_a_number_a_step_wrote_only_if_that_step_ran'], build=False),
+    # the area code with its zero, the en dash and the non-breaking hyphen between the halves, and the ranges written with an en dash
+    defect('414', 'An area code in parentheses with its zero, as (011) 3123-4567, not found',
+           [(DETECTOR, "AREA = r'\\(0?\\d{2}\\)", "AREA = r'\\(\\d{2}\\)")],
+           [CONTENT + 'test_detector_finds_the_phone_number'], build=False),
+    defect('415', 'An area code without parentheses with its zero, as 011 3123-4567, not found',
+           [(DETECTOR, "r'\\b%s0?\\d{2}%s", "r'\\b%s\\d{2}%s")],
+           [CONTENT + 'test_detector_finds_the_phone_number'], build=False),
+    defect('416', 'An en dash between the halves of a phone number, as 11 3123\u20134567, not found',
+           [(DETECTOR, "[.\\-\\u2011\\u2013])+)'", "[.\\-\\u2011])+)'")],
+           [CONTENT + 'test_detector_finds_the_phone_number'], build=False),
+    defect('417', 'A non-breaking hyphen between the halves of a phone number, as 11 91234\u20115678, not found',
+           [(DETECTOR, "[.\\-\\u2011\\u2013])+)'", "[.\\-\\u2013])+)'")],
+           [CONTENT + 'test_detector_finds_the_phone_number'], build=False),
+    defect('418', 'Two years joined by an en dash after a number, as 12 2019\u20132023, taken for a phone number',
+           [(DETECTOR, 'NOT = NOT_YEARS + NOT_RANGE', 'NOT = NOT_YEARS')],
+           [CONTENT + 'test_detector_leaves_other_numbers_alone'], build=False),
+    defect('419', 'The same two years after a number in parentheses, as (12) 2019\u20132023, taken for a phone number',
+           [(DETECTOR, '(?:%s|0?\\d{1,2}%s)%s[^\\S\\n]*', '(?:x%s|0?\\d{1,2}%s)%s[^\\S\\n]*')],
+           [CONTENT + 'test_detector_leaves_other_numbers_alone'], build=False),
+    defect('420', 'Two years joined by a hyphen or a non-breaking hyphen, as 11 2023\u20112027, read as a range and not found',
+           [(DETECTOR, '[^\\S\\n]*\\u2013[^\\S\\n]*', '[^\\S\\n]*[\\-\\u2011\\u2013][^\\S\\n]*')],
+           [CONTENT + 'test_detector_finds_the_phone_number'], build=False),
+    defect('421', 'An en dash after a year read as a range whatever follows it, as 11 2023\u20134567, not found',
+           [(DETECTOR, '% (AREA, SEP, YEAR, YEAR)', "% (AREA, SEP, YEAR, r'\\d{4}')")],
+           [CONTENT + 'test_detector_finds_the_phone_number'], build=False),
 ]
 
 
