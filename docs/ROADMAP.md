@@ -35,7 +35,6 @@ Stages A to D come from the project review of 2026-12-01, which recommended refo
 
 With no stage, from the triage of 2026-12-18: one pull request each, in any order and one at a time.
 
-- **The skills text.** The skills do not name what this site's repository shows of Arthur's work: accessibility (WCAG 2.2 AA, checked with axe), web security (a strict Content Security Policy, the security headers, TLS 1.2 at least, no third-party resources) and Terraform, for Cloudflare. Arthur reviews the skills text with these, in the four languages; the links of this site's project stay those decided in pull request 5 of stage D, to the groups whose items its role names. Captured on 2026-12-18, from that pull request.
 - **A checker of workflow files.** Validate never runs the workflows it checks, so a workflow file that GitHub refuses when it starts is found only by its first run on `main`, as `.github/workflows/pins.yml` was (#95). The test added with that fix checks the contexts of the places GitHub reads before a job starts, and nothing else GitHub checks in a workflow file. The pull request compares a checker of workflow files, pinned to an exact version, with that test, and keeps what finds what the other does not. Captured on 2026-12-18, from the fix of #92.
 
 ### H. CodeQL alerts that stop a merge
