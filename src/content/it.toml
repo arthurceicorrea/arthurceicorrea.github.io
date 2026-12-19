@@ -173,7 +173,7 @@ intro = "Tecnologie con cui ho avuto un contatto pratico: nel tirocinio, nei pro
 
 [[skills.groups]]
 name = "DevOps e cloud"
-items = "Azure DevOps, CI/CD (Jenkins, GitHub Actions), Docker, Docker Compose, Git; basi di Terraform e Kubernetes (tirocinio); AWS e Azure (laboratori)."
+items = "Azure DevOps, CI/CD (Jenkins, GitHub Actions), Docker, Docker Compose, Git; basi di Terraform (tirocinio, e Cloudflare in questo sito) e Kubernetes (tirocinio); AWS e Azure (laboratori)."
 projects = ["https://github.com/CodeSquad-FIAP/VinheriaAgnello", "https://github.com/arthurceicorrea/arthurceicorrea.github.io"]
 
 [[skills.groups]]
@@ -186,12 +186,12 @@ items = "Python (scikit-learn, pandas), LangGraph, RAG, ChromaDB; R, Tableau, Po
 
 [[skills.groups]]
 name = "Sicurezza e reti"
-items = "Area di studio, con applicazione pratica in progetti accademici: autenticazione JWT, TLS, ruoli di accesso, protezione da SQL injection e XSS; reti: DNS e DHCP."
+items = "Area di studio, con applicazione pratica in progetti accademici: autenticazione JWT, TLS, ruoli di accesso, protezione da SQL injection e XSS; in questo sito: una Content Security Policy restrittiva, header di sicurezza, TLS 1.2 come minimo e nessuna risorsa di terzi; reti: DNS e DHCP."
 projects = ["https://github.com/CodeSquad-FIAP/VinheriaAgnello", "https://github.com/CodeSquad-FIAP/Frio-Solidario-Global-Solution"]
 
 [[skills.groups]]
 name = "Test"
-items = "JUnit, xUnit e Cucumber (BDD); test manuali, con piano ed evidenze, e test automatici."
+items = "JUnit, xUnit e Cucumber (BDD); test manuali, con piano ed evidenze, e test automatici, anche di accessibilità (axe-core, WCAG 2.2 AA)."
 projects = ["https://github.com/CodeSquad-FIAP/Frio-Solidario-Global-Solution", "https://github.com/arthurceicorrea/arthurceicorrea.github.io"]
 
 [[skills.groups]]
