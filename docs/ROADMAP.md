@@ -22,7 +22,8 @@ One stage is in progress at a time. The order of the queue is Arthur's, and chan
 
 Ideas not yet triaged, one per line: date, idea, origin.
 
-None right now.
+- 2026-12-19: revise the role of this site's project to name the security checks it set (the Content Security Policy, the security headers, TLS), so that the group Security and networking can link to it. From the pull request of the skills text.
+- 2026-12-19: the skills could name the pipeline's supply-chain checks (actions pinned by commit hash, Terraform checked against its SHA-256, test tools pinned to exact versions), after stage H. From the pull request of the skills text.
 
 ## Queue
 
