@@ -24,6 +24,7 @@ Ideas not yet triaged, one per line: date, idea, origin.
 
 - 2026-12-19: revise the role of this site's project to name the security checks it set (the Content Security Policy, the security headers, TLS), so that the group Security and networking can link to it. From the pull request of the skills text.
 - 2026-12-19: the skills could name the pipeline's supply-chain checks (actions pinned by commit hash, Terraform checked against its SHA-256, test tools pinned to exact versions), after stage H. From the pull request of the skills text.
+- 2026-12-21: shellcheck on the `run:` scripts of the workflows, through actionlint, which turns it off (`ci/actionlint.py`) because Windows has none and the runner has it; it would need its own pinned install, in `make lint` and Validate. From the pull request of the checker of workflow files.
 
 ## Queue
 
