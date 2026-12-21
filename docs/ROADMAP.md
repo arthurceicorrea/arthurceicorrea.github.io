@@ -24,18 +24,13 @@ Ideas not yet triaged, one per line: date, idea, origin.
 
 - 2026-12-19: revise the role of this site's project to name the security checks it set (the Content Security Policy, the security headers, TLS), so that the group Security and networking can link to it. From the pull request of the skills text.
 - 2026-12-19: the skills could name the pipeline's supply-chain checks (actions pinned by commit hash, Terraform checked against its SHA-256, test tools pinned to exact versions), after stage H. From the pull request of the skills text.
+- 2026-12-21: shellcheck on the `run:` scripts of the workflows, through actionlint, which turns it off (`ci/actionlint.py`) because Windows has none and the runner has it; it would need its own pinned install, in `make lint` and Validate. From the pull request of the checker of workflow files.
 
 ## Queue
 
 In progress: H, opened on 2026-12-18.
 
 Stages A to D come from the project review of 2026-12-01, which recommended reforming the current base rather than starting over, and follow Arthur's priorities: first what unblocks the ideas, then publishing from Obsidian, then projects from GitHub. Stage E gathers stages 16 to 20 of the previous plan and the aesthetic adjustments; it can be done after A, in any order, interleaved with the others. Stages G and H come from the triage of 2026-12-18.
-
-### Small pull requests, before the code of stage H
-
-With no stage, from the triage of 2026-12-18: one pull request each, in any order and one at a time.
-
-- **A checker of workflow files.** Validate never runs the workflows it checks, so a workflow file that GitHub refuses when it starts is found only by its first run on `main`, as `.github/workflows/pins.yml` was (#95). The test added with that fix checks the contexts of the places GitHub reads before a job starts, and nothing else GitHub checks in a workflow file. The pull request compares a checker of workflow files, pinned to an exact version, with that test, and keeps what finds what the other does not. Captured on 2026-12-18, from the fix of #92.
 
 ### H. CodeQL alerts that stop a merge
 

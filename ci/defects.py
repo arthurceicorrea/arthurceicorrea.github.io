@@ -28,7 +28,7 @@ others under one control, and the link to the GitHub profile; 337 to 339, the W3
 (roadmap, stage D, item 6): 340 to 348, the links the build refuses; 349 to 356, the page; 357 and 358, how the line is set; and 359
 to 367, the monitoring of the linked repositories; and rows 368 to 411, the weekly run of the pins (ADR 19): 368 to 370,
 what GitHub's answer may hold that is never kept or named; 371 to 389, the list and the notices; 390 to 400, what merges by
-itself; and 401 to 411, the workflow; row 412, the contexts a workflow may use where GitHub reads it before any job starts; row 413, a number read
+itself; and 401 to 411, the workflow; row 412, retired with the test it planted against (actionlint, in make lint, finds that defect: ci/actionlint.py); row 413, a number read
 from a step that may have been skipped; and rows 414 to 421, the area code with its zero, the en dash and the non-breaking
 hyphen between the halves of a phone number, and the ranges of years written with an en dash).
 Each row is one small, deliberate defect: the edits that plant it (a file, a text that must occur in it
@@ -1464,9 +1464,6 @@ DEFECTS = [
     defect('411', 'The weekly run ending green with its pull request left open',
            [(WEEKLY_FLOW, "        if: steps.verdict.outcome == 'success' && steps.verdict.outputs.code == '1'\n        run: exit 1\n", '        if: false\n        run: exit 1\n')],
            [WEEK + 'test_workflow_fails_when_it_leaves_its_pull_request_open'], build=False),
-    defect('412', "The weekly run's job with runner.temp in its env, where GitHub refuses the whole file before any job starts",
-           [(WEEKLY_FLOW, '      GH_REPO: ${{ github.repository }}\n      OWNER:', '      GH_REPO: ${{ github.repository }}\n      OUT: ${{ runner.temp }}/pins\n      OWNER:')],
-           [CONTENT + 'test_workflow_uses_only_the_contexts_github_allows_where_it_reads_them_first'], build=False),
     defect('413', "The weekly run merging on the code of a verdict that was skipped, which GitHub reads as '0' when nothing changed",
            [(WEEKLY_FLOW, "        if: steps.verdict.outcome == 'success' && steps.verdict.outputs.code == '0'\n", "        if: steps.verdict.outputs.code == '0'\n")],
            [WEEK + 'test_workflow_reads_a_number_a_step_wrote_only_if_that_step_ran'], build=False),
