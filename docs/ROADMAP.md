@@ -58,7 +58,7 @@ The details below were written when the stage was opened, on 2026-12-18. That da
 - Any GitHub setting changed by Claude: Arthur changes every one, the ruleset included.
 - The drift detection for the Cloudflare configuration and signed commits ([On hold](#on-hold)).
 
-**The pull requests, in order**, after the [small ones](#small-pull-requests-before-the-code-of-stage-h)
+**The pull requests, in order**
 1. **The decision record**, the 20th, accepted before the code, with the ADR index and, if the rule becomes one of [`CLAUDE.md`](../CLAUDE.md)'s, its line there. Checked in GitHub's documentation and written in it: whether the ruleset's rule for code scanning works with the default setup; whether it stops only the alerts that a pull request adds, so that #7 and #8 need a pull request of their own; and whether CodeQL runs on a pull request opened by the App that changes only `src/pins.toml`.
 2. **Alerts #7 and #8.** Whether either is real; the fix in `src/js/language.js`, or the reason for dismissing it, which Arthur writes on GitHub.
 3. **The weekly run** waits for the result of code scanning as well as **Validate**, before the rule is turned on, so that Monday's run does not break.
