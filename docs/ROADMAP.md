@@ -12,6 +12,8 @@ This site is a continuous project, with no final stage. All work comes in throug
    - **a new stage** in the queue.
 
    Triage applies the proportionality test of [ADR 12](adr/0012-proportionality-nothing-heavier-without-a-concrete-trigger.md): there is a concrete trigger today, the idea fits the current base, its cost and upkeep are within what one person can carry, the site's rules still hold, the site keeps working if the new piece fails, and a smaller alternative was compared.
+
+   At each triage, the security settings kept outside the repository are read and compared with the table of [ADR 20](adr/0020-codeql-alerts-that-stop-a-merge.md); a difference is told to Arthur before the next stage is chosen.
 3. **Decision record (ADR).** If the idea touches the architecture or a rule (those in [`CLAUDE.md`](../CLAUDE.md) or in an ADR), the ADR is written and accepted before the code, in a pull request of its own or in the stage's first one. The ADR is what explains why the rule changed.
 4. **Stage.** In the [Queue](#queue), each stage has a goal, what changes, and an **exit criterion** that can be checked. The details (what is out of scope, the tests, what Arthur needs to understand) are written here when the stage is opened, not before, because what is learned in one stage changes the next.
 5. **Pull requests.** A stage ships in one or more pull requests, one per change, with the **Validate** check green ([ADR 6](adr/0006-one-pull-request-per-change-with-required-pipeline.md), [ADR 15](adr/0015-english-throughout-the-repository.md)). The pull request that meets the exit criterion moves the stage to [Done](#done), with the pull request numbers.
@@ -56,7 +58,7 @@ The details below were written when the stage was opened, on 2026-12-18. That da
 - Any GitHub setting changed by Claude: Arthur changes every one, the ruleset included.
 - The drift detection for the Cloudflare configuration and signed commits ([On hold](#on-hold)).
 
-**The pull requests, in order**, after the [small ones](#small-pull-requests-before-the-code-of-stage-h)
+**The pull requests, in order**
 1. **The decision record**, the 20th, accepted before the code, with the ADR index and, if the rule becomes one of [`CLAUDE.md`](../CLAUDE.md)'s, its line there. Checked in GitHub's documentation and written in it: whether the ruleset's rule for code scanning works with the default setup; whether it stops only the alerts that a pull request adds, so that #7 and #8 need a pull request of their own; and whether CodeQL runs on a pull request opened by the App that changes only `src/pins.toml`.
 2. **Alerts #7 and #8.** Whether either is real; the fix in `src/js/language.js`, or the reason for dismissing it, which Arthur writes on GitHub.
 3. **The weekly run** waits for the result of code scanning as well as **Validate**, before the rule is turned on, so that Monday's run does not break.
