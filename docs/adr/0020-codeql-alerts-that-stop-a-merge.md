@@ -1,7 +1,7 @@
 # 20. CodeQL alerts that stop a merge, and the settings kept outside the repository
 
 - Status: accepted
-- Date: 2026-12-21
+- Date: 2026-12-21, revised 2026-12-21
 - Amends: [ADR 6](0006-one-pull-request-per-change-with-required-pipeline.md) (what the `Protect main` ruleset requires)
 - Related: [ADR 12](0012-proportionality-nothing-heavier-without-a-concrete-trigger.md), [ADR 14](0014-terraform-plan-with-credentials-only-on-main.md), [ADR 19](0019-projects-from-github.md)
 
@@ -79,7 +79,8 @@ One of them needs no reading: with the rule on, code scanning turned off stops e
 
 - **Whether the rule passes with the default setup.** The documentation's conditions are met, and it does not name the default setup. Pull request 4 of the stage proves it both ways: a draft pull request that plants an alert cannot be merged, and a pull request without one can.
 - **Whether an alert already open on `main` stops a pull request that does not touch it.** The documentation does not say. No alert is open on `main` when the rule is turned on, so the stage does not find out. If one appears later, from the weekly scan or from a new query, the first pull request after it shows which it is, and this record is revised with the result. Either way that alert is decided like any other: fixed, or dismissed by Arthur.
-- **Which check the weekly workflow waits for.** The App's pull requests have a `CodeQL` check from `github-advanced-security`; the documentation names the check that holds the results "Code scanning results". Pull request 3 finds which one the rule's result shows as, with forged results in its tests, and measures how much longer a pull request waits.
+- **Which check the weekly workflow waits for** (revised on 2026-12-21, in pull request 3): the `CodeQL` check, from the app `github-advanced-security`. It is the one the documentation calls "Code scanning results"; the API names it after its tool. The `Analyze` jobs beside it, from GitHub Actions, only say that the analyses ran. On the head of every pull request of this repository, #1 to #109, that check ended in one of two ways: `success`, "No new alerts in code changed by this pull request", 89 times, the App's three pull requests included; and `neutral`, "3 configurations not found", five times, on pull requests of Dependabot's where the analyses did not run. The workflow merges only on `success`, and a check missing, unfinished, `neutral` or failed leaves the pull request open with its reason.
+- **What that check looks like with an alert, and whether it is the whole of the rule.** No pull request here has had the check fail, so nothing in this repository shows it. The documentation says that the check fails for an alert of severity `error`, `critical` or `high`, and succeeds when every alert is lower; the rule here stops all of them, and no page says that the rule has a check of its own. So the check can be green and the merge refused. The workflow does not read the alerts, which would widen its token: when GitHub refuses the merge, it says so on the pull request, and the run fails. The planted alert of pull request 4 shows what the check and the rule do with one. The pull request that brought #7 and #8 to `main` had the check green: their line was not in its difference.
 
 ## Alternatives considered
 
@@ -92,7 +93,7 @@ One of them needs no reading: with the rule on, code scanning turned off stops e
 ## Consequences
 
 - No CodeQL alert reaches `main` without a fix or a decision of Arthur's, with its reason kept on GitHub.
-- Every pull request waits for CodeQL as well as for **Validate**. On the pull requests seen, CodeQL ends about a minute after the pull request is opened and **Validate** about seven, so the wait should not grow; pull request 3 measures it.
+- Every pull request waits for CodeQL as well as for **Validate**. On the pull requests seen, CodeQL ends about a minute after the pull request is opened and **Validate** about seven, so the wait does not grow. Pull request 3 measured it on #96, #100, #101 and #109: the `CodeQL` check was complete 31 to 51 seconds after the pull request was opened or pushed, and **Validate** 404 to 452 seconds after.
 - A false positive costs Arthur a dismissal, on GitHub, before the merge. A pull request of Dependabot's or of the weekly workflow with an alert stays open until then, and the weekly workflow says so on it.
 - A dismissal lasts only while the text near the alert's line stays as it is. A pull request that changes that text, even a comment, has the alert opened again under a new number, and is stopped until the code is fixed or Arthur dismisses it once more. That is why a fix is preferred to a dismissal where a small and honest one exists. One dismissed alert is open to this on the date of this record: #2, `py/bad-tag-filter`, in `tests/test_static.py`.
 - CodeQL's queries change with GitHub, not with this repository: a pull request can be stopped by a query that did not exist the day before. That is the price of the default setup, which pins nothing.

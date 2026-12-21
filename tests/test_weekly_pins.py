@@ -347,15 +347,22 @@ def validate(conclusion='success', status='completed', app='github-actions', sha
     return {'id': number, 'name': name, 'status': status, 'conclusion': conclusion, 'head_sha': sha, 'app': {'slug': app}}
 
 
+def scan(conclusion='success', status='completed', app='github-advanced-security', sha=PUSHED, number=20, name='CodeQL'):
+    """The check in which code scanning gives its result, as GitHub writes it on a pull request (ADR 20)."""
+    return validate(conclusion, status, app, sha, number, name)
+
+
 ONLY_THE_LIST = [{'filename': 'src/pins.toml', 'status': 'modified'}]
-GREEN = [validate()]
+GREEN = [validate(), scan()]
+# The jobs that run the analyses, from GitHub Actions: they say that CodeQL ran, not what it found.
+ANALYSES = [validate(name='Analyze (%s)' % language, number=30 + i) for i, language in enumerate(('actions', 'javascript-typescript', 'python'))]
 
 
 def verdict(pull=None, files=ONLY_THE_LIST, runs=GREEN, main=BASE, final=False):
     return weekly_pins.may_merge(pull or pull_request(), files, runs, APP, PUSHED, BASE, main, final)[0]
 
 
-def test_pull_request_of_the_workflow_with_only_the_list_and_validate_green_merges():
+def test_pull_request_of_the_workflow_with_only_the_list_and_both_checks_green_merges():
     assert verdict() == weekly_pins.MERGE
 
 
@@ -396,11 +403,52 @@ def test_pull_request_the_workflow_did_not_open_as_it_is_does_not_merge(pull):
 ], ids=['red', 'cancelled', 'running', 'not-started', 'from-another-app', 'on-another-commit', 'another-check',
         'green-then-red', 'red-then-green'])
 def test_pull_request_merges_only_with_validate_from_github_actions_green_on_its_head(runs, expected):
-    assert verdict(runs=runs) == expected
+    assert verdict(runs=runs + [scan()]) == expected
 
 
-def test_validate_that_never_finishes_is_a_no_the_last_time():
-    assert verdict(runs=[validate(None, 'queued')], final=True) == weekly_pins.NO
+@pytest.mark.parametrize('runs, expected', [
+    ([], weekly_pins.WAIT),
+    ([scan(None, 'queued')], weekly_pins.WAIT),
+    ([scan(None, 'in_progress')], weekly_pins.WAIT),
+    ([scan('failure')], weekly_pins.NO),
+    ([scan('neutral')], weekly_pins.NO),
+    ([scan('action_required')], weekly_pins.NO),
+    ([scan()], weekly_pins.MERGE),
+    ([scan(app='github-actions')], weekly_pins.WAIT),
+    ([scan(app='forged-pins')], weekly_pins.WAIT),
+    ([scan('failure'), scan(app='github-actions', number=21)], weekly_pins.NO),
+    ([scan(sha='c' * 40)], weekly_pins.WAIT),
+    (ANALYSES, weekly_pins.WAIT),
+    ([scan(name='Code scanning results')], weekly_pins.WAIT),
+    ([scan(number=20), scan('failure', number=21)], weekly_pins.NO),
+    ([scan('neutral', number=20), scan(number=21)], weekly_pins.MERGE),
+], ids=['missing', 'queued', 'running', 'red', 'neutral', 'action-required', 'green', 'from-github-actions', 'from-another-app',
+        'red-with-a-green-one-from-another-app', 'on-another-commit', 'only-the-analyses', 'under-another-name',
+        'green-then-red', 'neutral-then-green'])
+def test_pull_request_merges_only_with_code_scanning_from_github_green_on_its_head(runs, expected):
+    assert verdict(runs=[validate()] + runs) == expected
+
+
+@pytest.mark.parametrize('runs, expected, words', [
+    ([validate('failure'), scan(None, 'in_progress')], weekly_pins.NO, '**Validate** ended with failure'),
+    ([validate(None, 'in_progress'), scan('failure')], weekly_pins.NO, '**CodeQL** check) ended with failure'),
+    ([validate(None, 'in_progress'), scan('neutral')], weekly_pins.NO, '**CodeQL** check) ended with neutral'),
+    ([validate(None, 'in_progress'), scan()], weekly_pins.WAIT, '**Validate** has not finished'),
+    ([validate()], weekly_pins.WAIT, '**CodeQL** check) has not finished'),
+], ids=['validate-red-scan-running', 'scan-red-validate-running', 'scan-neutral-validate-running', 'validate-running', 'scan-missing'])
+def test_check_that_failed_is_a_no_at_once_and_the_reason_names_it(runs, expected, words):
+    code, reason = weekly_pins.may_merge(pull_request(), ONLY_THE_LIST, runs, APP, PUSHED, BASE, BASE)
+    assert code == expected and words in reason, reason
+
+
+@pytest.mark.parametrize('runs, words', [
+    ([validate(None, 'queued'), scan()], '**Validate** did not finish in time'),
+    ([validate(), scan(None, 'queued')], '**CodeQL** check) did not finish in time'),
+    ([validate()], '**CodeQL** check) did not finish in time'),
+], ids=['validate', 'scan', 'scan-missing'])
+def test_check_that_never_finishes_is_a_no_the_last_time(runs, words):
+    code, reason = weekly_pins.may_merge(pull_request(), ONLY_THE_LIST, runs, APP, PUSHED, BASE, BASE, final=True)
+    assert code == weekly_pins.NO and words in reason, reason
 
 
 def test_branch_behind_main_waits_for_the_next_run():
@@ -477,6 +525,18 @@ def test_workflow_decides_nothing_itself(workflow):
     assert '--match-head-commit "$PUSHED"' in step(workflow, 'gh pr merge')['run']
 
 
+def test_workflow_reads_every_check_of_the_commit_it_pushed(workflow):
+    # may-merge needs Validate and CodeQL (ADR 20): asking GitHub for one check by its name would hide the other.
+    asked = re.findall(r'gh api "(\S*check-runs\S*)"', step(workflow, 'weekly_pins.py may-merge')['run'])
+    assert asked == ['repos/$GH_REPO/commits/$PUSHED/check-runs?per_page=100'], asked
+
+
+def test_workflow_says_on_the_pull_request_when_github_refuses_the_merge(workflow):
+    # A green CodeQL check is not the whole of the ruleset's rule (ADR 20): a merge refused leaves its reason, and fails the run.
+    merge = step(workflow, 'gh pr merge')['run']
+    assert re.search(r'if ! gh pr merge [^\n]+; then\n\s*gh pr comment "\$PULL" [^\n]+\n\s*exit 1\n\s*fi', merge), merge
+
+
 def test_workflow_pushes_only_the_branch_of_its_pull_request(workflow):
     pushes = [s['run'] for s in steps(workflow) if 'git push' in s.get('run', '')]
     assert len(pushes) == 1 and pushes[0].count('git push') == 1 and 'HEAD:refs/heads/%s\n' % weekly_pins.BRANCH in pushes[0], pushes
@@ -488,7 +548,8 @@ def test_workflow_starts_the_publishing_if_the_merge_does_not(workflow):
 
 
 def test_workflow_fails_when_it_leaves_its_pull_request_open(workflow):
-    assert step(workflow, 'exit 1')['if'] == "steps.verdict.outcome == 'success' && steps.verdict.outputs.code == '1'"
+    last = [s for s in steps(workflow) if s.get('run', '').strip() == 'exit 1']  # the merge step has an exit 1 of its own
+    assert len(last) == 1 and last[0]['if'] == "steps.verdict.outcome == 'success' && steps.verdict.outputs.code == '1'"
 
 
 def test_workflow_reads_a_number_a_step_wrote_only_if_that_step_ran(workflow):

@@ -26,10 +26,12 @@ the workflow. Three commands:
   repaired (ADR 16).
 - may-merge: with no network. It decides whether the workflow's pull request merges by itself, from the pull
   request, its files and the check runs of its head, as GitHub's REST API gives them: only when the workflow
-  opened it, src/pins.toml is the only file it changes, and Validate, from GitHub Actions, is green on the
-  commit the workflow pushed. Its exit code says what the workflow does: MERGE, NO (stays open, Arthur is
-  told, the run fails), WAIT (Validate has not finished: ask again) or BEHIND (main moved: it stays open and
-  the next run rebuilds the branch).
+  opened it, src/pins.toml is the only file it changes, and the two checks the main ruleset asks for are green
+  on the commit the workflow pushed: Validate, from GitHub Actions, and CodeQL, the check in which GitHub's
+  code scanning gives its result (ADR 20). Its exit code says what the workflow does: MERGE, NO (stays open,
+  Arthur is told, the run fails), WAIT (a check has not finished: ask again) or BEHIND (main moved: it stays
+  open and the next run rebuilds the branch). A green CodeQL check is not the whole of the ruleset's rule, which
+  also stops the alerts too small to fail the check: GitHub refuses that merge, and the workflow says so.
 
 A notice is an issue labelled pins, with a marker in its body. One is opened only if no issue, open or closed,
 has its marker: one closed by hand is never opened again. When its case ends, the run closes it and changes its
@@ -58,6 +60,10 @@ QUERY = '''query($login: String!) {
 BRANCH = 'pins/follow-profile'  # the one branch of the workflow's pull request, rebuilt from main on every run
 CHECK = 'Validate'  # the check the main ruleset requires
 CHECK_APP = 'github-actions'  # the app that runs it: a check of the same name from any other is not it
+SCAN = 'CodeQL'  # the check that holds the result of code scanning, named after its tool (ADR 20)
+SCAN_APP = 'github-advanced-security'  # the app that writes it; the Analyze jobs, from GitHub Actions, only run the analyses
+# The checks a merge waits for: (its name, its app, how a reason names it).
+REQUIRED = ((CHECK, CHECK_APP, '**Validate**'), (SCAN, SCAN_APP, 'The result of code scanning (the **CodeQL** check)'))
 LABEL = 'pins'
 MARKER = re.compile(r'<!-- pins: (waiting \d+|renamed \d+ \S+) -->')
 # The header of src/pins.toml, written again with every list.
@@ -284,8 +290,9 @@ def pull_request_body(current, listed):
     common_after = [address for address in after if address in before]
     if common_before != common_after:
         lines.append('- New order: %s' % ', '.join(after))
-    lines += ['', 'It merges by itself when the workflow opened it, `src/pins.toml` is the only file it changes and **Validate** '
-              'is green. Otherwise it stays open, and the workflow says why here.']
+    lines += ['', 'It merges by itself when the workflow opened it, `src/pins.toml` is the only file it changes, and **Validate** '
+              'and the result of code scanning (the **CodeQL** check) are green. Otherwise it stays open, and the workflow says '
+              'why here.']
     return '\n'.join(lines) + '\n'
 
 
@@ -342,7 +349,10 @@ def may_merge(pull, files, runs, app_login, pushed, base, main, final=False):
     """Whether the workflow's pull request merges by itself (ADR 19): (MERGE, NO, WAIT or BEHIND, the reason).
     pull: the pull request; files: its files; runs: the check runs of its head, as the REST API gives them;
     app_login: the App's login; pushed: the commit the workflow pushed; base: the commit of main it was made on;
-    main: main's commit now; final: the last time it is asked, when a Validate still running is a no."""
+    main: main's commit now; final: the last time it is asked, when a check still running is a no.
+    Each check of REQUIRED counts only from its own app and on the commit pushed, and its latest run is the one
+    read. One that ended without success is a no at once, whatever the other does; a neutral one too, which is
+    how code scanning says that it could not compare the pull request with main."""
     opener = (pull.get('user') or {}).get('login')
     if opener != app_login:
         return NO, 'The workflow did not open this pull request (%s did): it does not merge by itself.' % opener
@@ -357,16 +367,21 @@ def may_merge(pull, files, runs, app_login, pushed, base, main, final=False):
         return NO, 'Something was pushed to this pull request after the workflow: it does not merge by itself.'
     if base != main:
         return BEHIND, 'main moved after this branch was made from it, so it is behind: the next run makes it again.'
-    validate = [run for run in runs if run.get('name') == CHECK and (run.get('app') or {}).get('slug') == CHECK_APP
-                and run.get('head_sha') == pushed]
-    if not validate or max(validate, key=lambda run: run.get('id', 0)).get('status') != 'completed':
-        if final:
-            return NO, '**Validate** did not finish in time: this pull request stays open.'
-        return WAIT, '**Validate** has not finished.'
-    conclusion = max(validate, key=lambda run: run.get('id', 0)).get('conclusion')
-    if conclusion != 'success':
-        return NO, '**Validate** ended with %s: this pull request stays open.' % conclusion
-    return MERGE, 'Opened by the workflow, changing only %s, with **Validate** green: it merges by itself.' % pins.FILE
+    unfinished = []
+    for check, app, label in REQUIRED:
+        found = [run for run in runs if run.get('name') == check and (run.get('app') or {}).get('slug') == app
+                 and run.get('head_sha') == pushed]
+        latest = max(found, key=lambda run: run.get('id', 0)) if found else {}
+        if latest.get('status') != 'completed':
+            unfinished.append(label)
+        elif latest.get('conclusion') != 'success':
+            return NO, '%s ended with %s: this pull request stays open.' % (label, latest.get('conclusion'))
+    if unfinished and final:
+        return NO, '%s did not finish in time: this pull request stays open.' % unfinished[0]
+    if unfinished:
+        return WAIT, '%s has not finished.' % unfinished[0]
+    return MERGE, ('Opened by the workflow, changing only %s, with **Validate** and the result of code scanning green: '
+                   'it merges by itself.' % pins.FILE)
 
 
 def run_may_merge(options):
@@ -399,7 +414,7 @@ def main(argv):
     merging = commands.add_parser('may-merge', help='decide whether the pull request merges by itself, with no network')
     for option in ('pull', 'files', 'checks', 'app', 'pushed', 'base', 'main', 'out'):
         merging.add_argument('--' + option, required=True)
-    merging.add_argument('--final', action='store_true', help='the last time it is asked: a Validate still running is a no')
+    merging.add_argument('--final', action='store_true', help='the last time it is asked: a check still running is a no')
     options = parser.parse_args(argv)
     try:
         return {'fetch': fetch, 'decide': run_decide, 'may-merge': run_may_merge}[options.command](options)
