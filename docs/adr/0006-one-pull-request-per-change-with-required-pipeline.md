@@ -3,6 +3,7 @@
 - Status: accepted
 - Date: 2026-11-23
 - Amended by: [ADR 15](0015-english-throughout-the-repository.md): the ruleset is now **Protect main**, and the required check **Validate**
+- Amended by: [ADR 20](0020-codeql-alerts-that-stop-a-merge.md): the ruleset also requires the results of code scanning, from CodeQL, and every alert stops a merge until the code is fixed or the owner dismisses it, with its reason
 
 ## Context
 
