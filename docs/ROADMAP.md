@@ -50,7 +50,7 @@ Stages A to D come from the project review of 2026-12-01, which recommended refo
 - With the rule on, a run of the weekly workflow started by hand merges a list's pull request by itself, or, with no change of the pins, ends without failing.
 - The settings kept outside the repository are in the record, with the way one turned off is noticed.
 
-The details below were written when the stage was opened, on 2026-12-18. That day the ruleset required only **Validate**, and four alerts had reached `main` before stage 15 of [`PLAN.md`](PLAN.md) and two since.
+The details below were written when the stage was opened, on 2026-12-18. That day the ruleset required only **Validate**, and CodeQL had opened four alerts on `main` before stage 15 of [`PLAN.md`](PLAN.md) and two since; pull request 2 found that the two were two of the four, dismissed and found again when the text near their line changed ([ADR 20](adr/0020-codeql-alerts-that-stop-a-merge.md)).
 
 **Out of scope**
 - CodeQL's advanced setup, a workflow file of its own, unless the record finds that the default setup cannot serve.
