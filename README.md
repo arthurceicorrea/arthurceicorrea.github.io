@@ -24,7 +24,7 @@ The build, which prints the CVs, and the browser tests use the system Chrome, or
 
 ```sh
 make setup   # install the tools, at the exact versions in ci/requirements.txt and ci/package-lock.json
-make lint    # check the code: Ruff on ci/ and tests/; Stylelint, ESLint and Prettier on src/css/ and src/js/
+make lint    # check the code: Ruff on ci/ and tests/; actionlint on .github/workflows/; Stylelint, ESLint and Prettier on src/css/ and src/js/
 make build   # build the site into _site/ (python ci/build.py)
 make test    # same checks as the pipeline, in the same order: static tests, W3C HTML validation, browser tests, accessibility tests
 make serve   # serve _site/ at http://localhost:8000/
@@ -93,6 +93,7 @@ ci/                     build and pipeline tools
   audit-requirements.txt  the dependency audit (pip-audit), exact versions, installed only in the pipeline
   package.json          Node tools, exact versions; package-lock.json pins every npm package
   ruff.toml             Ruff rules for the Python: likely bugs and security
+  actionlint.py         runs actionlint, from requirements.txt, on the workflows (make lint)
   stylelint.config.js   Stylelint rules, with the two adjustments explained
   eslint.config.js      ESLint rules
 tests/                  pytest tests (see Tests); published.txt lists the address of every published article; forged_site.py
@@ -122,7 +123,7 @@ Every pull request and every push to `main` runs [`.github/workflows/site.yml`](
 
 The **Validate** job:
 
-1. **Code style** (`make lint`): Ruff on the Python in `ci/` and `tests/`, with the bug and security rules chosen in `ci/ruff.toml`; Stylelint (standard config) on `src/css/`, ESLint (recommended rules) on `src/js/` and Prettier on both. The two adjusted Stylelint rules are explained in `ci/stylelint.config.js`.
+1. **Code style** (`make lint`): Ruff on the Python in `ci/` and `tests/`, with the bug and security rules chosen in `ci/ruff.toml`; actionlint on the workflows in `.github/workflows/` (`ci/actionlint.py`), which Validate never runs: what GitHub would refuse when a workflow starts, such as a context a place does not allow (#95), is found before the merge; Stylelint (standard config) on `src/css/`, ESLint (recommended rules) on `src/js/` and Prettier on both. The two adjusted Stylelint rules are explained in `ci/stylelint.config.js`.
 2. **Build** (`ci/build.py`):
    - stops if a text of `pt.toml` is missing from another language, if a kind or a category of the articles has no label in one, if a project of `src/pins.toml` does not have its texts in all four, naming the repository and the language file, if a group of skills links to a repository without texts, or not in the form GitHub writes, or twice, or not to the same projects in all four languages, naming the group and the address, if that list is missing, empty or has anything but the address and the number of each repository, in the form GitHub writes them and each one once ([ADR 19](docs/adr/0019-projects-from-github.md)), or if an article has a problem (a header field that is missing, empty or of another type than YAML was meant to read, a slug that two articles share, a date, a heading, a link, an image, a footnote, a block of code or markup it may not have, Obsidian's own syntax among it), naming the file and the field or the line;
    - renders the templates into `_site/` from a single page table: the home page in English, one page per language, the thanksgiving page in each language (`/pt/gratiarum-actio/` and so on) the privacy page and the article lists, whose addresses are translated (`/pt/privacidade/`, `/en/privacy/`, `/es/privacidad/`, `/it/privacy/`; `/pt/artigos/` and so on), and each article, in English only and with no language alternates; each with only its own edition and with title, description, canonical URL, language alternates and sharing preview in that language;
@@ -162,7 +163,7 @@ The tests are in `tests/` and run with [pytest](https://docs.pytest.org/). Each 
 
 | File | What it checks | Needs |
 |---|---|---|
-| `tests/test_content.py` | every key of `pt.toml` exists in the other three languages; every article header is complete; the build refuses bad projects, and a list of them with anything but addresses and numbers, or with a project without its texts; it refuses bad articles, among them what YAML reads differently from what was meant, or drops as a comment, a symbolic link in the folder, and what the body may not have (a bad footnote, block of code or link between notes, an image that is animated or carries metadata, and the rest of Obsidian's syntax); what it writes for each of those; the detector of phone numbers; the recipe of the fonts; the contexts each workflow uses where GitHub reads it before any job starts, which Validate never runs | nothing |
+| `tests/test_content.py` | every key of `pt.toml` exists in the other three languages; every article header is complete; the build refuses bad projects, and a list of them with anything but addresses and numbers, or with a project without its texts; it refuses bad articles, among them what YAML reads differently from what was meant, or drops as a comment, a symbolic link in the folder, and what the body may not have (a bad footnote, block of code or link between notes, an image that is animated or carries metadata, and the rest of Obsidian's syntax); what it writes for each of those; the detector of phone numbers; the recipe of the fonts | nothing |
 | `tests/test_forged.py` | a site built with the forged articles in `tests/forged/articles/`, without the CVs: the home page's three newest, the lists and the feed, the kind and the category of each, the links between notes, the rules of the body and the size of the images; and, with forged projects (`tests/projects.py`), the projects of the list in its order, the first four in the CV, and, on sites with one, three, four and six pins, the first three on the home page, the others under one control that says how many in each language, and the link to the GitHub profile below them | nothing |
 | `tests/test_obsidian.py` | the importer, on the forged vault in `tests/forged/vault/`, without the network: the notes that stay out, each refusal, the files written, the question before the push, the branch and its pull request | nothing |
 | `tests/test_weekly_pins.py` | the weekly run of the pins (`ci/weekly_pins.py`), against forged answers of GitHub, without the network: the same pins, a change among projects with texts, a pin without texts and a repository renamed, each in a first week and a second with one notice only, a private repository and a gist named nowhere, no answer and no pins leaving the list as it is, and what merges by itself, one condition at a time; and the workflow, `.github/workflows/pins.yml`: its schedule, its environment, what each token may do | nothing |

@@ -60,7 +60,6 @@ import xml.etree.ElementTree as ET
 from urllib.parse import urlsplit
 
 import pytest
-import yaml
 
 import forged_site
 import helpers
@@ -2286,61 +2285,6 @@ def test_w3c_validator_also_reads_the_forged_site(name):
     assert built and validated and not without and min(built) < min(validated), \
         '%s: the forged site built into _forged at lines %s, the W3C validator run at lines %s, and without _forged: %s' % (
             name, [i + 1 for i in built], [i + 1 for i in validated], without)
-
-
-# ---------- the contexts each workflow uses where GitHub reads it before a job starts ----------
-
-# Where a workflow may use which context, as GitHub's documentation lists it ("Contexts", context availability). GitHub
-# reads these places before any job starts and refuses the whole file for one context it does not allow there, as it did
-# with runner.temp in the env of the weekly run's job (#92): no job runs, and Validate, which never runs the workflows it
-# checks, does not see it. The steps, where every context is allowed but a few, are left out.
-CONTEXTS = {
-    'env': {'github', 'secrets', 'inputs', 'vars'},
-    'concurrency': {'github', 'inputs', 'vars'},
-    'jobs.<job>.if': {'github', 'needs', 'vars', 'inputs'},
-    'jobs.<job>.env': {'github', 'needs', 'strategy', 'matrix', 'vars', 'secrets', 'inputs'},
-    'jobs.<job>.concurrency': {'github', 'needs', 'strategy', 'matrix', 'inputs', 'vars'},
-    'jobs.<job>.environment': {'github', 'needs', 'strategy', 'matrix', 'vars', 'inputs'},  # its name
-    'jobs.<job>.environment.url': {'github', 'needs', 'strategy', 'matrix', 'job', 'runner', 'env', 'vars', 'steps', 'inputs'},
-}
-WORKFLOWS = sorted(name for name in os.listdir(os.path.join(helpers.REPO, '.github', 'workflows')) if name.endswith('.yml'))
-
-
-def contexts_used(value):
-    """The contexts the expressions of a value use: the names that start a property, such as github in
-    github.ref, outside the texts in quotes and the calls of functions."""
-    found = set()
-    for expression in re.findall(r'\$\{\{(.*?)\}\}', json.dumps(value)):
-        bare = re.sub(r"'(?:[^']|'')*'", "''", expression)
-        found |= set(re.findall(r'(?<![\w.\'-])([A-Za-z_][\w-]*)\s*(?=[.\[])', bare))
-    return found
-
-
-@pytest.mark.parametrize('name', WORKFLOWS)
-def test_workflow_uses_only_the_contexts_github_allows_where_it_reads_them_first(name):
-    with open(os.path.join(helpers.REPO, '.github', 'workflows', name), encoding='utf-8') as f:
-        workflow = yaml.safe_load(f)
-    places = [('env', '', workflow.get('env')), ('concurrency', '', workflow.get('concurrency'))]
-    for job, spec in workflow['jobs'].items():
-        places += [('jobs.<job>.' + key, job, spec.get(key)) for key in ('if', 'env', 'concurrency')]
-        environment = spec.get('environment')
-        if isinstance(environment, dict):
-            places += [('jobs.<job>.environment', job, environment.get('name')), ('jobs.<job>.environment.url', job, environment.get('url'))]
-        else:
-            places.append(('jobs.<job>.environment', job, environment))
-    wrong = []
-    for place, job, value in places:
-        beyond = contexts_used(value) - CONTEXTS[place] if value is not None else set()
-        if beyond:
-            wrong.append('%s uses %s' % (place.replace('<job>', job), ', '.join(sorted(beyond))))
-    assert not wrong, '%s: GitHub refuses the whole file, before any job starts: %s' % (name, '; '.join(wrong))
-
-
-def test_contexts_are_found_in_the_expressions():
-    """What the test above reads of an expression: the contexts, and not the texts in quotes or the functions."""
-    assert contexts_used({'A': '${{ runner.temp }}/pins', 'B': "${{ format('x.{0}', github.ref) }}", 'C': 'runner.temp',
-                          'D': "${{ github.event_name == 'pull_request' && needs.build.outputs.x }}", 'E': "${{ matrix['os'] }}"}) == \
-        {'runner', 'github', 'needs', 'matrix'}
 
 
 # ---------- every page is in the lists of addresses written by hand ----------

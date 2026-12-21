@@ -23,10 +23,11 @@ setup:
 build:
 	$(PYTHON) ci/build.py
 
-# Checks the code style: Python with Ruff (ci/ruff.toml), CSS with Stylelint, JavaScript with ESLint, and the formatting of both
-# with Prettier. To fix the formatting: $(BIN)/prettier --write "src/css/**/*.css" "src/js/**/*.js"
+# Checks the code style: Python with Ruff (ci/ruff.toml), the workflows with actionlint (ci/actionlint.py), CSS with Stylelint,
+# JavaScript with ESLint, and the formatting of both with Prettier. To fix the formatting: $(BIN)/prettier --write "src/css/**/*.css" "src/js/**/*.js"
 lint:
 	$(PYTHON) -m ruff check --config ci/ruff.toml ci tests
+	$(PYTHON) ci/actionlint.py
 	$(BIN)/stylelint --config ci/stylelint.config.js "src/css/**/*.css"
 	$(BIN)/eslint --config ci/eslint.config.js src/js
 	$(BIN)/prettier --check "src/css/**/*.css" "src/js/**/*.js"

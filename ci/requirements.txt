@@ -11,6 +11,9 @@ pluggy==1.7.0
 Pygments==2.21.0
 # Lint: Ruff, for the Python in ci/ and tests/ (rules in ci/ruff.toml)
 ruff==0.17.7
+# Lint: actionlint, for the workflows in .github/workflows/ (run by ci/actionlint.py). The package installs actionlint's
+# official binary, checked against the SHA-256 the package carries
+actionlint-py==1.7.12.25
 # Build: the page templates (Jinja2, which uses MarkupSafe)
 Jinja2==3.1.6
 MarkupSafe==3.0.4
