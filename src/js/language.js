@@ -68,9 +68,11 @@
 
   // The home page (data-home) is the English edition. A visitor with another language goes to their page,
   // before the body is read. replace() leaves the home page out of the history: the Back button does not
-  // fall into a loop. Without JavaScript, the home page stays in English.
+  // fall into a loop. Without JavaScript, the home page stays in English. The address comes from a closed
+  // table, never from the text of the URL, and what the URL adds is its anchor, after the path.
+  var HOMES = { pt: "/pt/", es: "/es/", it: "/it/" };
   if (root.hasAttribute("data-home") && current !== "en") {
-    location.replace("/" + current + "/" + location.hash);
+    location.replace(HOMES[current] + location.hash);
     return;
   }
   root.lang = TAGS[current]; // set before the body is read: the wrong language never gets to show

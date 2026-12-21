@@ -287,11 +287,12 @@ def test_home_redirect_keeps_the_anchor(browser, site_url, anchor, expected):
     assert href == site_url + expected, 'Brazil\'s time zone, /%s: the home page led to %s; expected /%s' % (anchor, href, expected)
 
 
-@pytest.mark.parametrize('anchor', ['#//evil.example/', '#javascript:alert(1)', '#"><img src=x onerror=alert(1)>'],
-                         ids=['other-domain', 'javascript', 'html'])
+@pytest.mark.parametrize('anchor', ['#//evil.example/', '#javascript:alert(1)', '#"><img src=x onerror=alert(1)>', '#<script>alert(1)</script>'],
+                         ids=['other-domain', 'javascript', 'html', 'script'])
 def test_home_redirect_ignores_hostile_anchors(browser, site_url, anchor):
     # The anchor comes after the path: it changes neither the domain nor the path, and never becomes HTML or code.
-    # It is the guarantee CodeQL does not see, and the reason for dismissing alerts #3 and #4 as false positives.
+    # It was the reason for dismissing CodeQL's alerts 3 and 4 as false positives, before the address came from a
+    # closed table (ADR 20).
     ctx = browser.new_context(timezone_id='America/Sao_Paulo', locale='en-US')
     page = ctx.new_page()
     dialogs, errors = [], []
@@ -301,12 +302,37 @@ def test_home_redirect_ignores_hostile_anchors(browser, site_url, anchor):
     page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
     page.goto(site_url + anchor)
     page.wait_for_load_state('networkidle')
-    origin, path, injected = page.evaluate('[location.origin, location.pathname, !!document.querySelector("[onerror]")]')
+    origin, path, kept, injected = page.evaluate(
+        '[location.origin, location.pathname, decodeURIComponent(location.hash), !!document.querySelector("[onerror], script:not([src]):not([type])")]')
     ctx.close()
     assert origin + '/' == site_url and path == '/pt/', \
         'anchor %r: the home page led to %s%s; expected %spt/' % (anchor, origin, path, site_url)
-    assert not injected, 'anchor %r: the page gained an element with onerror: the anchor became HTML' % anchor
+    assert kept == anchor, 'anchor %r: the address carries the anchor %r; it did not stay an anchor' % (anchor, kept)
+    assert not injected, 'anchor %r: the page gained an element with onerror, or a script: the anchor became HTML' % anchor
     assert not dialogs and not errors, 'anchor %r: dialog %s, errors %s' % (anchor, dialogs, errors[:2])
+
+
+@pytest.mark.parametrize('value', ['//evil.example', 'javascript:alert(1)', 'pt/../../x', 'constructor', '__proto__',
+                                   '%3Cimg%20src=x%20onerror=alert(1)%3E'],
+                         ids=['other-domain', 'javascript', 'path', 'constructor', 'proto', 'html'])
+def test_home_ignores_a_language_that_is_not_one_of_the_four(browser, site_url, value):
+    # ?lang= chooses among the four languages and nothing else: any other value is dropped, and the home page stays
+    # where it is, in English. It is the path CodeQL's alerts 7 and 8 followed, from the URL to the language (ADR 20).
+    ctx = browser.new_context(timezone_id='UTC', locale='en-US')
+    page = ctx.new_page()
+    dialogs, errors = [], []
+    page.on('dialog', lambda d: (dialogs.append(d.message), d.dismiss()))
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+    page.goto(site_url + '?lang=' + value)
+    page.wait_for_load_state('networkidle')
+    origin, path, lang, injected = page.evaluate(
+        '[location.origin, location.pathname, document.documentElement.lang, !!document.querySelector("[onerror]")]')
+    ctx.close()
+    assert origin + '/' == site_url and path == '/' and lang == 'en', \
+        '?lang=%s: the home page led to %s%s, in %r; expected %s, in English' % (value, origin, path, lang, site_url)
+    assert not injected, '?lang=%s: the page gained an element with onerror: the value became HTML' % value
+    assert not dialogs and not errors, '?lang=%s: dialog %s, errors %s' % (value, dialogs, errors[:2])
 
 
 # ---------- switcher: leads from one page to another ----------
