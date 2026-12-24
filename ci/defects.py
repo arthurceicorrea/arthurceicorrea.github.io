@@ -139,6 +139,7 @@ FORM_REFUSED = WEEK + 'test_pin_in_another_form_is_refused_and_not_repaired'
 MERGES = WEEK + 'test_pull_request_merges_only_with_validate_from_github_actions_green_on_its_head'
 NOT_OPENED = WEEK + 'test_pull_request_the_workflow_did_not_open_as_it_is_does_not_merge'
 OTHER_FILES = WEEK + 'test_pull_request_with_any_file_besides_the_list_does_not_merge'
+SCANNED = WEEK + 'test_pull_request_merges_only_with_code_scanning_from_github_green_on_its_head'
 USED = ('{% if group.links %} <span class="used">{{ e.ui.used_in }} {% for p in group.links %}{% if not loop.first %}; {% endif %}'
         '<a href="{{ p.repo }}" target="_blank" rel="noopener noreferrer">{{ p.title }}{{ new_tab(e) }}</a>{% endfor %}.</span>{% endif %}')
 TWICE = ("                if link.casefold() in seen:\n"
@@ -1414,23 +1415,23 @@ DEFECTS = [
            [(WEEKLY, "    if head.get('sha') != pushed:\n", '    if False:\n')],
            [NOT_OPENED], build=False),
     defect('395', 'A pull request merging by itself with Validate red',
-           [(WEEKLY, "    if conclusion != 'success':\n", '    if conclusion is None:\n')],
+           [(WEEKLY, "        elif latest.get('conclusion') != 'success':\n", "        elif latest.get('conclusion') is None:\n")],
            [MERGES], build=False),
     defect('396', 'A pull request merging by itself on a check named Validate from another app',
-           [(WEEKLY, ' and (run.get(\'app\') or {}).get(\'slug\') == CHECK_APP\n', '\n')],
+           [(WEEKLY, " and (run.get('app') or {}).get('slug') == app\n", '\n')],
            [MERGES], build=False),
     defect('397', 'A pull request merging by itself on Validate green on another commit',
-           [(WEEKLY, "\n                and run.get('head_sha') == pushed]", ']')],
+           [(WEEKLY, "\n                 and run.get('head_sha') == pushed]", ']')],
            [MERGES], build=False),
     defect('398', 'A pull request merging by itself on an earlier Validate green, the last one red',
-           [(WEEKLY, "    conclusion = max(validate, key=lambda run: run.get('id', 0)).get('conclusion')\n", "    conclusion = validate[0].get('conclusion')\n")],
+           [(WEEKLY, "        latest = max(found, key=lambda run: run.get('id', 0)) if found else {}\n", '        latest = found[0] if found else {}\n')],
            [MERGES], build=False),
     defect('399', 'A pull request behind main not waiting for the next run',
            [(WEEKLY, '    if base != main:\n', '    if False:\n')],
            [WEEK + 'test_branch_behind_main_waits_for_the_next_run'], build=False),
-    defect('400', 'A Validate that never finishes leaving the workflow waiting, and not a no',
-           [(WEEKLY, '        if final:\n            return NO', '        if False:\n            return NO')],
-           [WEEK + 'test_validate_that_never_finishes_is_a_no_the_last_time'], build=False),
+    defect('400', 'A check that never finishes leaving the workflow waiting, and not a no',
+           [(WEEKLY, '    if unfinished and final:\n', '    if False:\n')],
+           [WEEK + 'test_check_that_never_finishes_is_a_no_the_last_time'], build=False),
     defect('401', 'The weekly run without its schedule',
            [(WEEKLY_FLOW, "  schedule:\n    - cron: '17 11 * * 1' # Mondays, 08:17 in Brasília, before the monitoring\n", '')],
            [WEEK + 'test_workflow_runs_every_week_and_by_hand'], build=False),
@@ -1492,6 +1493,26 @@ DEFECTS = [
     defect('421', 'An en dash after a year read as a range whatever follows it, as 11 2023\u20134567, not found',
            [(DETECTOR, '% (AREA, SEP, YEAR, YEAR)', "% (AREA, SEP, YEAR, r'\\d{4}')")],
            [CONTENT + 'test_detector_finds_the_phone_number'], build=False),
+    # the result of code scanning, which the weekly run waits for as well as Validate (ADR 20)
+    defect('422', 'A pull request merging by itself without the result of code scanning, on Validate alone',
+           [(WEEKLY, ", (SCAN, SCAN_APP, 'The result of code scanning (the **CodeQL** check)'))", ',)')],
+           [SCANNED], build=False),
+    defect('423', 'A pull request merging by itself with the CodeQL check neutral, when code scanning could not compare it with main',
+           [(WEEKLY, "        elif latest.get('conclusion') != 'success':\n", "        elif latest.get('conclusion') not in ('success', 'neutral'):\n")],
+           [SCANNED], build=False),
+    defect('424', 'A pull request merging by itself on a check named CodeQL from GitHub Actions, which any workflow can write',
+           [(WEEKLY, "SCAN_APP = 'github-advanced-security'", "SCAN_APP = 'github-actions'")],
+           [SCANNED], build=False),
+    defect('425', 'A check that failed waiting for the other to finish, and not a no at once',
+           [(WEEKLY, "            return NO, '%s ended with %s: this pull request stays open.' % (label, latest.get('conclusion'))\n",
+             "            unfinished.append(label)\n")],
+           [WEEK + 'test_check_that_failed_is_a_no_at_once_and_the_reason_names_it'], build=False),
+    defect('426', 'The weekly run asking GitHub for Validate alone, so that the CodeQL check never arrives',
+           [(WEEKLY_FLOW, 'check-runs?per_page=100', 'check-runs?check_name=Validate&per_page=100')],
+           [WEEK + 'test_workflow_reads_every_check_of_the_commit_it_pushed'], build=False),
+    defect('427', 'The weekly run saying nothing on its pull request when GitHub refuses the merge',
+           [(WEEKLY_FLOW, '            gh pr comment "$PULL" --body "GitHub refused', '            true "$PULL" --body "GitHub refused')],
+           [WEEK + 'test_workflow_says_on_the_pull_request_when_github_refuses_the_merge'], build=False),
 ]
 
 
