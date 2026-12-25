@@ -6,7 +6,8 @@ name: Pins
 # - The same pins: nothing changes, and nothing is sent.
 # - A change among the projects with texts: a pull request, opened by the App with the owner assigned, that
 #   changes only src/pins.toml. It merges by itself when the workflow opened it, src/pins.toml is the only file
-#   it changes and Validate is green; otherwise it stays open, the workflow says why on it, and the run fails.
+#   it changes, and Validate and the result of code scanning, the CodeQL check, are green (ADR 20); otherwise
+#   it stays open, the workflow says why on it, and the run fails.
 # - A pin without texts, or a repository renamed: one issue labelled pins, never two.
 # - A private repository or a gist: ignored, and never named, in a file, a commit, an issue or this log.
 # The repository is public, and so are its logs and summaries: GitHub's answer is never printed.
@@ -59,7 +60,7 @@ jobs:
 
       - name: Make the App's token
         id: app
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ vars.PINS_APP_CLIENT_ID }}
           private-key: ${{ secrets.PINS_APP_PRIVATE_KEY }}
@@ -139,7 +140,7 @@ jobs:
           fi
           echo "number=$number" >> "$GITHUB_OUTPUT"
 
-      - name: Wait for Validate, and decide whether the pull request merges by itself
+      - name: Wait for Validate and for code scanning, and decide whether the pull request merges by itself
         id: verdict
         if: steps.decide.outputs.changed == 'true'
         env:
@@ -154,7 +155,7 @@ jobs:
             [ "$attempt" -lt 60 ] || final="--final"
             gh api "repos/$GH_REPO/pulls/$PULL" > "$RUNNER_TEMP/pull.json"
             gh api "repos/$GH_REPO/pulls/$PULL/files?per_page=100" > "$RUNNER_TEMP/files.json"
-            gh api "repos/$GH_REPO/commits/$PUSHED/check-runs?check_name=Validate&per_page=100" > "$RUNNER_TEMP/checks.json"
+            gh api "repos/$GH_REPO/commits/$PUSHED/check-runs?per_page=100" > "$RUNNER_TEMP/checks.json"
             main=$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)
             code=0
             python ci/weekly_pins.py may-merge --pull "$RUNNER_TEMP/pull.json" --files "$RUNNER_TEMP/files.json" \
@@ -174,8 +175,13 @@ jobs:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           PULL: ${{ steps.pull.outputs.number }}
           PUSHED: ${{ steps.push.outputs.sha }}
+        # A green CodeQL check is not the whole of the ruleset's rule for code scanning, which also stops the alerts
+        # too small to fail the check (ADR 20): GitHub refuses that merge, and the pull request says so.
         run: |
-          gh pr merge "$PULL" --merge --match-head-commit "$PUSHED"
+          if ! gh pr merge "$PULL" --merge --match-head-commit "$PUSHED"; then
+            gh pr comment "$PULL" --body "GitHub refused the merge, with Validate and the CodeQL check green: this pull request stays open. The main ruleset may be waiting for something else, such as a code scanning alert too small to fail the check. $RUN_URL"
+            exit 1
+          fi
           echo "sha=$(gh pr view "$PULL" --json mergeCommit --jq .mergeCommit.oid)" >> "$GITHUB_OUTPUT"
 
       - name: Say on the pull request why it stays open

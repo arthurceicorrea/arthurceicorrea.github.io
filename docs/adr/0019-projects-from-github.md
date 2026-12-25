@@ -1,7 +1,7 @@
 # 19. Projects chosen on GitHub, with texts written by hand
 
 - Status: accepted
-- Date: 2026-12-17, revised 2026-12-17 and 2026-12-18
+- Date: 2026-12-17, revised 2026-12-17, 2026-12-18 and 2026-12-21
 - Amends: [ADR 5](0005-jinja2-and-toml-instead-of-a-site-generator.md) (how a project is added), [ADR 12](0012-proportionality-nothing-heavier-without-a-concrete-trigger.md) (which automation merges by itself, and how) and [ADR 16](0016-content-that-comes-from-outside.md) (what the workflow of stage D brings from GitHub, how often, and who reads it)
 - Related: [ADR 6](0006-one-pull-request-per-change-with-required-pipeline.md), [ADR 14](0014-terraform-plan-with-credentials-only-on-main.md)
 
@@ -46,9 +46,9 @@ A project that was waiting enters with the first run after its texts are merged:
 
 1. the workflow opened it;
 2. the list of the pins is the only file it changes;
-3. **Validate** is green.
+3. **Validate** is green, and so is the result of code scanning: the `CodeQL` check, from the app `github-advanced-security` (revised on 2026-12-21, by [ADR 20](0020-codeql-alerts-that-stop-a-merge.md)).
 
-The workflow waits for **Validate** and merges. The repository's auto-merge setting stays off, and the `main` ruleset stays as it is. A pull request that fails any of the three stays open, and Arthur is told. Every other automation keeps waiting for Arthur: Dependabot's updates, the importer's notes ([ADR 17](0017-articles-and-research-written-in-obsidian.md)) and the texts Claude drafts.
+The workflow waits for both and merges. The repository's auto-merge setting stays off, and the `main` ruleset stays as it is. A pull request that fails any of the three stays open, and Arthur is told; so does one whose merge GitHub refuses with both checks green, which the workflow says on it. Every other automation keeps waiting for Arthur: Dependabot's updates, the importer's notes ([ADR 17](0017-articles-and-research-written-in-obsidian.md)) and the texts Claude drafts.
 
 **Why that is safe.** The list has no text in it. The most a change of it can do is show, hide or move projects whose every word was read when Arthur merged it, and the choice it carries is one Arthur made on the profile. What comes from GitHub is still untrusted input, and everything [ADR 16](0016-content-that-comes-from-outside.md) decided about it holds: an address or a number that is not in the expected form is refused, and never repaired.
 
