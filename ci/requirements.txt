@@ -1,7 +1,7 @@
 # The pipeline's dependencies, at exact versions (Dependabot proposes the updates)
 # Tests; Playwright also prints the CVs to PDF in the build
-pypdf==7.3.1
-playwright==1.66.0
+pypdf==7.4.1
+playwright==1.66.1
 pytest==9.2.0
 # pytest's dependencies, pinned so the pipeline always installs the same set. Pygments is also a dependency of the
 # build: it highlights the code in the articles when the site is built (ADR 17)
@@ -10,7 +10,7 @@ packaging==26.4
 pluggy==1.7.0
 Pygments==2.21.0
 # Lint: Ruff, for the Python in ci/ and tests/ (rules in ci/ruff.toml)
-ruff==0.17.7
+ruff==0.17.8
 # Lint: actionlint, for the workflows in .github/workflows/ (run by ci/actionlint.py). The package installs actionlint's
 # official binary, checked against the SHA-256 the package carries
 actionlint-py==1.7.12.25
@@ -18,9 +18,9 @@ actionlint-py==1.7.12.25
 Jinja2==3.1.6
 MarkupSafe==3.0.4
 # Build: the articles' header in YAML, as Obsidian writes it, read with the safe loader (ADR 17)
-PyYAML==6.0.4
+PyYAML==6.0.5
 # Build: the articles' body in Markdown (CommonMark, with mdurl, which it depends on) and, from mdit-py-plugins,
 # the attrs plugin, to mark the language of a passage, and the footnote plugin
-markdown-it-py==4.3.0
+markdown-it-py==4.4.0
 mdurl==0.1.2
-mdit-py-plugins==0.7.0
+mdit-py-plugins==0.8.0
