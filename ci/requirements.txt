@@ -1,6 +1,6 @@
 # The pipeline's dependencies, at exact versions (Dependabot proposes the updates)
 # Tests; Playwright also prints the CVs to PDF in the build
-pypdf==7.4.1
+pypdf==7.4.2
 playwright==1.66.1
 pytest==9.2.0
 # pytest's dependencies, pinned so the pipeline always installs the same set. Pygments is also a dependency of the
@@ -8,7 +8,7 @@ pytest==9.2.0
 iniconfig==2.3.1
 packaging==26.4
 pluggy==1.7.0
-Pygments==2.21.0
+Pygments==2.21.1
 # Lint: Ruff, for the Python in ci/ and tests/ (rules in ci/ruff.toml)
 ruff==0.17.8
 # Lint: actionlint, for the workflows in .github/workflows/ (run by ci/actionlint.py). The package installs actionlint's
